@@ -4,7 +4,7 @@ fonts.json, font-groups.json, font-bases.json, essential-fonts.json,
 font-prefs.json and launcher-constants.json ship inside the launcher,
 camoucore.camoufox (the `camoucore` package), whose source is
 python/camoucore/src/camoucore/camoufox in
-https://github.com/CamouBrowser/camoucore. This repository does not carry
+https://github.com/coffeegrind123/camoucore. This repository does not carry
 them (its `camoufox` package is only the release wrapper's stubs).
 
 * Checks (verify-fonts.py, the tests) read the INSTALLED driver: package_dir().
@@ -74,7 +74,7 @@ def camoucore_package_dir(required: bool = True) -> Optional[Path]:
         raise SystemExit(
             f"no camoucore checkout at {root} ({DRIVER_SOURCE} is missing). The "
             "generators write the driver's data files into camoucore "
-            "(https://github.com/CamouBrowser/camoucore): clone it and pass "
+            "(https://github.com/coffeegrind123/camoucore): clone it and pass "
             f"--camoucore DIR or set {CAMOUCORE_ENV}, then open a camoucore pull request "
             "with the result."
         )

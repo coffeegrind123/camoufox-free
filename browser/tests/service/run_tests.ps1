@@ -56,7 +56,8 @@ $env:PYTHONIOENCODING     = "utf-8"
 # --- Resolve paths ---
 $ScriptDir      = Split-Path -Parent $MyInvocation.MyCommand.Definition
 $BuildTesterDir = [IO.Path]::Combine($ScriptDir, "..", "build-tester")
-$Driver         = if ($env:CAMOUFOX_DRIVER) { $env:CAMOUFOX_DRIVER } else { "camoufox" }
+$RepoRoot       = [IO.Path]::GetFullPath([IO.Path]::Combine($ScriptDir, "..", "..", ".."))
+$Driver         = if ($env:CAMOUFOX_DRIVER) { $env:CAMOUFOX_DRIVER } else { $RepoRoot }
 $VenvDir        = Join-Path $ScriptDir ".venv"
 $PythonExe      = [IO.Path]::Combine($VenvDir, "Scripts", "python.exe")
 $PipExe         = [IO.Path]::Combine($VenvDir, "Scripts", "pip.exe")
@@ -88,8 +89,11 @@ if (-not (Test-Path $VenvDir)) {
 }
 
 # --- Install the driver ---
-# Published from CamouBrowser/camoucore. CAMOUFOX_DRIVER picks another one:
-# a version ("camoufox==0.6.0") or a camoucore checkout ("<camoucore>\python\camoufox").
+# This fork's driver is coffeegrind123/camoucore, which publishes no packages:
+# by default this repository's wrapper is installed, which pins it by commit
+# (PyPI's camoufox and camoucore are upstream's). CAMOUFOX_DRIVER picks another
+# one: a version ("camoufox==0.6.0", upstream's) or a camoucore checkout
+# ("<camoucore>\python\camoucore").
 Write-Host "==> Installing the camoufox driver ($Driver)..."
 try { & $PipExe uninstall -y camoufox cloverlabs-camoufox 2>&1 | Out-Null } catch {}
 & $PipExe install -q --force-reinstall $Driver

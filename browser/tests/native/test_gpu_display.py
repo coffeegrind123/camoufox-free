@@ -6,7 +6,8 @@ CI has no GPU runner, so this is a subset of its own, run on a machine with one:
 
     CAMOUFOX_GPU=01:00.0 python3 -m ci.run_native --subset gpu --binary path/to/camoufox-bin
 
-The GPU-free half is the driver's tests/test_gpudisplay.py, in CamouBrowser/camoucore.
+The GPU-free half is the driver's python/camoucore/tests/camoufox/test_gpudisplay.py,
+in coffeegrind123/camoucore (this fork's driver).
 """
 
 from __future__ import annotations

@@ -1,8 +1,8 @@
 # The camoufox driver is not listed here: CI installs it before this file
-# through .github/actions/driver (the root wrapper with its exact camoucore
-# pin, or the CamouBrowser/camoucore ref in ci/driver-ref plus the wrapper),
-# and run_tests.sh installs the root wrapper. Naming it here would
-# let pip swap a camoucore checkout for the PyPI release.
+# through .github/actions/driver (the coffeegrind123/camoucore commit in
+# ci/driver-ref plus the root wrapper, which pins that same commit), and
+# run_tests.sh installs the root wrapper. Naming it here would let pip swap
+# a camoucore checkout for another camoucore.
 
 # 1.61 sent viewport.isMobile in Browser.setDefaultViewport, which this
 # juggler's protocol schema rejected; the schema now accepts it, so the cap

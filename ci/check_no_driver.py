@@ -2,7 +2,7 @@
 """Fail when driver (launcher) code comes back into this repository.
 
 The camoufox driver -- the Python and TypeScript launcher, its fingerprint
-data, CLI and MCP server -- lives in https://github.com/CamouBrowser/camoucore
+data, CLI and MCP server -- lives in https://github.com/coffeegrind123/camoucore
 and ships in the one `camoucore` package, as camoucore.camoufox (npm:
 camoucore/camoufox). This repository is the browser plus the `camoufox` release
 wrapper, which is that launcher under its own name and nothing else: one stub
@@ -24,7 +24,7 @@ from typing import Callable, Iterable, List, Optional
 
 from ._util import REPO_ROOT, run
 
-CAMOUCORE = "https://github.com/CamouBrowser/camoucore"
+CAMOUCORE = "https://github.com/coffeegrind123/camoucore"
 
 # Where the old in-tree drivers lived, and the driver's package name: nothing
 # may be tracked under them.

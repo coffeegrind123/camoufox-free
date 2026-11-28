@@ -60,7 +60,7 @@ echo "==> Installing camoufox + playwright..."
 $PIP uninstall -y cloverlabs-camoufox >/dev/null 2>&1 || true
 # A camoucore already in the venv (say, an editable checkout) is kept and the
 # root wrapper goes on top of it without deps; otherwise the wrapper brings
-# the camoucore release it pins.
+# the camoucore it pins (this fork's coffeegrind123/camoucore, by commit).
 if $PYTHON -c "import camoucore.camoufox" >/dev/null 2>&1; then
     $PIP install -q --no-deps ../../..
 else

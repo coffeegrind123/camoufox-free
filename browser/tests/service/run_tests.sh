@@ -77,16 +77,19 @@ fi
 PYTHON=".venv/bin/python"
 PIP=".venv/bin/pip"
 
-# The launcher is camoucore.camoufox, published from CamouBrowser/camoucore;
-# `camoufox` is the release wrapper over it. CAMOUFOX_DRIVER picks another
-# one: a version ("camoufox==0.6.0") or a camoucore checkout
-# ("<camoucore>/python/camoucore"), which gets this repository's wrapper on
-# top (without deps, so the checkout stays).
-DRIVER="${CAMOUFOX_DRIVER:-camoufox}"
+# The launcher is camoucore.camoufox; this fork's comes from
+# coffeegrind123/camoucore, which publishes no packages. By default this
+# repository's `camoufox` wrapper is installed, which pins that camoucore by
+# commit (PyPI's camoufox and camoucore are upstream's). CAMOUFOX_DRIVER picks
+# another one: a version ("camoufox==0.6.0", upstream's) or a camoucore
+# checkout ("<camoucore>/python/camoucore"), which gets this repository's
+# wrapper on top (without deps, so the checkout stays).
+REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
+DRIVER="${CAMOUFOX_DRIVER:-$REPO_ROOT}"
 echo "==> Installing the camoufox driver ($DRIVER)..."
 $PIP uninstall -y camoufox camoucore cloverlabs-camoufox >/dev/null 2>&1 || true
 $PIP install -q --force-reinstall "$DRIVER"
-if [[ -d "$DRIVER" ]]; then
+if [[ -d "$DRIVER" && "$(cd "$DRIVER" && pwd)" != "$REPO_ROOT" ]]; then
     $PIP install -q --no-deps "$SCRIPT_DIR/../../.."
 fi
 

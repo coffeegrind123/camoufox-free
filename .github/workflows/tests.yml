@@ -38,9 +38,9 @@ name: Tests
 #   3  gate        the single required status check
 #
 # The browser is driven through the camoufox driver, which lives in
-# CamouBrowser/camoucore: every job that needs it installs it with
-# .github/actions/driver -- the published package, or the camoucore ref in
-# ci/driver-ref (ci/README.md, "The driver").
+# coffeegrind123/camoucore: every job that needs it installs it with
+# .github/actions/driver -- this fork always from the commit ci/driver-ref
+# names, which the wrapper pins too (ci/README.md, "The driver").
 #
 # The build job builds linux x86_64 with the command a release's build job runs
 # (ci.run_build), so a release does not run a build step for the first time
@@ -326,7 +326,7 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
       - run: pip install -r ci/requirements.txt pytest
       - name: No driver code in this repository
-        # The driver lives in CamouBrowser/camoucore; this repository is the
+        # The driver lives in coffeegrind123/camoucore; this repository is the
         # browser and the release wrapper. Fails a pull request that adds
         # python/, typescript/, pythonlib/ or launcher modules back.
         run: python3 -m ci.check_no_driver

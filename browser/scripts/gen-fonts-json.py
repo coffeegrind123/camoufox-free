@@ -39,7 +39,7 @@ the OS base lists (intersected with the result) and writes the essential floor
 to the camoufox package's essential-fonts.json, which both launchers read and which
 must be kept in step with this file.
 
-The driver's data files live in https://github.com/CamouBrowser/camoucore, so
+The driver's data files live in https://github.com/coffeegrind123/camoucore, so
 this reads and writes a camoucore checkout (--camoucore DIR, $CAMOUCORE_DIR, or
 ../camoucore beside this repository; see _camoufox_package.py). Commit the
 output there, in a camoucore pull request. Imported without a checkout (the

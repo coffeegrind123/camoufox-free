@@ -73,7 +73,7 @@ coalescing, fractional coordinates), which a driver cannot set
 
 The engines wrap Playwright's input methods on the client
 (`_humanize_playwright.py` in the Python driver and its TypeScript counterpart, in
-[camoucore](https://github.com/CamouBrowser/camoucore)).
+[camoucore](https://github.com/coffeegrind123/camoucore)).
 Each page gets one `myuri.Actions`, whose host sends every event through
 Playwright's own input methods. A `raw()` channel's parts are Playwright's: its
 move is one event and its scroll into view is Playwright's. User code never runs

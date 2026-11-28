@@ -24,7 +24,7 @@ Usage (after the bundle or the manifest changed, and AFTER gen-fonts-json.py):
     python3 scripts/gen-font-groups.py [--camoucore DIR]
 
 fonts.json, font-groups.json and font-bases.json are the driver's, in
-https://github.com/CamouBrowser/camoucore: this reads and writes a camoucore
+https://github.com/coffeegrind123/camoucore: this reads and writes a camoucore
 checkout (--camoucore DIR, $CAMOUCORE_DIR, or ../camoucore beside this
 repository; see _camoufox_package.py). Commit the output there, in a camoucore
 pull request.

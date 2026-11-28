@@ -1,7 +1,7 @@
 name: Install the fpgen model
 description: >-
   Install the fpgen model pinned by the installed driver's fpgen-model.json
-  (it ships in camoucore, CamouBrowser/camoucore), from an archive cached
+  (it ships in camoucore, coffeegrind123/camoucore), from an archive cached
   across runs, so a job does not depend on GitHub serving the release (a 504
   there once failed the first job and skipped every browser job). The archive
   is checked against the pin whether it was cached or downloaded.

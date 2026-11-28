@@ -2,7 +2,7 @@
 
 How Camoufox presents `navigator.mediaDevices` (`media-device-spoofing.patch`,
 the driver's `media-devices.json` and `draw_media_devices()` in
-[camoucore](https://github.com/CamouBrowser/camoucore)).
+[camoucore](https://github.com/coffeegrind123/camoucore)).
 
 ## What a page can see
 
