@@ -26,9 +26,7 @@ appropriate.
   ported to [coffeegrind123/camoucore](https://github.com/coffeegrind123/camoucore),
   and that repository's README, ["What this fork adds"](https://github.com/coffeegrind123/camoucore#what-this-fork-adds),
   is the record of the launcher side: launch options and defaults, fingerprint
-  data, downloads, proxies, humanize and the CLI. One is not there yet: the
-  old launchers pinned `cursory` and `cursory-js` to exactly 2.1.0 (myuri
-  accepts any 2.x), and coffeegrind123/camoucore pins only myuri. Items below
+  data, downloads, proxies, humanize and the CLI. Items below
   that also changed the launcher keep their browser half here.
 - **The wrapper installs this fork's camoucore, by commit.** The `camoufox`
   wrapper at the repository root pins camoucore by git URL at one
