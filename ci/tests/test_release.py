@@ -230,7 +230,7 @@ def test_the_source_digest_ignores_the_release_number_and_nothing_else(tmp_path)
 
 def _wrapper(tmp_path):
     root = tmp_path / "wrapper"
-    for rel in ("pyproject.toml", *release.PIN_PATHS, "npm/package.json"):
+    for rel in ("pyproject.toml", *release.PIN_PATHS, "npm/package.json", "ci/driver-ref"):
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(release.REPO_ROOT / rel, root / rel)
     return root
@@ -316,28 +316,60 @@ def test_a_release_tag_requires_the_passing_gate(monkeypatch):
     assert checked == ["a" * 40]
 
 
-def test_the_checked_in_wrapper_is_unpinned_and_pins_one_exact_camoucore():
+_SHA = "0123456789abcdef0123456789abcdef01234567"
+_OTHER_SHA = "fedcba9876543210fedcba9876543210fedcba98"
+
+
+def _git_pin(sha=_SHA, repo="coffeegrind123/camoucore"):
+    return f"@ git+https://github.com/{repo}@{sha}#subdirectory=python/camoucore"
+
+
+def test_the_checked_in_wrapper_is_unpinned_and_pins_this_forks_camoucore_by_commit():
     for rel in release.PIN_PATHS:
         assert json.loads((release.REPO_ROOT / rel).read_text()) == {}, f"{rel} is stamped only by a release"
-    assert re.fullmatch(r"\d+\.\d+\.\d+(-beta\.\d+)?", release.driver_version())
-    # Both extras' lines name camoucore itself, not a renamed or second package.
+    commit = release.driver_version()
+    assert re.fullmatch(r"[0-9a-f]{40}", commit)
+    assert release.driver_ref() == commit, "CI must test the camoucore commit the wrapper pins"
+    # Both lines name camoucore itself, not a renamed or second package, and
+    # both come from this fork's camoucore, never the registry's (upstream's).
     pyproject = (release.REPO_ROOT / "pyproject.toml").read_text()
-    assert re.findall(r'"(camoucore[^"=]*)==', pyproject) == ["camoucore", "camoucore[geoip]"]
+    assert re.findall(r'"(camoucore[^"@=]*?)\s*@', pyproject) == ["camoucore", "camoucore[geoip]"]
+    assert not re.search(r'"camoucore(\[[^\]]*\])?\s*[<>=!~]', pyproject), "a registry pin is upstream's camoucore"
+    assert pyproject.count(f"github.com/coffeegrind123/camoucore@{commit}#subdirectory=python/camoucore") == 2
 
 
-@pytest.mark.parametrize("py, npm, why", [
-    ('"camoucore>=0.6.0"', "0.6.0", "only ==X.Y.Z"),
-    ('"camoucore==0.6.0"', "^0.6.0", "only an exact"),
-    ('"camoucore==0.6.1"', "0.6.0", "pin one version"),
-])
-def test_a_loose_or_split_camoucore_pin_is_refused(tmp_path, py, npm, why):
-    root = _wrapper(tmp_path)
+def _pin_wrapper(root, py_pins, ref=_SHA, npm="0.6.2"):
+    """Rewrite the wrapper's two camoucore pins, ci/driver-ref and the npm pin."""
     text = (root / "pyproject.toml").read_text()
-    (root / "pyproject.toml").write_text(re.sub(r'"camoucore==[^"]+"', py, text, count=1))
+    lines = iter(py_pins)
+    text = re.sub(r'"(camoucore(?:\[[^\]]*\])?)\s*@[^"]*"', lambda m: f'"{m[1]} {next(lines)}"', text)
+    (root / "pyproject.toml").write_text(text)
+    (root / "ci" / "driver-ref").write_text(f"# a comment\n{ref}\n" if ref else "# nothing\n")
     pkg = json.loads((root / "npm/package.json").read_text())
     pkg["dependencies"]["camoucore"] = npm
     (root / "npm/package.json").write_text(json.dumps(pkg))
-    with pytest.raises(ValueError, match=why):
+
+
+def test_a_commit_pin_that_driver_ref_names_is_accepted(tmp_path):
+    root = _wrapper(tmp_path)
+    _pin_wrapper(root, [_git_pin(), _git_pin()])
+    assert release.driver_version(root) == _SHA
+
+
+@pytest.mark.parametrize("py, ref, npm, why", [
+    # PyPI's camoucore is upstream's: telemetry, none of this fork's changes.
+    (["==0.6.2", "==0.6.2"], _SHA, "0.6.2", "registries' camoucore is upstream's"),
+    ([_git_pin(repo="CamouBrowser/camoucore")] * 2, _SHA, "0.6.2", "only @ git"),
+    ([_git_pin(sha="0123abc")] * 2, _SHA, "0.6.2", "full commit"),
+    ([_git_pin(), _git_pin(sha=_OTHER_SHA)], _SHA, "0.6.2", "pin one commit"),
+    ([_git_pin()] * 2, _OTHER_SHA, "0.6.2", "CI must test the commit the wrapper pins"),
+    ([_git_pin()] * 2, None, "0.6.2", "ci/driver-ref names nothing"),
+    ([_git_pin()] * 2, _SHA, "^0.6.2", "only an exact"),
+])
+def test_a_registry_loose_or_split_camoucore_pin_is_refused(tmp_path, py, ref, npm, why):
+    root = _wrapper(tmp_path)
+    _pin_wrapper(root, py, ref, npm)
+    with pytest.raises(ValueError, match=re.escape(why)):
         release.driver_version(root)
 
 
@@ -357,15 +389,39 @@ def test_the_npm_wrapper_keeps_playwright_core_a_peer(tmp_path):
         release.driver_version(root)
 
 
-def test_no_wrapper_is_published_against_an_unreleased_driver(tmp_path):
+def test_the_installed_wrapper_check_reads_the_commit_pin():
+    """ci/check_wrapper.py runs on every driver install. It must see the git
+    pin in the wrapper's metadata as the one camoucore pin, and the driver
+    action must hand it the ci/driver-ref commit so a mismatch fails there."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("check_wrapper", release.REPO_ROOT / "ci" / "check_wrapper.py")
+    check = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(check)
+    commit = release.driver_version()
+    url = f"git+https://github.com/coffeegrind123/camoucore@{commit}#subdirectory=python/camoucore"
+    # As pip's metadata lists them (Requires-Dist).
+    assert check.GIT_PIN.match(f"camoucore @ {url}")["commit"] == commit
+    assert not check.GIT_PIN.match(f'camoucore[geoip] @ {url} ; extra == "geoip"')
+    assert not check.GIT_PIN.match(f"camoucore @ {url.replace('coffeegrind123', 'CamouBrowser')}")
+    action = (release.REPO_ROOT / ".github" / "actions" / "driver" / "action.yml").read_text(encoding="utf-8")
+    assert "repository: coffeegrind123/camoucore" in action
+    assert "--camoucore-commit" in action
+
+
+def test_this_forks_wrapper_is_never_publishable_and_never_asks_a_registry(tmp_path):
+    """lib-plan is upstream tooling. Here ci/driver-ref always names the pinned
+    commit, so wrapper_blocker refuses before it would look a version up on
+    PyPI or npm (where camoucore is upstream's)."""
     root = _wrapper(tmp_path)
-    (root / "ci").mkdir()
-    assert release.wrapper_blocker(root, published=lambda v: []) is None
-    assert "not published on npm" in release.wrapper_blocker(root, published=lambda v: ["npm"])
-    (root / "ci" / "driver-ref").write_text("# a comment\nsome-branch\n")
-    assert "ci/driver-ref names camoucore some-branch" in release.wrapper_blocker(root, published=lambda v: [])
+
+    def published(version):
+        pytest.fail(f"asked the registries about camoucore {version}")
+
+    blocker = release.wrapper_blocker(root, published=published)
+    assert blocker and f"ci/driver-ref names camoucore {release.driver_version(root)}" in blocker
     (root / "ci" / "driver-ref").write_text("# only a comment\n")
-    assert release.wrapper_blocker(root, published=lambda v: []) is None
+    assert "ci/driver-ref names nothing" in release.wrapper_blocker(root, published=published)
 
 
 def _wheel(tmp_path, version, body=b"print('hi')\n"):

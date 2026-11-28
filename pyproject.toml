@@ -1,21 +1,28 @@
-# The `camoufox` package on PyPI: a release wrapper, not the launcher.
+# The `camoufox` package (upstream's is on PyPI; this fork's is installed from
+# git and published nowhere): a release wrapper, not the launcher.
 #
 # The launcher (fingerprints, CLI, MCP server) is camoucore.camoufox, in the
-# one `camoucore` package built from https://github.com/CamouBrowser/camoucore.
-# This package is that launcher under its own name, laid out as camoucore's
-# RELEASING.md, "The wrapper packages", says:
+# one `camoucore` package. This fork's is built from
+# https://github.com/coffeegrind123/camoucore: upstream's camoucore
+# (CamouBrowser/camoucore) with this fork's launcher changes and without
+# telemetry. This package is that launcher under its own name, laid out as
+# camoucore's RELEASING.md, "The wrapper packages", says:
 #
 #   * camoufox/: `import camoufox` re-exports camoucore.camoufox, and one stub
 #     per public submodule replaces itself with camoucore's, so
 #     `camoufox.sync_api is camoucore.camoufox.sync_api`;
-#   * an exact pin of the camoucore release it was tested with, so
-#     `pip install camoufox` gets that release and nothing newer; and
+#   * an exact pin of the camoucore it was tested with: here a git URL at one
+#     coffeegrind123/camoucore commit, never a registry version, because
+#     PyPI's camoucore is upstream's (telemetry, none of this fork's changes)
+#     and this fork publishes none. A wheel with a direct URL dependency
+#     cannot go to PyPI, which this fork does not publish to anyway; and
 #   * camoufox_pin/browser-pin.json, the one browser release built from the
 #     same sources as this package. The checked-in copy is `{}` (unpinned);
-#     .github/workflows/release.yml stamps it (ci/release.py stamp).
+#     `ci/release.py stamp` writes it.
 #
-# Keep the two camoucore pins below and the one in npm/package.json the same
-# version (ci/release.py checks). Launcher changes go to camoucore, not here.
+# Keep the two camoucore pins below on one commit, the commit ci/driver-ref
+# names (python3 -m ci.release driver checks). Launcher changes go to
+# coffeegrind123/camoucore, not here.
 #
 # The wrapper is MIT, like camoucore (camoufox/LICENSE); the browser sources in
 # this repository are under the repository's LICENSE (MPL-2.0), and none of
@@ -41,12 +48,12 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 dependencies = [
-    "camoucore==0.6.2",
+    "camoucore @ git+https://github.com/coffeegrind123/camoucore@88648a0d41380d105a40f3d480db6df3914434a3#subdirectory=python/camoucore",
 ]
 
 [project.optional-dependencies]
 geoip = [
-    "camoucore[geoip]==0.6.2",
+    "camoucore[geoip] @ git+https://github.com/coffeegrind123/camoucore@88648a0d41380d105a40f3d480db6df3914434a3#subdirectory=python/camoucore",
 ]
 
 [project.scripts]
@@ -54,8 +61,8 @@ camoufox = "camoucore.camoufox.__main__:cli"
 
 [project.urls]
 Homepage = "https://camoufox.com/python"
-Repository = "https://github.com/daijro/camoufox"
-Launcher = "https://github.com/CamouBrowser/camoucore"
+Repository = "https://github.com/coffeegrind123/camoufox-free"
+Launcher = "https://github.com/coffeegrind123/camoucore"
 
 [tool.poetry]
 packages = [{ include = "camoufox" }, { include = "camoufox_pin" }]

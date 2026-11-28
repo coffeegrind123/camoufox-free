@@ -2,18 +2,21 @@ name: Install the camoufox driver
 description: >-
   The one way a job gets the camoufox driver (Python, and npm when asked).
   The launcher is camoucore.camoufox (npm: camoucore/camoufox) in the one
-  `camoucore` package from CamouBrowser/camoucore; this repository ships the
-  browser and the `camoufox` release wrapper (pyproject.toml, camoufox/ and
-  camoufox_pin/ at its root; npm/), which is that launcher under its own name
-  at one exact camoucore version. The wrapper is always installed from this
-  checkout, so `import camoufox` and the `camoufox` CLI are what users get.
-  By default it brings the exact camoucore release it pins, as
-  `pip install camoufox` and `npm i camoufox` would. If ci/driver-ref holds a
-  camoucore git ref, camoucore is first installed from that ref with
-  camoucore's scripts/install-driver.sh and the wrapper goes on top without
-  its dependencies, so a browser change that needs an unreleased camoucore
-  can be tested before either ships. ci/check_wrapper.py then checks the
-  install against camoucore's wrapper contract. See ci/README.md, "The driver".
+  `camoucore` package; this fork's driver is coffeegrind123/camoucore
+  (upstream's CamouBrowser/camoucore with this fork's launcher changes and no
+  telemetry). This repository ships the browser and the `camoufox` release
+  wrapper (pyproject.toml, camoufox/ and camoufox_pin/ at its root; npm/),
+  which is that launcher under its own name. The wrapper is always installed
+  from this checkout, so `import camoufox` and the `camoufox` CLI are what
+  users get. If ci/driver-ref holds a camoucore git ref, camoucore is first
+  installed from that ref of coffeegrind123/camoucore with its
+  scripts/install-driver.sh and the wrapper goes on top without its
+  dependencies. This fork's ci/driver-ref always names the commit the root
+  pyproject.toml pins (that fork publishes no registry packages), so CI always
+  takes that path; the default path (the wrapper with the camoucore it pins)
+  is what a ref-less checkout gets. ci/check_wrapper.py then checks the install
+  against camoucore's wrapper contract, and that the camoucore installed is the
+  commit the wrapper pins. See ci/README.md, "The driver".
 
   The Python driver goes into a virtualenv made with --system-site-packages
   (anything the job installed before stays importable), and the venv's bin/ is
@@ -35,7 +38,7 @@ inputs:
 
 outputs:
   source:
-    description: "`pinned` (the wrapper's exact camoucore), or the camoucore ref ci/driver-ref named"
+    description: "`pinned` (the wrapper's exact camoucore), or the coffeegrind123/camoucore ref ci/driver-ref named"
     value: ${{ steps.ref.outputs.source }}
 
 runs:
@@ -56,7 +59,7 @@ runs:
           echo "source=${ref:-pinned}"
         } >> "$GITHUB_OUTPUT"
         if [ -n "$ref" ]; then
-          echo "::notice::camoufox driver from CamouBrowser/camoucore@$ref (ci/driver-ref)"
+          echo "::notice::camoufox driver from coffeegrind123/camoucore@$ref (ci/driver-ref)"
         fi
 
     - name: Make the driver's virtualenv
@@ -68,8 +71,10 @@ runs:
         echo "$VENV/bin" >> "$GITHUB_PATH"
         echo "VIRTUAL_ENV=$VENV" >> "$GITHUB_ENV"
 
-    # Default: the wrapper, which pulls the exact camoucore release it pins
-    # from PyPI / npm -- what users install.
+    # Default: the wrapper, which pulls the exact camoucore it pins -- what
+    # users install. In this fork that is coffeegrind123/camoucore by git URL;
+    # the npm wrapper's registry pin would fetch upstream's camoucore, so a job
+    # that wants npm needs ci/driver-ref (which this fork always sets).
     - name: Install the wrapper and the camoucore it pins
       if: steps.ref.outputs.ref == ''
       shell: bash
@@ -89,11 +94,12 @@ runs:
         fi
 
     # Override: camoucore from the ref in ci/driver-ref, the wrapper on top.
+    # This fork's driver repository, not upstream's.
     - name: Check out camoucore
       if: steps.ref.outputs.ref != ''
       uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       with:
-        repository: CamouBrowser/camoucore
+        repository: coffeegrind123/camoucore
         ref: ${{ steps.ref.outputs.ref }}
         path: .ci-work/camoucore
         persist-credentials: false
@@ -125,7 +131,13 @@ runs:
         REF: ${{ steps.ref.outputs.ref }}
       run: |
         args=()
-        if [ -z "$REF" ]; then args+=(--exact-camoucore); fi
+        if [ -z "$REF" ]; then
+          args+=(--exact-camoucore)
+        else
+          # The checked-out ref must be the commit the wrapper pins, so the
+          # driver CI tests is the one `pip install` of the wrapper resolves.
+          args+=(--camoucore-commit "$(git -C "$GITHUB_WORKSPACE/.ci-work/camoucore" rev-parse HEAD)")
+        fi
         if [ -n "$NPM_DIR" ]; then args+=(--npm-dir "$NPM_DIR"); fi
         # Out of the checkout, whose camoufox/ would shadow the installed one.
         cd "$RUNNER_TEMP"

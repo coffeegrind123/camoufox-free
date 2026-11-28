@@ -404,7 +404,9 @@ def test_no_third_party_camoufox_distribution_is_installed():
     package it pins, `camoucore` (whose camoucore.camoufox is the launcher),
     optionally with extras and a version, or camoucore's source (an editable
     python/camoucore). The root pyproject.toml's dependency lines are checked
-    like any requirement, quotes and trailing commas aside.
+    like any requirement, quotes and trailing commas aside. This fork pins
+    camoucore by git URL, and that URL may only be this fork's driver,
+    coffeegrind123/camoucore.
 
     build-tester generates the fingerprints it grades with, so whichever
     distribution provides `camoufox` *is* the thing under test. This caught a
@@ -415,13 +417,21 @@ def test_no_third_party_camoufox_distribution_is_installed():
     offenders = []
     for path in _dependency_files():
         for lineno, raw in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
-            line = raw.split("#", 1)[0].strip()
-            if not line or "camoufox" not in line.lower():
-                continue
+            # A URL's #subdirectory= is not a comment.
+            line = re.split(r"(?:^|\s)#", raw, maxsplit=1)[0].strip()
             # A PEP 621 dependency array entry: "camoucore==0.6.0",
             entry = line.rstrip(",").strip()
             if len(entry) > 1 and entry[0] == entry[-1] and entry[0] in "\"'":
                 line = entry[1:-1].strip()
+            # A direct reference to camoucore: only this fork's driver.
+            direct = re.fullmatch(r"camoucore(\[[a-z0-9_,\s-]+\])?\s*@\s*(\S+)", line)
+            if direct:
+                if not re.fullmatch(r"git\+https://github\.com/coffeegrind123/camoucore(\.git)?"
+                                    r"@[0-9a-f]{40}#subdirectory=python/camoucore", direct[2]):
+                    offenders.append(f"{path.relative_to(REPO_ROOT)}:{lineno}: {line}")
+                continue
+            if not line or "camoufox" not in line.lower():
+                continue
             if official.fullmatch(line):
                 continue
             # camoucore's source of the same package.

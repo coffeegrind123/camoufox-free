@@ -12,9 +12,10 @@ and publishes no packages to PyPI or npm.
 
 The "library" here is the `camoufox` release wrapper (pyproject.toml,
 camoufox/ and camoufox_pin/ at the repository root for PyPI; npm/ for npm): the
-camoucore.camoufox launcher from the one `camoucore` package
-(https://github.com/CamouBrowser/camoucore) under its own name, at one exact
-camoucore version, plus camoufox_pin/browser-pin.json. Each wrapper release is
+camoucore.camoufox launcher from the one `camoucore` package under its own
+name, plus camoufox_pin/browser-pin.json. This fork's wrapper pins
+https://github.com/coffeegrind123/camoucore by git URL at one commit, the commit
+ci/driver-ref names (`driver` checks both). Each wrapper release is
 paired with exactly one browser release -- the one built from the same sources,
 found by `ci.browser_inputs.source_digest()` in the release's manifest.json
 asset -- and `stamp` writes that pairing into camoufox_pin/browser-pin.json and
@@ -25,7 +26,9 @@ browser it was not released with unless its user explicitly chooses another.
 
 The wrapper is only published against a released camoucore: lib-plan refuses
 while ci/driver-ref names an unreleased camoucore ref, or while the pinned
-camoucore version is missing from PyPI or npm.
+camoucore version is missing from PyPI or npm. In this fork ci/driver-ref is
+always set, so lib-plan never publishes, and nothing this fork's CI runs calls
+it or the registry lookups.
 
 A browser release's number is not committed anywhere: its tag points at the
 tested main commit, and `set-build` writes the number from the tag name into the
@@ -39,7 +42,7 @@ build's working tree. Rebuilding from the tag with `set-build` reproduces it.
     python3 -m ci.release lib-plan --channel prerelease|stable [--tag vX.Y.Z]
     python3 -m ci.release stamp --browser-tag T --py-version V --npm-version V   # the checkout, for a release
     python3 -m ci.release stamp --browser-tag T   # the installed driver's pin, for a CI fetch
-    python3 -m ci.release driver                  # the camoucore version the wrapper pins
+    python3 -m ci.release driver                  # the camoucore commit the wrapper pins
     python3 -m ci.release lib-diff --channel C --wheel W --tarball T --py-version V --npm-version V
     python3 -m ci.release promote                 # paired browser -> stable, latest
     python3 -m ci.release check-promotable --tag vX.Y.Z
@@ -210,45 +213,69 @@ def browser_interface(root: Path = REPO_ROOT) -> int:
 # the driver the wrapper pins
 # ---------------------------------------------------------------------------
 
-# A requirement on camoucore, maybe with extras and a version; not the console
-# script's "camoucore.camoufox.__main__:cli".
-_PY_DRIVER_PIN = re.compile(r'"camoucore(?:\[[^\]]*\])?\s*((?:[<>=!~][^"]*)?)"')
+# A requirement on camoucore, maybe with extras and a version or a direct URL;
+# not the console script's "camoucore.camoufox.__main__:cli".
+_PY_DRIVER_PIN = re.compile(r'"camoucore(?:\[[^\]]*\])?\s*((?:[<>=!~@][^"]*)?)"')
+
+# This fork's driver: coffeegrind123/camoucore, which publishes no registry
+# packages, so the wrapper pins it by commit. PyPI's and npm's camoucore are
+# upstream's (CamouBrowser/camoucore: telemetry, none of this fork's launcher
+# changes), so a registry pin is refused rather than tolerated.
+DRIVER_REPOSITORY = "coffeegrind123/camoucore"
+_GIT_DRIVER_PIN = re.compile(
+    r"@\s*git\+https://github\.com/" + re.escape(DRIVER_REPOSITORY)
+    + r"(?:\.git)?@(?P<commit>[0-9a-f]{40})#subdirectory=python/camoucore"
+)
 
 
 def driver_version(root: Path = REPO_ROOT) -> str:
-    """The camoucore version the wrapper pins, the same in every manifest.
+    """The coffeegrind123/camoucore commit the wrapper pins, checked everywhere.
 
-    pyproject.toml pins it in `dependencies` and again in each extra, and
-    npm/package.json in `dependencies`; all must be one exact version, or pip
-    and npm users would get different launchers from one release. The two
-    copies of the browser pin must agree too.
+    pyproject.toml pins camoucore in `dependencies` and again in each extra,
+    each by git URL at one full commit of this fork's camoucore, and
+    ci/driver-ref names that same commit, so CI tests the driver `pip install`
+    of the wrapper resolves. npm/package.json cannot name a git subdirectory,
+    so it keeps an exact camoucore version (satisfied in CI by the ci/driver-ref
+    install) and its playwright-core peer. The two copies of the browser pin
+    must agree too.
     """
     pins = [m[1].strip() for m in _PY_DRIVER_PIN.finditer((root / "pyproject.toml").read_text(encoding="utf-8"))]
     if not pins:
         raise ValueError(f"pyproject.toml does not depend on {DRIVER_PACKAGE}")
-    bad = [p for p in pins if not re.fullmatch(r"==\d+\.\d+\.\d+(?:(?:a|b|rc)\d+)?", p)]
+    bad = [p or "(no version)" for p in pins if not _GIT_DRIVER_PIN.fullmatch(p)]
     if bad:
-        raise ValueError(f"pyproject.toml pins {DRIVER_PACKAGE} {', '.join(bad)}; only ==X.Y.Z is allowed")
-    py = {p[2:] for p in pins}
+        raise ValueError(
+            f"pyproject.toml pins {DRIVER_PACKAGE} {', '.join(bad)}; only "
+            f"@ git+https://github.com/{DRIVER_REPOSITORY}@<full commit>#subdirectory=python/camoucore "
+            f"is allowed (the registries' {DRIVER_PACKAGE} is upstream's)"
+        )
+    commits = {_GIT_DRIVER_PIN.fullmatch(p)["commit"] for p in pins}
+    if len(commits) != 1:
+        raise ValueError(f"pyproject.toml pins {DRIVER_PACKAGE} at {sorted(commits)}; pin one commit")
+    commit = commits.pop()
+    ref = driver_ref(root)
+    if ref != commit:
+        raise ValueError(f"ci/driver-ref names {ref or 'nothing'} but pyproject.toml pins "
+                         f"{DRIVER_REPOSITORY}@{commit}; CI must test the commit the wrapper pins")
     pkg = json.loads((root / NPM_DIR / "package.json").read_text(encoding="utf-8"))
     npm = pkg.get("dependencies", {}).get(DRIVER_PACKAGE)
     if npm is None:
         raise ValueError(f"{NPM_DIR}/package.json does not depend on {DRIVER_PACKAGE}")
     if not re.fullmatch(r"\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?", npm):
         raise ValueError(f"{NPM_DIR}/package.json pins {DRIVER_PACKAGE} {npm!r}; only an exact X.Y.Z is allowed")
-    if len(py) != 1 or py != {npm.replace("-beta.", "b")}:
-        raise ValueError(f"{DRIVER_PACKAGE} is pinned to {sorted(py)} in pyproject.toml "
-                         f"but {npm} in {NPM_DIR}/package.json; pin one version")
     if "playwright-core" not in pkg.get("peerDependencies", {}):
         raise ValueError(f"{NPM_DIR}/package.json lost its playwright-core peer dependency")
     pins = {rel: (root / rel).read_bytes() for rel in PIN_PATHS}
     if len(set(pins.values())) != 1:
         raise ValueError(f"{' and '.join(PIN_PATHS)} differ; they are one pin (ci.release stamp writes both)")
-    return npm
+    return commit
 
 
 def driver_ref(root: Path = REPO_ROOT) -> Optional[str]:
-    """The camoucore ref in ci/driver-ref, or None when CI uses the pinned release."""
+    """The camoucore ref in ci/driver-ref, or None when CI uses the pinned release.
+
+    This fork always sets it, to the commit the wrapper pins (driver_version).
+    """
     path = root / "ci" / "driver-ref"
     if not path.exists():
         return None
@@ -258,7 +285,11 @@ def driver_ref(root: Path = REPO_ROOT) -> Optional[str]:
 
 
 def driver_published(version: str) -> List[str]:
-    """The registries that lack camoucore `version` (empty when both have it)."""
+    """The registries that lack camoucore `version` (empty when both have it).
+
+    Upstream tooling: this fork pins a commit, not a registry version, and
+    wrapper_blocker() refuses before it would ask (ci/driver-ref is always set).
+    """
     import urllib.error
 
     missing = []
@@ -887,16 +918,14 @@ def cmd_stamp(args: argparse.Namespace) -> int:
 
 
 def cmd_driver(_: argparse.Namespace) -> int:
-    """Print the camoucore version the wrapper pins (checking the pins agree)."""
+    """Print the camoucore commit the wrapper pins (checking the pins agree)."""
     try:
         version = driver_version()
     except ValueError as err:
         die(str(err))
     print(version)
     set_output("driver_version", version)
-    ref = driver_ref()
-    if ref:
-        log(f"ci/driver-ref overrides it in CI: camoucore {ref}", level="WARN")
+    log(f"CI installs {DRIVER_REPOSITORY}@{version} (ci/driver-ref), the commit the wrapper pins")
     return 0
 
 

@@ -1,13 +1,14 @@
 """End to end: the release wrapper installed over a camoucore checkout.
 
 What a user gets from `pip install camoufox` / `npm i camoufox`, built from
-this checkout: the wrapper, stamped with a browser tag as release.yml stamps
-it, installed on top of camoucore the way .github/actions/driver installs a
+this checkout: the wrapper, stamped with a browser tag as `ci.release stamp`
+writes it, installed on top of camoucore the way .github/actions/driver installs a
 ci/driver-ref (camoucore's scripts/install-driver.sh, then the wrapper without
 deps), and checked against camoucore's contract by ci/check_wrapper.py.
 
 Opt-in, since it installs packages and needs network: set CAMOUCORE_DIR to a
-camoucore checkout. WRAPPER_VENV names the virtualenv to install into (made
+coffeegrind123/camoucore checkout at the commit the wrapper pins (ci/driver-ref);
+check_wrapper.py fails on any other commit. WRAPPER_VENV names the virtualenv to install into (made
 if missing; default: a fresh one under pytest's tmp_path), and WRAPPER_NPM_DIR
 the npm project (default: a fresh, empty one). The npm half needs `npm` and
 `node` on PATH and is skipped without them.
@@ -83,8 +84,11 @@ def installed(stamped, venv, npm_dir, tmp_path_factory):
 def _check(venv, *args, cwd):
     # Run outside the checkout: its camoufox/ would shadow the installed one.
     env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+    # The wrapper pins camoucore by commit, so a checkout install is checked
+    # by its commit, as the driver action checks a ci/driver-ref install.
+    commit = _run(["git", "-C", CAMOUCORE, "rev-parse", "HEAD"]).stdout.strip()
     return _run([venv / "bin" / "python", REPO_ROOT / "ci" / "check_wrapper.py",
-                 "--exact-camoucore", "--pin-tag", TAG, *args], cwd=cwd, env=env)
+                 "--camoucore-commit", commit, "--pin-tag", TAG, *args], cwd=cwd, env=env)
 
 
 def test_the_python_wrapper_is_camoucores_launcher(installed, tmp_path):

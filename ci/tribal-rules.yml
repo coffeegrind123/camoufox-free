@@ -267,12 +267,13 @@ rules:
       into a job holding repository credentials. The only `camoufox` this
       repository may install is the official one: `camoufox` from PyPI (the
       release wrapper in this repository), the package it pins, `camoucore`
-      (whose camoucore.camoufox is the launcher), or camoucore's source in
-      CamouBrowser/camoucore (python/camoucore), which is what ci/driver-ref
-      selects.
+      (whose camoucore.camoufox is the launcher), or camoucore's source
+      (python/camoucore), which is what ci/driver-ref selects. In this fork the
+      driver is coffeegrind123/camoucore, pinned by git URL at one commit, and
+      a direct reference to any other camoucore is the same third-party case.
     expect:
       no_dependency_matching: "camoufox"
-      allowed_forms: ["camoufox", "camoufox[<extras>]", "camoucore==<version>", "camoucore[<extras>]==<version>", "-e <camoucore>/python/camoucore"]
+      allowed_forms: ["camoufox", "camoufox[<extras>]", "camoucore==<version>", "camoucore[<extras>]==<version>", "camoucore[<extras>] @ git+https://github.com/coffeegrind123/camoucore@<commit>#subdirectory=python/camoucore", "-e <camoucore>/python/camoucore"]
 
   - id: fc-activates-only-firefox-own-bundled-fonts
     title: On Linux the browser activates only the files directly in fonts/; the groups come from the launcher's conf

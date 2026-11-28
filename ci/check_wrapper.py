@@ -8,7 +8,8 @@ wins over camoucore's. This checks an install of it, with the Python that has
 the wrapper installed (not this checkout's sources: run it outside the
 repository root, or the root camoufox/ shadows the installed one):
 
-    <venv>/bin/python ci/check_wrapper.py [--pin-tag TAG] [--exact-camoucore] [--npm-dir DIR]
+    <venv>/bin/python ci/check_wrapper.py [--pin-tag TAG] [--exact-camoucore]
+                                          [--camoucore-commit SHA] [--npm-dir DIR]
 
   * every public submodule of camoucore.camoufox is the same module object as
     camoufox.<module> (a new camoucore module without a stub here fails), and
@@ -16,8 +17,14 @@ repository root, or the root camoufox/ shadows the installed one):
   * the pin the launcher reads is the wrapper's camoufox_pin/browser-pin.json
     (with --pin-tag, naming TAG);
   * `camoufox --help` and `python -m camoufox --help` run camoucore's CLI;
-  * --exact-camoucore: the installed camoucore is the release the wrapper pins
-    (a ci/driver-ref install is a camoucore ref, whatever its version);
+  * the wrapper's metadata pins exactly one camoucore: `camoucore==X.Y.Z`
+    (upstream) or, in this fork, `camoucore @ git+https://github.com/
+    coffeegrind123/camoucore@<commit>#subdirectory=python/camoucore`;
+  * --exact-camoucore: the installed camoucore is the release (or, for a git
+    pin, the commit) the wrapper pins;
+  * --camoucore-commit SHA: a ci/driver-ref install, of camoucore at SHA; the
+    wrapper must pin that commit, and the npm wrapper's camoucore version must
+    be the one installed (otherwise npm would fetch the registry's camoucore);
   * --npm-dir DIR: in a project with the npm wrapper and camoucore installed,
     `camoufox` exports exactly camoucore/camoufox, the wrapper's pin wins,
     `camoufox --help` runs and `camoufox mcp` reaches the MCP server.
@@ -43,6 +50,10 @@ from typing import List, Optional
 LAUNCHER = "camoufox"
 IMPL = f"camoucore.{LAUNCHER}"
 PIN_PACKAGE = f"{LAUNCHER}_pin"
+# This fork's driver: camoucore by commit from coffeegrind123/camoucore, which
+# publishes no registry packages.
+GIT_PIN = re.compile(r"^camoucore\s*@\s*git\+https://github\.com/coffeegrind123/camoucore(?:\.git)?"
+                     r"@(?P<commit>[0-9a-f]{40})#subdirectory=python/camoucore\s*$")
 
 
 def public_modules(impl) -> List[str]:
@@ -51,7 +62,18 @@ def public_modules(impl) -> List[str]:
     return sorted(names | {"__version__"})
 
 
-def check_python(pin_tag: Optional[str], exact: bool, scratch: Path) -> List[str]:
+def installed_commit() -> Optional[str]:
+    """The git commit camoucore was installed from (PEP 610 direct_url.json), if any."""
+    from importlib import metadata
+
+    raw = metadata.distribution("camoucore").read_text("direct_url.json")
+    if not raw:
+        return None
+    return json.loads(raw).get("vcs_info", {}).get("commit_id")
+
+
+def check_python(pin_tag: Optional[str], exact: bool, scratch: Path,
+                 commit: Optional[str] = None) -> List[str]:
     from importlib import metadata
 
     problems: List[str] = []
@@ -94,9 +116,17 @@ def check_python(pin_tag: Optional[str], exact: bool, scratch: Path) -> List[str
             problems.append(f"the launcher's pin is {pin and pin.tag}, expected {pin_tag}")
 
     requires = metadata.requires(LAUNCHER) or []
-    pinned = [r for r in requires if re.match(r"camoucore\s*\(?==", r)]
+    pinned = [r for r in requires if re.match(r"camoucore\s*\(?==", r) or GIT_PIN.match(r)]
     if len(pinned) != 1:
         problems.append(f"{LAUNCHER}'s metadata does not pin exactly one camoucore: {requires}")
+    elif GIT_PIN.match(pinned[0]):
+        want = GIT_PIN.match(pinned[0])["commit"]
+        if commit is not None and commit != want:
+            problems.append(f"ci/driver-ref installed camoucore {commit}; the wrapper pins {want}")
+        if exact and installed_commit() != want:
+            problems.append(f"camoucore from {installed_commit()} is installed; the wrapper pins {want}")
+    elif commit is not None:
+        problems.append(f"ci/driver-ref installed camoucore {commit}, but the wrapper pins {pinned[0]}")
     elif exact:
         want = re.search(r"==\s*([^\s);]+)", pinned[0])[1]
         if metadata.version("camoucore") != want:
@@ -143,7 +173,7 @@ console.log(JSON.stringify({ problems, wrapper: ours.version, camoucore: core.ve
 """
 
 
-def check_npm(npm_dir: Path, pin_tag: Optional[str], exact: bool) -> List[str]:
+def check_npm(npm_dir: Path, pin_tag: Optional[str], exact: bool, commit: Optional[str] = None) -> List[str]:
     problems: List[str] = []
     out = subprocess.run(["node", "--input-type=module", "-e", NODE_PROBE, pin_tag or ""],
                          cwd=npm_dir, capture_output=True, text=True)
@@ -151,8 +181,10 @@ def check_npm(npm_dir: Path, pin_tag: Optional[str], exact: bool) -> List[str]:
         return [f"npm: the probe failed: {out.stderr.strip()[-800:]}"]
     report = json.loads(out.stdout.strip().splitlines()[-1])
     for p in report["problems"]:
-        # A ci/driver-ref install is a camoucore ref, whatever version it carries.
-        if not exact and p.startswith("camoucore ") and "the wrapper pins" in p:
+        # A ci/driver-ref install is a camoucore ref, whatever version it
+        # carries -- except this fork's, where a version npm does not see
+        # installed makes it fetch the registry's (upstream's) camoucore.
+        if not exact and commit is None and p.startswith("camoucore ") and "the wrapper pins" in p:
             continue
         problems.append(f"npm: {p}")
     bin_ = npm_dir / "node_modules" / ".bin" / LAUNCHER
@@ -175,15 +207,19 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--pin-tag", help="the browser tag the installed pin must name")
     ap.add_argument("--exact-camoucore", action="store_true",
                     help="the installed camoucore must be the version the wrapper pins")
+    ap.add_argument("--camoucore-commit", metavar="SHA",
+                    help="the camoucore commit a ci/driver-ref install put in; the wrapper must pin it")
     ap.add_argument("--npm-dir", type=Path, help="a project with the npm wrapper installed")
     ap.add_argument("--no-python", action="store_true", help="check only the npm install")
     args = ap.parse_args(argv)
     problems: List[str] = []
     with tempfile.TemporaryDirectory() as scratch:
         if not args.no_python:
-            problems += check_python(args.pin_tag, args.exact_camoucore, Path(scratch))
+            problems += check_python(args.pin_tag, args.exact_camoucore, Path(scratch),
+                                     args.camoucore_commit)
     if args.npm_dir:
-        problems += check_npm(args.npm_dir.resolve(), args.pin_tag, args.exact_camoucore)
+        problems += check_npm(args.npm_dir.resolve(), args.pin_tag, args.exact_camoucore,
+                              args.camoucore_commit)
     for p in problems:
         print(f"::error::camoufox wrapper: {p}", file=sys.stderr)
     if not problems:
