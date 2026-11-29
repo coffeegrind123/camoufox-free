@@ -235,6 +235,20 @@ NEON_EMU_SI __m256i neon_emu_recpe8_normal(__m256i u) {
   return _mm256_and_si256(_mm256_add_epi32(_mm256_castps_si256(w), _mm256_set1_epi32(0x4000)),
                           _mm256_set1_epi32((int)0xffff8000u));
 }
+// neon_emu_recpe8_normal with the Newton step as est + est * (1 - v est): the
+// same bits for every input whose exponent field is 1..252 (both signs; checked
+// over all 2^32 inputs on Intel and AMD hosts), and for a zero or subnormal
+// input, whose RCPPS estimate is +-infinity, inf * -inf + inf is a NaN, where
+// neon_emu_recpe8_normal gives an infinity. Callers that track the range on the
+// result instead of the input rely on that (ArmUncheckedSep).
+NEON_EMU_SI __m256i neon_emu_recpe8_normal_nan(__m256i u) {
+  __m256 v = _mm256_castsi256_ps(_mm256_or_si256(_mm256_and_si256(u, _mm256_set1_epi32((int)0xffff8000u)),
+                                                 _mm256_set1_epi32(0x4000)));
+  __m256 est = _mm256_rcp_ps(v);
+  __m256 w = _mm256_fmadd_ps(est, _mm256_fnmadd_ps(v, est, _mm256_set1_ps(1.0f)), est);
+  return _mm256_and_si256(_mm256_add_epi32(_mm256_castps_si256(w), _mm256_set1_epi32(0x4000)),
+                          _mm256_set1_epi32((int)0xffff8000u));
+}
 // +-0 gives +-infinity, a select: Skia's blends take the reciprocal of zero on
 // every pixel of a grey layer (set_sat's sat, clip_color's l - mn), and the
 // 4-lane fallback there cost the non-separable modes several times native.
