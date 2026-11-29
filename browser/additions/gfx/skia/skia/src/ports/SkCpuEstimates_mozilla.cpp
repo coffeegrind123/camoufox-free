@@ -91,5 +91,11 @@ bool sk_cpu_emulates_x86() { return false; }
 
 // Every architecture's sk_cpu_estimates() above, resolved for the pipeline.
 const uint32_t* gSkCpuEstimatesForPipeline = nullptr;
+bool gSkCpuEstimatesExtract = false;
 
-void sk_cpu_estimates_init_pipeline() { gSkCpuEstimatesForPipeline = sk_cpu_estimates(); }
+void sk_cpu_estimates_init_pipeline() {
+  gSkCpuEstimatesForPipeline = sk_cpu_estimates();
+#if defined(SK_CPU_X86)
+  gSkCpuEstimatesExtract = gSkCpuEstimatesForPipeline && HostVendor() == SK_CPU_VENDOR_AMD;
+#endif
+}

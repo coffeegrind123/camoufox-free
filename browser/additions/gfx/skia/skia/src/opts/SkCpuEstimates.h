@@ -245,24 +245,51 @@ SK_CPU_ESTIMATE_COLD __m256i sk_cpu_estimate_rsqrt_avx2_full(const uint32_t* tab
                                        _mm256_cmpeq_epi32(m, zero));
   return _mm256_blendv_epi8(r, special, _mm256_cmpeq_epi32(e, byte));
 }
-static inline __m256i sk_cpu_estimate_rcp_avx2(const uint32_t* table, __m256i b) {
+/* The table read two ways: one gather, or the eight indices extracted and loaded
+ * one by one. The loads cost about 17% less than the gather in a blend stage on
+ * AMD (EPYC 7763, 9V74, 9V45) and about 15% more on Intel (Xeon 6975P-C), so the
+ * pipeline takes the loads on an AMD host (sk_cpu_estimates_extract()). */
+static inline __m256i sk_cpu_estimate_lookup_avx2(const uint32_t* table, __m256i idx, int extract) {
+  if (!extract) {
+    return _mm256_i32gather_epi32((const int*)table, idx, 4);
+  }
+  __m128i lo = _mm256_castsi256_si128(idx), hi = _mm256_extracti128_si256(idx, 1);
+  uint64_t a = (uint64_t)_mm_cvtsi128_si64(lo), c = (uint64_t)_mm_extract_epi64(lo, 1),
+           d = (uint64_t)_mm_cvtsi128_si64(hi), e = (uint64_t)_mm_extract_epi64(hi, 1);
+  __m128i l = _mm_cvtsi32_si128((int)table[(uint32_t)a]);
+  l = _mm_insert_epi32(l, (int)table[a >> 32], 1);
+  l = _mm_insert_epi32(l, (int)table[(uint32_t)c], 2);
+  l = _mm_insert_epi32(l, (int)table[c >> 32], 3);
+  __m128i h = _mm_cvtsi32_si128((int)table[(uint32_t)d]);
+  h = _mm_insert_epi32(h, (int)table[d >> 32], 1);
+  h = _mm_insert_epi32(h, (int)table[(uint32_t)e], 2);
+  h = _mm_insert_epi32(h, (int)table[e >> 32], 3);
+  return _mm256_inserti128_si256(_mm256_castsi128_si256(l), h, 1);
+}
+static inline __m256i sk_cpu_estimate_rcp_avx2_by(const uint32_t* table, __m256i b, int extract) {
   const __m256i expo = _mm256_set1_epi32(0x7f800000);
   __m256i x = _mm256_and_si256(b, expo);
   if (SK_CPU_ESTIMATE_LIKELY(_mm256_testz_si256(_mm256_cmpgt_epi32(x, _mm256_set1_epi32(252 << 23)),
                                                 _mm256_cmpgt_epi32(x, _mm256_set1_epi32(252 << 23))))) {
-    __m256i t = _mm256_i32gather_epi32(
-        (const int*)table,
+    __m256i t = sk_cpu_estimate_lookup_avx2(
+        table,
         _mm256_and_si256(_mm256_srli_epi32(b, 23 - SK_CPU_ESTIMATE_BITS),
                          _mm256_set1_epi32(SK_CPU_ESTIMATE_ENTRIES - 1)),
-        4);
+        extract);
     __m256i r = _mm256_add_epi32(_mm256_sub_epi32(t, x), _mm256_set1_epi32(127 << 23));
     r = _mm256_blendv_epi8(r, expo, _mm256_cmpeq_epi32(x, _mm256_setzero_si256()));
     return _mm256_or_si256(r, _mm256_andnot_si256(_mm256_set1_epi32(0x7fffffff), b));
   }
   return sk_cpu_estimate_rcp_avx2_full(table, b);
 }
+static inline __m256i sk_cpu_estimate_rcp_avx2(const uint32_t* table, __m256i b) {
+  return sk_cpu_estimate_rcp_avx2_by(table, b, 0);
+}
+static inline __m256i sk_cpu_estimate_rcp_avx2_extract(const uint32_t* table, __m256i b) {
+  return sk_cpu_estimate_rcp_avx2_by(table, b, 1);
+}
 
-static inline __m256i sk_cpu_estimate_rsqrt_avx2(const uint32_t* table, __m256i b) {
+static inline __m256i sk_cpu_estimate_rsqrt_avx2_by(const uint32_t* table, __m256i b, int extract) {
   const __m256i expo = _mm256_set1_epi32(0x7f800000), bias = _mm256_set1_epi32((int)0x80000000u);
   /* b >= 0x7f800000 unsigned: infinity, NaN, or negative. */
   __m256i bad = _mm256_cmpgt_epi32(_mm256_xor_si256(b, bias),
@@ -276,13 +303,19 @@ static inline __m256i sk_cpu_estimate_rsqrt_avx2(const uint32_t* table, __m256i 
                          half),
         half);
     __m256i x = _mm256_and_si256(b, expo), y = _mm256_srli_epi32(x, 1);
-    __m256i t = _mm256_i32gather_epi32((const int*)table, idx, 4);
+    __m256i t = sk_cpu_estimate_lookup_avx2(table, idx, extract);
     __m256i r = _mm256_add_epi32(
         _mm256_sub_epi32(_mm256_sub_epi32(t, y), _mm256_and_si256(y, _mm256_set1_epi32(1 << 22))),
         _mm256_set1_epi32(128 << 22));
     return _mm256_blendv_epi8(r, expo, _mm256_cmpeq_epi32(x, _mm256_setzero_si256()));
   }
   return sk_cpu_estimate_rsqrt_avx2_full(table, b);
+}
+static inline __m256i sk_cpu_estimate_rsqrt_avx2(const uint32_t* table, __m256i b) {
+  return sk_cpu_estimate_rsqrt_avx2_by(table, b, 0);
+}
+static inline __m256i sk_cpu_estimate_rsqrt_avx2_extract(const uint32_t* table, __m256i b) {
+  return sk_cpu_estimate_rsqrt_avx2_by(table, b, 1);
 }
 #endif
 
@@ -300,6 +333,11 @@ const uint32_t* sk_cpu_estimates();
 extern const uint32_t* gSkCpuEstimatesForPipeline;
 void sk_cpu_estimates_init_pipeline();
 static inline const uint32_t* sk_cpu_estimates_cached() { return gSkCpuEstimatesForPipeline; }
+
+/* Whether the pipeline reads that table by extraction instead of a gather: on an
+ * AMD host (sk_cpu_estimate_lookup_avx2), resolved with the table. */
+extern bool gSkCpuEstimatesExtract;
+static inline bool sk_cpu_estimates_extract() { return gSkCpuEstimatesExtract; }
 
 /* Whether general.cpu_identity names an ARM64 machine on this x86-64 one:
  * the opts tiers then switch to Skia's AArch64 code, built against

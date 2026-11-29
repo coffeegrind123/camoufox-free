@@ -132,10 +132,10 @@ int main(int argc, char** argv) {
 #ifdef __AVX2__
   if (argc > 2 && !strcmp(argv[1], "vcheck")) {
     const uint32_t* t = kSkCpuEstimateTables[atoi(argv[2]) - 1];
-    uint64_t bad[4] = {0};
-    uint32_t first[4] = {0};
+    uint64_t bad[6] = {0};
+    uint32_t first[6] = {0};
     for (uint64_t x = 0; x < (1ull << 32); x += 8) {
-      uint32_t in[8], want[2][8], got[4][8];
+      uint32_t in[8], want[2][8], got[6][8];
       for (int i = 0; i < 8; i++) {
         in[i] = (uint32_t)(x + i);
         want[0][i] = sk_cpu_estimate_rcp(t, in[i]);
@@ -144,20 +144,23 @@ int main(int argc, char** argv) {
       __m256i v8 = _mm256_loadu_si256((const __m256i*)in);
       _mm256_storeu_si256((__m256i*)got[0], sk_cpu_estimate_rcp_avx2(t, v8));
       _mm256_storeu_si256((__m256i*)got[1], sk_cpu_estimate_rsqrt_avx2(t, v8));
+      _mm256_storeu_si256((__m256i*)got[4], sk_cpu_estimate_rcp_avx2_extract(t, v8));
+      _mm256_storeu_si256((__m256i*)got[5], sk_cpu_estimate_rsqrt_avx2_extract(t, v8));
       for (int h = 0; h < 2; h++) {
         __m128i v4 = _mm_loadu_si128((const __m128i*)(in + 4 * h));
         _mm_storeu_si128((__m128i*)(got[2] + 4 * h), sk_cpu_estimate_rcp_sse2(t, v4));
         _mm_storeu_si128((__m128i*)(got[3] + 4 * h), sk_cpu_estimate_rsqrt_sse2(t, v4));
       }
-      for (int k = 0; k < 4; k++) {
+      for (int k = 0; k < 6; k++) {
         for (int i = 0; i < 8; i++) {
           if (got[k][i] != want[k & 1][i] && !bad[k]++) first[k] = in[i];
         }
       }
     }
-    static const char* names[4] = {"avx2 rcp", "avx2 rsqrt", "sse2 rcp", "sse2 rsqrt"};
+    static const char* names[6] = {"avx2 rcp", "avx2 rsqrt", "sse2 rcp", "sse2 rsqrt",
+                                   "avx2 rcp (extract)", "avx2 rsqrt (extract)"};
     int failed = 0;
-    for (int k = 0; k < 4; k++) {
+    for (int k = 0; k < 6; k++) {
       printf("%s mismatches %llu", names[k], (unsigned long long)bad[k]);
       if (bad[k]) printf(" (first input %08x)", first[k]);
       printf("\n");
@@ -185,13 +188,17 @@ int main(int argc, char** argv) {
 #define ERSQ4(v) sk_cpu_estimate_rsqrt_sse2(t, v)
 #define ERCP8(v) sk_cpu_estimate_rcp_avx2(t, v)
 #define ERSQ8(v) sk_cpu_estimate_rsqrt_avx2(t, v)
+#define XRCP8(v) sk_cpu_estimate_rcp_avx2_extract(t, v)
+#define XRSQ8(v) sk_cpu_estimate_rsqrt_avx2_extract(t, v)
 #define FRCP8(v) sk_cpu_estimate_rcp_avx2_full(t, v)
 #define FRSQ8(v) sk_cpu_estimate_rsqrt_avx2_full(t, v)
     BENCH("native rcp", 8, LD8, ST8, NRCP8);
     BENCH("avx2 rcp", 8, LD8, ST8, ERCP8);
+    BENCH("extract rcp", 8, LD8, ST8, XRCP8);
     BENCH("full rcp", 8, LD8, ST8, FRCP8);
     BENCH("native rsqrt", 8, LD8, ST8, NRSQ8);
     BENCH("avx2 rsqrt", 8, LD8, ST8, ERSQ8);
+    BENCH("extract rsqrt", 8, LD8, ST8, XRSQ8);
     BENCH("full rsqrt", 8, LD8, ST8, FRSQ8);
     BENCH("native rcp", 4, LD4, ST4, NRCP4);
     BENCH("sse2 rcp", 4, LD4, ST4, ERCP4);
