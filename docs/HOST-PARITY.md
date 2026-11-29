@@ -199,6 +199,10 @@ Emulating must not be slower than computing natively either, or a page can
 time it. The `cpu-emulation-timing` guard times canvas blends, sampling,
 paths, Web Audio and Opus under the host's identity, the other x86 vendor and
 ARM64 on one machine.
+Most operations may take at most 1.5x the host's time as ARM64 and 3x as the
+other x86 vendor. Color-dodge and color-burn may take at most 0.3 ms more,
+whatever the ratio: their exact reciprocal costs more multiplies than the
+host's, and no exact form reaches 1.5x on a Zen 3 host.
 
 What this does not cover:
 
