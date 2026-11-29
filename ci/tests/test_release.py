@@ -321,7 +321,7 @@ _OTHER_SHA = "fedcba9876543210fedcba9876543210fedcba98"
 
 
 def _git_pin(sha=_SHA, repo="coffeegrind123/camoucore"):
-    return f"@ git+https://github.com/{repo}@{sha}#subdirectory=python/camoucore"
+    return f"@ git+https://github.com/{repo}@{sha}#subdirectory=python"
 
 
 def test_the_checked_in_wrapper_is_unpinned_and_pins_this_forks_camoucore_by_commit():
@@ -335,7 +335,7 @@ def test_the_checked_in_wrapper_is_unpinned_and_pins_this_forks_camoucore_by_com
     pyproject = (release.REPO_ROOT / "pyproject.toml").read_text()
     assert re.findall(r'"(camoucore[^"@=]*?)\s*@', pyproject) == ["camoucore", "camoucore[geoip]"]
     assert not re.search(r'"camoucore(\[[^\]]*\])?\s*[<>=!~]', pyproject), "a registry pin is upstream's camoucore"
-    assert pyproject.count(f"github.com/coffeegrind123/camoucore@{commit}#subdirectory=python/camoucore") == 2
+    assert pyproject.count(f"github.com/coffeegrind123/camoucore@{commit}#subdirectory=python") == 2
 
 
 def _pin_wrapper(root, py_pins, ref=_SHA, npm="0.6.2"):
@@ -399,7 +399,7 @@ def test_the_installed_wrapper_check_reads_the_commit_pin():
     check = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(check)
     commit = release.driver_version()
-    url = f"git+https://github.com/coffeegrind123/camoucore@{commit}#subdirectory=python/camoucore"
+    url = f"git+https://github.com/coffeegrind123/camoucore@{commit}#subdirectory=python"
     # As pip's metadata lists them (Requires-Dist).
     assert check.GIT_PIN.match(f"camoucore @ {url}")["commit"] == commit
     assert not check.GIT_PIN.match(f'camoucore[geoip] @ {url} ; extra == "geoip"')

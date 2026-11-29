@@ -225,7 +225,7 @@ _PY_DRIVER_PIN = re.compile(r'"camoucore(?:\[[^\]]*\])?\s*((?:[<>=!~@][^"]*)?)"'
 DRIVER_REPOSITORY = "coffeegrind123/camoucore"
 _GIT_DRIVER_PIN = re.compile(
     r"@\s*git\+https://github\.com/" + re.escape(DRIVER_REPOSITORY)
-    + r"(?:\.git)?@(?P<commit>[0-9a-f]{40})#subdirectory=python/camoucore"
+    + r"(?:\.git)?@(?P<commit>[0-9a-f]{40})#subdirectory=python"
 )
 
 
@@ -247,7 +247,7 @@ def driver_version(root: Path = REPO_ROOT) -> str:
     if bad:
         raise ValueError(
             f"pyproject.toml pins {DRIVER_PACKAGE} {', '.join(bad)}; only "
-            f"@ git+https://github.com/{DRIVER_REPOSITORY}@<full commit>#subdirectory=python/camoucore "
+            f"@ git+https://github.com/{DRIVER_REPOSITORY}@<full commit>#subdirectory=python "
             f"is allowed (the registries' {DRIVER_PACKAGE} is upstream's)"
         )
     commits = {_GIT_DRIVER_PIN.fullmatch(p)["commit"] for p in pins}
