@@ -2,7 +2,8 @@
 # Generate the bundled uBlock Origin's selfie into an unpackaged build, after
 # `fetch-ubo.py stage` (tests.yml's browser artifact; a release seeds its zip in
 # build.yml). The build's own browser runs, so this needs its runtime
-# libraries and the camoufox package, in a venv of its own.
+# libraries and the camoufox driver (the release wrapper at the repository root
+# and the camoucore it pins), in a venv of its own.
 #
 #     browser/scripts/seed-ubo.sh <dir with camoufox-bin>
 set -euo pipefail
@@ -16,7 +17,7 @@ if [ -n "${CI:-}" ]; then
     libgtk-3-0t64 libasound2t64 libdbus-glib-1-2 libx11-xcb1 libxtst6
 fi
 python3 -m venv "$venv"
-"$venv/bin/pip" install -q ./python
+"$venv/bin/pip" install -q .
 # fpgen fetches its model on first import, unverified: install the pinned one.
-"$venv/bin/python" python/scripts/pin-fpgen-model.py
+"$venv/bin/python" -c "from camoucore.fpgen_model import ensure_fpgen_model; ensure_fpgen_model()"
 "$venv/bin/python" browser/scripts/fetch-ubo.py seed "$bin_dir/camoufox-bin"

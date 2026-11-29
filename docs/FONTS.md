@@ -4,10 +4,11 @@ Camoufox ships its own fonts so that font enumeration and text rendering are a
 property of the *claimed* OS rather than of the host. There are two halves: a
 font bundle (`browser/bundle/fonts/`) and one fontconfig per OS
 (`browser/bundle/fontconfig/<os>/fonts.conf`). The data the launcher draws from
-(`python/src/camoufox/fonts.json`, `font-bases.json`, `font-groups.json` and
-`essential-fonts.json`) is generated against that bundle and must be regenerated
+(`fonts.json`, `font-bases.json`, `font-groups.json` and `essential-fonts.json`
+in the driver's [`camoucore/camoufox/`](https://github.com/coffeegrind123/camoucore/blob/main/python/camoucore/src/camoucore/camoufox), in
+camoucore) is generated against that bundle and must be regenerated
 with it. The marker fonts and Windows 11 marker fonts, in `markerFonts` and
-`windows11MarkerFonts` of `python/src/camoufox/launcher-constants.json`, are
+`windows11MarkerFonts` of the driver's `launcher-constants.json`, are
 kept by hand and must name fonts the bundle has.
 
 ## Getting the bundle
@@ -262,7 +263,7 @@ and `font-hijacker.patch` does not activate the bundle. On a Windows host the
 Win11 marker families are *subtracted* when the host cannot render them, rather
 than added when it can; claiming a marker the host lacks is the leak.
 
-`python/tests/test_font_distribution.py` covers this: base
+The driver's `tests/test_font_distribution.py` covers this: base
 completeness and weights, per-unit probability, bundle atomicity, à-la-carte
 sizing, locale gating, determinism, renderable-only, and that the draw actually
 varies (distinct lists, no single list dominating). Tolerances are binomial, at
@@ -290,10 +291,11 @@ A Linux build compiles only Linux's font defaults, so without help a Windows
 identity resolved generics and scripts the Linux way (75 of 168 per-script
 widths matched stock Windows). When the claimed OS is not the host's:
 
-- the launcher sets that OS's `font.*` defaults from
-  `python/src/camoufox/font-prefs.json`, which
+- the launcher sets that OS's `font.*` defaults from the driver's
+  `font-prefs.json` (in camoucore), which
   `browser/scripts/gen-font-prefs.py` reads out of `all.js` (regenerate it on
-  a Firefox bump), and turns async fallback off on any Linux host;
+  a Firefox bump, into a camoucore checkout), and turns async fallback off on
+  any Linux host;
 - `fallback-fonts-claimed-os.patch` makes `gfxPlatformGtk` use stock's
   Windows or macOS per-script fallback table, by the launch's
   `navigator.platform`;

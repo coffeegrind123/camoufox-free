@@ -1,0 +1,58 @@
+{
+  "name": "camoufox",
+  "version": "0.5.7",
+  "description": "Camoufox: the anti-detect Firefox build and its Playwright launcher. The camoucore/camoufox launcher under its own name. Not served by coffeegrind123/camoufox-free outside its CI: npm cannot install camoucore from a git subdirectory, so this camoucore pin resolves upstream's registry package unless coffeegrind123/camoucore is installed first.",
+  "//": "A release wrapper, not the launcher: everything comes from camoucore/camoufox in the one camoucore package, laid out as camoucore's RELEASING.md, 'The wrapper packages', says. This fork's driver is coffeegrind123/camoucore (https://github.com/coffeegrind123/camoucore), which the root pyproject.toml pins by commit; it publishes no npm package and npm cannot install one from a git subdirectory, so the camoucore dependency below stays a version number. CI's ci/driver-ref path installs that commit's camoucore into the npm directory first, which satisfies it (keep it equal to that commit's typescript/camoucore version). Outside CI it would resolve upstream's npm camoucore, so this fork does not serve the npm wrapper. This adds camoufox_pin/browser-pin.json, written by ci/release.py stamp (a copy of the root camoufox_pin/browser-pin.json), read as camoufox/camoufox_pin/browser-pin.json. Packed from this directory, so the tarball carries this directory's MIT LICENSE, not the repository's.",
+  "type": "module",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
+    "./camoufox_pin/browser-pin.json": "./camoufox_pin/browser-pin.json",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "camoufox": "cli.js"
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "cli.js",
+    "camoufox_pin/browser-pin.json",
+    "LICENSE"
+  ],
+  "dependencies": {
+    "camoucore": "0.6.2"
+  },
+  "peerDependencies": {
+    "playwright-core": "<1.63"
+  },
+  "keywords": [
+    "camoufox",
+    "firefox",
+    "playwright",
+    "fingerprint",
+    "anti-detect",
+    "scraping"
+  ],
+  "homepage": "https://camoufox.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/coffeegrind123/camoufox-free.git",
+    "directory": "npm"
+  },
+  "bugs": {
+    "url": "https://github.com/coffeegrind123/camoufox-free/pulls"
+  },
+  "engines": {
+    "node": ">= 22.15"
+  },
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

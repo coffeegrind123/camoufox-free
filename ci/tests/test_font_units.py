@@ -6,6 +6,7 @@ them (#246): `hololens` read 0.592 while the pinned model gives 0.289.
 
 import importlib.util
 import json
+from importlib.resources import files
 
 import pytest
 
@@ -13,7 +14,7 @@ from ci._util import REPO_ROOT
 
 SCRIPT = REPO_ROOT / "browser/scripts/measure-font-units.py"
 MANIFEST = REPO_ROOT / "browser/scripts/data/font-manifests.json"
-MODEL = REPO_ROOT / "python/src/camoufox/fpgen-model.json"
+MODEL = files("camoucore") / "fpgen-model.json"  # the model the installed driver pins
 
 
 @pytest.fixture(scope="module")

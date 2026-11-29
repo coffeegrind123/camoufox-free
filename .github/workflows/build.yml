@@ -134,7 +134,7 @@ jobs:
           sudo apt-get update
           # ccache: the mozconfig enables --with-ccache, but the runner image no
           # longer ships it, so configure fails with "Cannot find ccache".
-          # fontconfig: browser/scripts/verify-fonts.py resolves every reportable family
+          # fontconfig: the font bundle check below resolves every reportable family
           # through fc-list/fc-match, so the bundle is checked with the same tool
           # the browser uses rather than assumed correct.
           sudo apt-get install -y msitools p7zip-full aria2 ccache fontconfig
@@ -146,23 +146,25 @@ jobs:
         # The bundle is a release asset, not repo content (~2.16 GB extracted,
         # 843 MB as .tar.xz -- see browser/scripts/fetch-fonts.py). Without this
         # the package would ship with NO fonts while
-        # python/src/camoufox/fonts.json still reports hundreds of families,
+        # the driver's fonts.json still reports hundreds of families,
         # which is a reverse leak in the shipped browser. After the dependency
         # install, so the download uses aria2c's parallel connections rather
         # than the curl fallback.
         working-directory: browser
         run: make fonts-extract
 
+      # verify-fonts.py below draws through the launcher.
+      - uses: ./.github/actions/driver
+      - uses: ./.github/actions/fpgen-model
+
       - name: Verify the font bundle matches the manifest
         # Full run, not --quick: this is the release path, and the one invariant
         # that cannot be recovered after publishing is a family fonts.json
         # reports that the packaged fontconfig cannot resolve.
         # It checks the launcher's own font draws, so it needs the camoufox
-        # package and its dependencies.
+        # driver, installed the one way every job installs it.
         working-directory: browser
-        run: |
-          python3 -m pip install -e ../python
-          python3 scripts/verify-fonts.py
+        run: python3 scripts/verify-fonts.py
 
       - name: Prepare the source tree
         # setup-minimal (which fetches the tarball) -> dir -> mozbootstrap, with
@@ -216,8 +218,10 @@ jobs:
           sudo mkdir -p /opt/cf-release /opt/cf-guard
           sudo unzip -q "$zip" -d /opt/cf-release
           sudo "$python" -m venv /opt/cf-guard/venv
-          sudo /opt/cf-guard/venv/bin/pip install -q ./python
-          sudo /opt/cf-guard/venv/bin/python python/scripts/pin-fpgen-model.py
+          # The release wrapper and the camoucore it pins, as a user installs it.
+          sudo /opt/cf-guard/venv/bin/pip install -q .
+          sudo /opt/cf-guard/venv/bin/python -c \
+            "from camoucore.fpgen_model import ensure_fpgen_model; ensure_fpgen_model()"
           sudo cp browser/scripts/fetch-ubo.py \
             browser/tests/playwright/patches/ubo-lists-frozen.py \
             browser/tests/playwright/patches/ubo-seeded-start.py \

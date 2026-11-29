@@ -17,6 +17,28 @@ appropriate.
 
 ## What this fork adds
 
+### The launcher lives in this fork's camoucore
+
+- **The launcher's record is camoucore's.** Upstream moved the Python and
+  TypeScript launchers to [CamouBrowser/camoucore](https://github.com/CamouBrowser/camoucore)
+  ([#1149](https://github.com/daijro/camoufox/pull/1149)). Every launcher
+  change this fork made in its old `python/` and `typescript/` trees is
+  ported to [coffeegrind123/camoucore](https://github.com/coffeegrind123/camoucore),
+  and that repository's README, ["What this fork adds"](https://github.com/coffeegrind123/camoucore#what-this-fork-adds),
+  is the record of the launcher side: launch options and defaults, fingerprint
+  data, downloads, proxies, humanize and the CLI. Items below
+  that also changed the launcher keep their browser half here.
+- **The wrapper installs this fork's camoucore, by commit.** The `camoufox`
+  wrapper at the repository root pins camoucore by git URL at one
+  coffeegrind123/camoucore commit, never upstream's PyPI release, which ships
+  telemetry and none of this fork's launcher changes; this fork's camoucore
+  removed the telemetry, and the wrapper drops its alias. `ci/driver-ref` names
+  the same commit permanently, so CI tests the driver users install, and
+  `python3 -m ci.release driver` and `ci/check_wrapper.py` fail when the two
+  differ. The npm wrapper is not served: npm cannot install from a git
+  subdirectory, so its camoucore pin would resolve upstream's registry package
+  outside CI. ([44ace60](https://github.com/coffeegrind123/camoufox-free/commit/44ace603f7d1eb65d08f5bcd40c652318557cd57), [f3f8384](https://github.com/coffeegrind123/camoufox-free/commit/f3f838449e2f6f2d60270bfa87760aa5992a93cb), [384f154](https://github.com/coffeegrind123/camoufox-free/commit/384f154cb65520663f802327fb30c4eda1222c5e))
+
 ### Other browser fixes
 
 - **Large per-context values cross content processes.** Firefox does not sync a
@@ -58,10 +80,6 @@ appropriate.
   Linux identity on a host that renders in software report `llvmpipe`. Not
   taken until the public detectors are compared on both.
   ([2a48d607](https://github.com/coffeegrind123/camoufox-free/commit/2a48d6072738d8ac47d428e34bbac130ae0735e2))
-- **EME on for Windows identities.** With EME off, Firefox's "EME has been
-  preffed off" error is one only Linux Firefox gives. Upstream's
-  [#894](https://github.com/daijro/camoufox/pull/894) leaves EME off, on the
-  grounds that a Linux build cannot deliver Windows' PlayReady key system. ([1a43e61](https://github.com/coffeegrind123/camoufox-free/commit/1a43e61878b66ffa66334ee30c38a846842a0f19))
 - **uBlock Origin starts warm on a fresh profile.** Every launch is a fresh
   uBO install, which compiles all its lists for 10–25 s while its webRequest
   listener answers nothing, so a page's own requests stalled 9–17 s whatever
@@ -107,12 +125,6 @@ appropriate.
   launch's tables. Ported from introvert's
   [a44e6d1](https://github.com/introvert/camoufox/commit/a44e6d15fa0ce6df438615434d0b12ee5cdd4490).
   (guard [context-webgl-tables.py](browser/tests/playwright/patches/context-webgl-tables.py))
-- **Corrupt font data fails closed.** A damaged `groups.json`, or one whose
-  group directories are missing with no per-OS directory either, refuses the
-  launch instead of widening the scan to every OS's fonts (the missing-groups
-  case ported from lang315's
-  [2479033](https://github.com/lang315/camoufox/commit/24790332a7a442f988f28c3ca2331e2629273997)). Windows font-unit rates and
-  essential-font aliases are regenerated from the pinned fpgen model.
 - **Font aliases only where the claimed OS resolves them.** The font bundle
   added every fonts.conf alias to every base and to the essential floor, so
   every macOS draw reported names whose absence marks newer macOS versions,
@@ -122,9 +134,6 @@ appropriate.
   Ported from introvert's
   [d44921e](https://github.com/introvert/camoufox/commit/d44921e7e8103486aa8ef1232edee1ce5089d3e9).
   ([ae1f515](https://github.com/coffeegrind123/camoufox-free/commit/ae1f51504418287b2f8dbedc4650073f72e48207))
-- **Transient downloads retry.** The launcher's downloads retry
-  429/5xx/connection failures instead of failing the fetch.
-  ([6fee36f](https://github.com/coffeegrind123/camoufox-free/commit/6fee36f05286233ea8c854faca4e53123fd283b6))
 - **A Windows or macOS identity's window frame measures as stock's.** A page
   can measure the frame around its content area (`outerWidth - innerWidth`,
   `mozInnerScreenX - screenX`), and it came from the host: GTK's 86x192 under
@@ -180,7 +189,7 @@ appropriate.
   from introvert's
   [17e739f](https://github.com/introvert/camoufox/commit/17e739f9b2cf15d56742f2d196da636df13d1db6).
   ([f47173c](https://github.com/coffeegrind123/camoufox-free/commit/f47173c5d2c79a0172a1e23586805c815cbb2eed), [9105041](https://github.com/coffeegrind123/camoufox-free/commit/910504119347980a668293db79a2c1b7c181f849),
-  tests [Python](python/tests/test_context_geometry.py), [TypeScript](typescript/tests/context-geometry.test.ts))
+  tests in camoucore: [Python](https://github.com/coffeegrind123/camoucore/blob/main/python/camoucore/tests/camoufox/test_context_geometry.py), [TypeScript](https://github.com/coffeegrind123/camoucore/blob/main/typescript/camoucore/tests/camoufox/context-geometry.test.ts))
 - **A context's language list keeps its first entry as the locale.** Given
   Playwright's `locale="de, en-US, en"`, a context reported the list in
   `navigator.languages` and Accept-Language, but every place that reads a
@@ -191,11 +200,6 @@ appropriate.
   [4e1dde8](https://github.com/introvert/camoufox/commit/4e1dde86f5cfd8eb24afedef189ac976fed8df75).
   ([patch](browser/patches/zzz-context-locale.patch), guard
   [context-locale-follows.py](browser/tests/playwright/patches/context-locale-follows.py))
-- **Webcompat interventions follow the claimed OS.** Firefox's webcompat
-  add-on picked its per-site fixes by the host's OS, so a Windows identity on
-  Linux sent some sites a macOS UA, `sec-ch-ua-platform: "Linux"` or a Chrome
-  UA stock Windows never sends. The launcher sets its platform override to the
-  claimed OS. ([09b5fc6](https://github.com/coffeegrind123/camoufox-free/commit/09b5fc6bf897143eedd57d73b8b8e0a936d2ad1d))
 
 ### Kept here after upstream declined
 
@@ -213,14 +217,10 @@ out of scope for that repository.
   fallback draws follows it (Leelawadee UI, Gadugi). ([7c8e6a9](https://github.com/coffeegrind123/camoufox-free/commit/7c8e6a9d8b3312846c26fe8e31984c10a1d3d6c6))
 - **DirectWrite line metrics** for a Windows identity (`fonts:metrics`), so
   line boxes match Windows instead of FreeType. ([c8cd204](https://github.com/coffeegrind123/camoufox-free/commit/c8cd20423c9640bbb381fc33a293c33ccbbddadf), [6023d01](https://github.com/coffeegrind123/camoufox-free/commit/6023d01bd194ad38e1fae7a3660c0c02d5c200fa))
-- **Subpixel glyph positions** for a Windows or macOS identity, so text and
-  form-control widths match those OSes. ([806329a](https://github.com/coffeegrind123/camoufox-free/commit/806329ab64dcf271802b672b57cae1ca7ac34ec6))
 - **macOS UCS4 cmaps** are read for a macOS identity, so Geneva, Apple Symbols
   and Heiti render instead of sitting unused in the font list. ([82092da](https://github.com/coffeegrind123/camoufox-free/commit/82092dac9937b7d87fd62cd64c84a4197f32ee0b))
 - **Codecs:** `canPlayType()` and `mediaCapabilities.decodingInfo()` both
   answer as the claimed OS, with Windows' hardware codecs. ([8fa6bd8](https://github.com/coffeegrind123/camoufox-free/commit/8fa6bd86d751734ce2bd209aab4e01392aa7580e))
-- **Windows system colours** (Highlight, AccentColor, dialog) instead of the
-  host's GTK theme. ([51dfed2](https://github.com/coffeegrind123/camoufox-free/commit/51dfed22ff39a1bca9e1ab982b97b8c44292c534))
 
 #### Other declined changes
 
@@ -272,12 +272,6 @@ out of scope for that repository.
   upstream's stated reason is that it changes Cursory's default for everyone
   and its entry point comes from chosen constants rather than recorded data.
   ([33f01dc](https://github.com/coffeegrind123/camoufox-free/commit/33f01dc5cacc9cc58aa1cf0e41a132a7e001ae9c))
-- **Geolocation accuracy.** IP-derived positions are rounded to the database's
-  precision and carry a city-scale accuracy in whole metres, instead of
-  14 decimals and 6e-10 m. Declined in
-  [#904](https://github.com/daijro/camoufox/pull/904): upstream's stated reason
-  is that the shipped database has no `accuracy_radius` records, so the 1-10 km
-  fallback is not drawn from real data. ([bb7bc29](https://github.com/coffeegrind123/camoufox-free/commit/bb7bc29fd5cf77167cbeffe7fbfbd1d9d0b63b10), [9954eac](https://github.com/coffeegrind123/camoufox-free/commit/9954eac531391b0ae56917dccab150dfe81fc568))
 - **Fontconfig memo keyed by context.** One context's font allow-list no longer
   answers for other contexts in the same content process. Declined in
   [#942](https://github.com/daijro/camoufox/pull/942) because Firefox 158 gives
@@ -291,21 +285,6 @@ out of scope for that repository.
   timezone fallback to every process. ([b481348](https://github.com/coffeegrind123/camoufox-free/commit/b481348b58bf4a6b6bcd4f59a7f348fe32720212))
 
 ### Build, releases and defaults
-
-- **myuri's cursory is pinned exactly.** Upstream pins `myuri` to one release
-  in both launchers, but myuri itself takes any `cursory` 2.x (PyPI) and
-  `cursory-js` ^2.1.0 (npm), so a new cursory release would reach users
-  unreviewed. Both are pinned to 2.1.0, the release read for network access,
-  telemetry and feature gating (none found).
-  ([6d6892ed](https://github.com/coffeegrind123/camoufox-free/commit/6d6892ede95b5997be5aed345b6e3b8995249d0a))
-- **A drawn ARM CPU computes as the host until the ARM64 emulation is fast.**
-  Upstream's ARM64 emulation (`general.cpu_identity` 3) gives ARM's bits but
-  drew canvas composites 6-87x slower than native on x86-64, which a page can
-  time, and the launcher drew ARM for 59 of 60 macOS identities. The launcher
-  now sends the pref only for an ARM CPU the caller names;
-  `cpuIdentityArmWhenDrawn` in `launcher-constants.json` restores the old
-  default.
-  ([c0728275](https://github.com/coffeegrind123/camoufox-free/commit/c0728275f5bee2bc7a16c71d0a810ebb3cb114c1))
 
 - **uBlock Origin's selected filter lists are the ten in its bundle.** Upstream
   bundles uBO and stops it updating lists, but uBO still selected regional lists
@@ -354,13 +333,6 @@ out of scope for that repository.
   off that request never happens, which the target's server can see. Page
   events are the same either way. ([e449d72](https://github.com/coffeegrind123/camoufox-free/commit/e449d72970ee56e9a45474eb82520999c1a68505), guard
   [long-press-link-preview-parity.py](browser/tests/playwright/patches/long-press-link-preview-parity.py))
-- **`canvas_noise` defaults to `False`:** the canvas is never covered.
-  `canvas_noise=None` gives upstream's automatic cover. ([38ef536](https://github.com/coffeegrind123/camoufox-free/commit/38ef536579a3b1284929dfaf544dfb6e124a217e))
-- **`low_bandwidth=1..3` for proxies billed per byte.** Level 1 is a 2 GiB
-  disk cache, which a page cannot see; level 2 adds Firefox's cellular media
-  preload, no link prefetch and no web fonts, and warns; level 3 also blocks
-  images. It needs `enable_cache` and intercepts no request, since a route
-  turns the context's cache off. Python and TypeScript. ([252d706](https://github.com/coffeegrind123/camoufox-free/commit/252d706d0ad5b6f3e92f1320d2fc8460b2b2f552))
 - **Stock-parity probe lab**
   ([`browser/tests/parity/`](browser/tests/parity)). It's a manual harness that
   diffs what a page sees in stock Firefox and in Camoufox, and it checks for
@@ -375,13 +347,6 @@ out of scope for that repository.
   Firefox upgrade. It does not inject runtime tracing or shipping code. See
   [Property tracer source audit](docs/property-tracer-audit.md).
   ([8473213](https://github.com/coffeegrind123/camoufox-free/commit/84732136d0181a7796e6dfbbcec7c47f5427baf9))
-- **CI and the TypeScript launcher.** The TypeScript unit and browser jobs run
-  type checks, lint/build checks and Vitest, but are advisory: they use
-  `continue-on-error` and are excluded from the workflow's aggregate gate. The
-  package install job is restricted to upstream. `main` requires the aggregate
-  `All tests passed` check, with force-pushes and branch deletion disabled. The
-  TypeScript launcher is kept as upstream has it, but not every Python change
-  is ported to it. ([f9e1994](https://github.com/coffeegrind123/camoufox-free/commit/f9e1994f29824bb0a58a192867e85fa7ba2cc5da), [6978636](https://github.com/coffeegrind123/camoufox-free/commit/697863638dbaa4f2c16635f62e6ae0797fbc9a17))
 
 ## Maintenance
 
@@ -426,13 +391,18 @@ Each [release](https://github.com/coffeegrind123/camoufox-free/releases) is one
 Linux x86_64 browser zip. There is no separate checksum asset; GitHub exposes
 the zip's SHA-256 in the release asset's `digest` field. Install the launcher
 from the commit the release tag points at, so the two agree about config
-properties:
+properties. It is the `camoufox` wrapper at the repository root, which brings
+the coffeegrind123/camoucore commit it pins; PyPI's `camoufox` and
+`camoucore` are upstream's, and this fork publishes neither:
 
 ```bash
-pip install --force-reinstall "camoufox[geoip] @ git+https://github.com/coffeegrind123/camoufox-free.git@<release commit>#subdirectory=python"
+pip install --force-reinstall "camoufox[geoip] @ git+https://github.com/coffeegrind123/camoufox-free.git@<release commit>"
 ```
 
-Every commit reports the same package version, hence `--force-reinstall`.
+Releases up to `cg.19` predate the wrapper: install their launcher with
+`#subdirectory=python` appended. Every commit reports the same package
+version, hence `--force-reinstall`. There is no npm package: the npm wrapper in
+`npm/` is not served outside CI.
 Unpack the zip, check its sha256 against the release's `digest`, and point the
 launcher at it:
 
@@ -448,15 +418,15 @@ The launcher installs fpgen's model itself, pinned by URL and sha256. To
 install it ahead of time, for example while building an image:
 
 ```bash
-python -c "from camoufox.fpgen_model import ensure_fpgen_model; ensure_fpgen_model()"
+python -c "from camoucore.fpgen_model import ensure_fpgen_model; ensure_fpgen_model()"
 ```
 
 `camoufox fetch` first consults a non-empty browser pin. This repository and
 its source installs have an empty `browser-pin.json`, so bare `camoufox fetch`
-still falls back to `official/stable` in
-[`repos.yml`](python/src/camoufox/repos.yml). A stamped library release follows
-its `CamoufoxFree` pin and fetches the matching fork tag. The fork source is
-also available explicitly:
+falls back to the default source in the driver's
+[`repos.yml`](https://github.com/coffeegrind123/camoucore/blob/main/python/camoucore/src/camoucore/camoufox/repos.yml),
+which this fork's camoucore sets to `CamoufoxFree`. A stamped pin names its
+fork tag. The source is also available explicitly:
 
 ```bash
 camoufox fetch camoufoxfree/158.0.1-beta.34-cg.12
@@ -472,4 +442,5 @@ The release zip can still be installed manually and passed through
 | The browser (`browser/`) | [MPL-2.0](LICENSE) |
 | Vendored Cursory trajectories | LGPLv3-or-later ([`NOTICE`](browser/additions/juggler/input/cursory/NOTICE)) |
 | mousecrack's model and its port | MIT (`browser/additions/juggler/input/mousecrack/LICENSE`) |
-| Python and TypeScript packages | MIT ([`python/LICENSE`](python/LICENSE), [`typescript/LICENSE`](typescript/LICENSE)) |
+| The `camoufox` release wrapper (`pyproject.toml`, `camoufox/`, `camoufox_pin/`, `npm/`) | MIT ([`camoufox/LICENSE`](camoufox/LICENSE)) |
+| The Python and TypeScript launchers | MIT, in [coffeegrind123/camoucore](https://github.com/coffeegrind123/camoucore) |

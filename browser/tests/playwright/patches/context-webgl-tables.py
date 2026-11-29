@@ -132,10 +132,11 @@ async def run(binary, launch_gpu, device, port):
 
     from camoufox.async_api import AsyncNewBrowser
     from camoufox.utils import _camou_config_blob, launch_options
-    from camoufox.virtdisplay import VirtualDisplay
+    from camoucore.camoufox.product import PRODUCT
+    from camoucore.virtdisplay import VirtualDisplay
 
     # A real WebGL context needs a display.
-    display = VirtualDisplay()
+    display = VirtualDisplay(PRODUCT)
     opts = launch_options(os="linux", webgl_config=launch_gpu, headless=False,
                           virtual_display=display.get(), executable_path=str(binary),
                           main_world_eval=True, i_know_what_im_doing=True)
