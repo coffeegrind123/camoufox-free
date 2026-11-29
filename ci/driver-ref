@@ -1,0 +1,9 @@
+# The camoucore commit CI installs as the camoufox driver, permanently.
+#
+# This fork's driver is coffeegrind123/camoucore: upstream's camoucore with
+# this fork's launcher changes and without telemetry. It publishes no PyPI or
+# npm packages, so there is no release to pin; CI always takes the
+# .github/actions/driver override path and installs this commit. The root
+# pyproject.toml pins camoucore by git URL at the same commit (python3 -m
+# ci.release driver fails when the two differ). Raise both together.
+9b9be17f293d93f38acf7da5f66469efaf3f99e1

@@ -3,9 +3,9 @@
 
 font-manifests.json says how often a Windows machine carries each addition
 (Office, LibreOffice, web fonts...). Those rates must come from recorded
-devices, not from memory, and the one recorded source this repo pins is the
-fpgen model (python/src/camoufox/fpgen-model.json). This draws fingerprints
-from it and counts, for each unit, how many show the unit's fonts.
+devices, not from memory, and the one recorded source the driver pins is the
+fpgen model (fpgen-model.json in the installed camoucore). This draws
+fingerprints from it and counts, for each unit, how many show the unit's fonts.
 
 Only the fonts the model probes can be counted, and units share members
 (`Roboto` is in both `libreoffice` and `web`), so a unit is detected by the
@@ -18,9 +18,9 @@ on a locale the samples do not carry, keep the rate they have. A bundle counts
 as present when at least half of its probed fonts show.
 
 The draw is seeded, so a rerun gives the same table. fpgen is loaded through
-camoufox.fpgen_model.load_fpgen(), which installs the pinned model first (a bare
-`import fpgen` would fetch another one), so the package must be importable:
-`pip install -e python`.
+camoucore.fpgen_model.load_fpgen(), which installs the pinned model first (a
+bare `import fpgen` would fetch another one), so the driver must be installed
+(ci/README.md, "The driver").
 
 Usage:
     python3 browser/scripts/measure-font-units.py            # print old -> new
@@ -37,10 +37,15 @@ import random
 import re
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ROOT = os.path.dirname(REPO)
 MANIFEST = os.path.join(REPO, 'scripts', 'data', 'font-manifests.json')
-MODEL = os.path.join(ROOT, 'python', 'src', 'camoufox', 'fpgen-model.json')
 STYLE = re.compile(r' (Bold|Italic|Regular|Oblique)( Italic)?$')
+
+
+def model_pin():
+    """The installed driver's fpgen-model.json: the model it pins."""
+    from importlib.resources import files
+
+    return (files('camoucore') / 'fpgen-model.json').read_text(encoding='utf-8')
 
 
 def reveal_probability(kind, probed, total, sizes):
@@ -83,7 +88,7 @@ def unit_rate(samples, kind, probed, total, sizes):
 
 
 def draw(n, seed):
-    from camoufox.fpgen_model import load_fpgen
+    from camoucore.fpgen_model import load_fpgen
 
     fpgen = load_fpgen()
     random.seed(seed)
@@ -106,8 +111,7 @@ def main():
 
     with open(MANIFEST, encoding='utf-8') as fh:
         manifest = json.load(fh)
-    with open(MODEL, encoding='utf-8') as fh:
-        tag = json.load(fh)['tag']
+    tag = json.loads(model_pin())['tag']
     windows = manifest['win']
     base = set(windows['bases']['win11']['fonts'])
     exclusive = exclusive_fonts(windows['additions'], base)

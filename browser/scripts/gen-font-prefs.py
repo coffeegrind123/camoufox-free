@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Write python/src/camoufox/font-prefs.json: the font.* defaults stock Firefox
-ships on each OS, read from modules/libpref/init/all.js.
+"""Write the driver's font-prefs.json: the font.* defaults stock Firefox ships
+on each OS, read from modules/libpref/init/all.js.
 
 A Linux build only compiles Linux's defaults, so an identity claiming Windows
 or macOS resolves generics and per-language fonts the Linux way (Thai 'serif'
@@ -11,15 +11,21 @@ values from this file.
 all.js selects per-OS values with #ifdef blocks; they are evaluated here for
 each OS's defines. Regenerate on a Firefox bump:
 
-    python3 browser/scripts/gen-font-prefs.py <all.js of that release>
+    python3 browser/scripts/gen-font-prefs.py <all.js of that release> [--camoucore DIR]
+
+The file ships in the driver, camoucore.camoufox, so it is written into a
+camoucore checkout (--camoucore DIR, $CAMOUCORE_DIR, or ../camoucore beside this
+repository; see _camoufox_package.py). Commit it there, in a camoucore pull
+request.
 """
 
+import argparse
 import json
 import re
 import sys
 from pathlib import Path
 
-OUT = Path(__file__).resolve().parents[2] / "python" / "src" / "camoufox" / "font-prefs.json"
+from _camoufox_package import add_camoucore_argument, camoucore_package_dir
 
 DEFINES = {
     "windows": {"XP_WIN", "MOZ_WIDGET_WINDOWS"},
@@ -88,12 +94,17 @@ def font_prefs(all_js, defines):
 
 
 def main():
-    all_js = Path(sys.argv[1]).read_text(encoding="utf-8")
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("all_js", type=Path, help="modules/libpref/init/all.js of the Firefox release")
+    add_camoucore_argument(ap)
+    args = ap.parse_args()
+    all_js = args.all_js.read_text(encoding="utf-8")
     out = {os_name: font_prefs(all_js, defines) for os_name, defines in DEFINES.items()}
     if not all(out.values()):
         sys.exit("no font prefs found for some OS -- not an all.js?")
-    OUT.write_text(json.dumps(out, indent=1, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8")
-    print(f"{OUT}: " + ", ".join(f"{k} {len(v)}" for k, v in out.items()))
+    path = camoucore_package_dir() / "font-prefs.json"
+    path.write_text(json.dumps(out, indent=1, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8")
+    print(f"{path}: " + ", ".join(f"{k} {len(v)}" for k, v in out.items()))
 
 
 if __name__ == "__main__":

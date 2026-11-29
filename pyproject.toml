@@ -1,0 +1,69 @@
+# The `camoufox` package (upstream's is on PyPI; this fork's is installed from
+# git and published nowhere): a release wrapper, not the launcher.
+#
+# The launcher (fingerprints, CLI, MCP server) is camoucore.camoufox, in the
+# one `camoucore` package. This fork's is built from
+# https://github.com/coffeegrind123/camoucore: upstream's camoucore
+# (CamouBrowser/camoucore) with this fork's launcher changes and without
+# telemetry. This package is that launcher under its own name, laid out as
+# camoucore's RELEASING.md, "The wrapper packages", says:
+#
+#   * camoufox/: `import camoufox` re-exports camoucore.camoufox, and one stub
+#     per public submodule replaces itself with camoucore's, so
+#     `camoufox.sync_api is camoucore.camoufox.sync_api`;
+#   * an exact pin of the camoucore it was tested with: here a git URL at one
+#     coffeegrind123/camoucore commit, never a registry version, because
+#     PyPI's camoucore is upstream's (telemetry, none of this fork's changes)
+#     and this fork publishes none. A wheel with a direct URL dependency
+#     cannot go to PyPI, which this fork does not publish to anyway; and
+#   * camoufox_pin/browser-pin.json, the one browser release built from the
+#     same sources as this package. The checked-in copy is `{}` (unpinned);
+#     `ci/release.py stamp` writes it.
+#
+# Keep the two camoucore pins below on one commit, the commit ci/driver-ref
+# names (python3 -m ci.release driver checks). Launcher changes go to
+# coffeegrind123/camoucore, not here.
+#
+# The wrapper is MIT, like camoucore (camoufox/LICENSE); the browser sources in
+# this repository are under the repository's LICENSE (MPL-2.0), and none of
+# them is in this package.
+
+[build-system]
+requires = ["poetry-core>=2.0.0"]
+build-backend = "poetry.core.masonry.api"
+
+[project]
+name = "camoufox"
+version = "0.5.7"
+description = "Camoufox: the anti-detect Firefox build and its Playwright launcher"
+authors = [{ name = "daijro", email = "daijro.dev@gmail.com" }]
+license = "MIT"
+license-files = ["camoufox/LICENSE"]
+readme = "README.md"
+requires-python = ">=3.11"
+keywords = ["fingerprint", "browser", "scraping", "firefox", "playwright"]
+classifiers = [
+    "Topic :: Internet :: WWW/HTTP",
+    "Topic :: Internet :: WWW/HTTP :: Browsers",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+]
+dependencies = [
+    "camoucore @ git+https://github.com/coffeegrind123/camoucore@9b9be17f293d93f38acf7da5f66469efaf3f99e1#subdirectory=python",
+]
+
+[project.optional-dependencies]
+geoip = [
+    "camoucore[geoip] @ git+https://github.com/coffeegrind123/camoucore@9b9be17f293d93f38acf7da5f66469efaf3f99e1#subdirectory=python",
+]
+
+[project.scripts]
+camoufox = "camoucore.camoufox.__main__:cli"
+
+[project.urls]
+Homepage = "https://camoufox.com/python"
+Repository = "https://github.com/coffeegrind123/camoufox-free"
+Launcher = "https://github.com/coffeegrind123/camoucore"
+
+[tool.poetry]
+packages = [{ include = "camoufox" }, { include = "camoufox_pin" }]
+include = [{ path = "camoufox_pin/browser-pin.json", format = ["sdist", "wheel"] }]

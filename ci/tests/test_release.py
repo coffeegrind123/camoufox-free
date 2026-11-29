@@ -157,7 +157,9 @@ def _git(repo, *args):
 @pytest.fixture
 def library_repo(tmp_path):
     """A repo whose last library release, v0.5.7b1, is tagged on HEAD."""
-    for rel in ("python/src/camoufox/a.py", "docs/a.md", "browser/patches/a.patch", "browser/upstream.sh"):
+    for rel in ("pyproject.toml", "npm/index.js", "npm/package.json", "camoufox/sync_api.py",
+                "camoufox_pin/browser-pin.json", "README.md",
+                "docs/a.md", "browser/patches/a.patch", "browser/upstream.sh"):
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / rel).write_text("a\n")
     _git(tmp_path, "init", "-q", "-b", "main")
@@ -169,7 +171,11 @@ def library_repo(tmp_path):
 
 @pytest.mark.parametrize("changed, publish", [
     ("docs/a.md", False),
-    ("python/src/camoufox/a.py", True),
+    ("README.md", False),
+    ("pyproject.toml", True),  # e.g. a new driver pin
+    ("npm/index.js", True),
+    ("npm/package.json", True),
+    ("camoufox/sync_api.py", True),
     ("browser/patches/a.patch", True),  # a new browser means a new pin
 ])
 def test_a_library_prerelease_is_published_only_when_what_it_ships_changed(library_repo, changed, publish):
@@ -222,74 +228,74 @@ def test_the_source_digest_ignores_the_release_number_and_nothing_else(tmp_path)
     assert browser_inputs.source_digest(root) != before
 
 
-def test_stamp_writes_the_pin_and_every_version(tmp_path, monkeypatch):
-    for name, src in [("PIN_FILE", release.PIN_FILE), ("PYPROJECT", release.PYPROJECT),
-                      ("PACKAGE_JSON", release.PACKAGE_JSON), ("TS_VERSION", release.TS_VERSION)]:
-        dst = tmp_path / src.name
-        shutil.copy(src, dst)
-        monkeypatch.setattr(release, name, dst)
-    monkeypatch.setenv("GITHUB_REPOSITORY", "daijro/camoufox")
-
-    release.cmd_stamp(argparse.Namespace(browser_tag="v156.0.1-beta.33",
-                                         py_version="0.5.8b2", npm_version="0.5.8-beta.2"))
-
-    assert json.loads(release.PIN_FILE.read_text()) == {
-        "tag": "v156.0.1-beta.33", "repo": "daijro/camoufox", "repo_name": "Official",
-        "version": "156.0.1", "build": "beta.33",
-    }
-    assert 'version = "0.5.8b2"' in release.PYPROJECT.read_text()
-    assert json.loads(release.PACKAGE_JSON.read_text())["version"] == "0.5.8-beta.2"
-    assert 'LIBRARY_VERSION = "0.5.8-beta.2"' in release.TS_VERSION.read_text()
+def _wrapper(tmp_path):
+    root = tmp_path / "wrapper"
+    for rel in ("pyproject.toml", *release.PIN_PATHS, "npm/package.json", "ci/driver-ref"):
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(release.REPO_ROOT / rel, root / rel)
+    return root
 
 
-def test_a_fork_release_stamps_the_fork_source(tmp_path, monkeypatch):
-    for name, src in [("PIN_FILE", release.PIN_FILE), ("PYPROJECT", release.PYPROJECT),
-                      ("PACKAGE_JSON", release.PACKAGE_JSON), ("TS_VERSION", release.TS_VERSION)]:
-        dst = tmp_path / src.name
-        shutil.copy(src, dst)
-        monkeypatch.setattr(release, name, dst)
-    monkeypatch.setenv("GITHUB_REPOSITORY", "coffeegrind123/camoufox-free")
+def test_stamp_writes_the_pin_and_every_version(tmp_path):
+    root = _wrapper(tmp_path)
+    release.stamp_checkout("v156.0.1-beta.33", "0.5.8b2", "0.5.8-beta.2", "daijro/camoufox", root)
 
-    release.cmd_stamp(argparse.Namespace(browser_tag="v158.0-beta.33-cg.10",
-                                         py_version="0.5.8b2", npm_version="0.5.8-beta.2"))
+    for rel in release.PIN_PATHS:  # the PyPI package's and the npm package's
+        assert json.loads((root / rel).read_text()) == {
+            "tag": "v156.0.1-beta.33", "repo": "daijro/camoufox", "repo_name": "Official",
+            "version": "156.0.1", "build": "beta.33",
+        }, rel
+    assert 'version = "0.5.8b2"' in (root / "pyproject.toml").read_text()
+    pkg = json.loads((root / "npm/package.json").read_text())
+    assert pkg["version"] == "0.5.8-beta.2"
+    # Only the wrapper's own version moves; the camoucore pin stays exact.
+    assert release.driver_version(root) == release.driver_version()
 
-    assert json.loads(release.PIN_FILE.read_text()) == {
-        "tag": "v158.0-beta.33-cg.10",
-        "repo": "coffeegrind123/camoufox-free",
-        "repo_name": "CamoufoxFree",
-        "version": "158.0",
-        "build": "beta.33",
-    }
+
+def test_a_fork_release_stamps_the_fork_source(tmp_path):
+    root = _wrapper(tmp_path)
+    release.stamp_checkout("v158.0-beta.33-cg.10", "0.5.8b2", "0.5.8-beta.2",
+                           "coffeegrind123/camoufox-free", root)
+
+    for rel in release.PIN_PATHS:
+        assert json.loads((root / rel).read_text()) == {
+            "tag": "v158.0-beta.33-cg.10",
+            "repo": "coffeegrind123/camoufox-free",
+            "repo_name": "CamoufoxFree",
+            "version": "158.0",
+            "build": "beta.33",
+        }, rel
 
 
 def test_every_release_source_name_exists_in_the_launcher_config():
-    import sys
-
-    sys.path.insert(0, str(release.REPO_ROOT / "python" / "src"))
-    from camoufox.pkgman import RepoConfig
+    """The pin's repo_name is looked up in the driver's repos.yml, which lives
+    in camoucore, not here, so this checks the installed driver (the static job
+    installs it through .github/actions/driver before running ci/tests)."""
+    try:
+        from camoucore.camoufox.pkgman import RepoConfig
+    except ImportError as e:
+        pytest.fail(f"the camoufox driver (camoucore) is not installed ({e}); "
+                    "BROWSER_SOURCE_NAMES is checked against its repos.yml. "
+                    "Install it as .github/actions/driver does (ci/README.md, 'The driver').")
 
     for repository, source_name in release.BROWSER_SOURCE_NAMES.items():
         config = RepoConfig.find_by_name(source_name)
-        assert config is not None, source_name
-        assert repository in (name.lower() for name in config.repos)
+        assert config is not None, f"{source_name} is not a source in the driver's repos.yml"
+        assert repository in (name.lower() for name in config.repos), (repository, config.repos)
 
 
-def test_the_pin_and_the_launchers_agree_on_its_format(tmp_path, monkeypatch):
-    """What stamp writes is what pythonlib's loader reads."""
-    import sys
+def test_stamp_takes_both_versions_or_neither():
+    with pytest.raises(SystemExit):
+        release.cmd_stamp(argparse.Namespace(browser_tag="v156.0.1-beta.33", py_version="0.5.8",
+                                             npm_version=None))
 
-    monkeypatch.setenv("GITHUB_REPOSITORY", "daijro/camoufox")
-    sys.path.insert(0, str(release.REPO_ROOT / "python" / "src"))
-    from camoufox.browser_pin import load_pin
 
-    monkeypatch.setattr(release, "PIN_FILE", tmp_path / "browser-pin.json")
-    for name in ("PYPROJECT", "PACKAGE_JSON", "TS_VERSION"):
-        dst = tmp_path / getattr(release, name).name
-        shutil.copy(getattr(release, name), dst)
-        monkeypatch.setattr(release, name, dst)
-    release.cmd_stamp(argparse.Namespace(browser_tag="v156.0.1-beta.33",
-                                         py_version="0.5.8", npm_version="0.5.8"))
-    pin = load_pin(release.PIN_FILE)
+def test_the_pin_and_the_driver_agree_on_its_format(tmp_path):
+    """What stamp writes is what the installed driver's loader reads."""
+    browser_pin = pytest.importorskip("camoufox.browser_pin")
+    root = _wrapper(tmp_path)
+    release.stamp_checkout("v156.0.1-beta.33", "0.5.8", "0.5.8", "daijro/camoufox", root)
+    pin = browser_pin.load_pin(root / "camoufox_pin" / "browser-pin.json")
     assert (pin.repo_name, pin.version, pin.build, pin.tag) == \
         ("official", "156.0.1", "beta.33", "v156.0.1-beta.33")
 
@@ -308,6 +314,114 @@ def test_a_release_tag_requires_the_passing_gate(monkeypatch):
 
     release.cmd_check_release(argparse.Namespace(tag="v158.0-beta.33-cg.10"))
     assert checked == ["a" * 40]
+
+
+_SHA = "0123456789abcdef0123456789abcdef01234567"
+_OTHER_SHA = "fedcba9876543210fedcba9876543210fedcba98"
+
+
+def _git_pin(sha=_SHA, repo="coffeegrind123/camoucore"):
+    return f"@ git+https://github.com/{repo}@{sha}#subdirectory=python"
+
+
+def test_the_checked_in_wrapper_is_unpinned_and_pins_this_forks_camoucore_by_commit():
+    for rel in release.PIN_PATHS:
+        assert json.loads((release.REPO_ROOT / rel).read_text()) == {}, f"{rel} is stamped only by a release"
+    commit = release.driver_version()
+    assert re.fullmatch(r"[0-9a-f]{40}", commit)
+    assert release.driver_ref() == commit, "CI must test the camoucore commit the wrapper pins"
+    # Both lines name camoucore itself, not a renamed or second package, and
+    # both come from this fork's camoucore, never the registry's (upstream's).
+    pyproject = (release.REPO_ROOT / "pyproject.toml").read_text()
+    assert re.findall(r'"(camoucore[^"@=]*?)\s*@', pyproject) == ["camoucore", "camoucore[geoip]"]
+    assert not re.search(r'"camoucore(\[[^\]]*\])?\s*[<>=!~]', pyproject), "a registry pin is upstream's camoucore"
+    assert pyproject.count(f"github.com/coffeegrind123/camoucore@{commit}#subdirectory=python") == 2
+
+
+def _pin_wrapper(root, py_pins, ref=_SHA, npm="0.6.2"):
+    """Rewrite the wrapper's two camoucore pins, ci/driver-ref and the npm pin."""
+    text = (root / "pyproject.toml").read_text()
+    lines = iter(py_pins)
+    text = re.sub(r'"(camoucore(?:\[[^\]]*\])?)\s*@[^"]*"', lambda m: f'"{m[1]} {next(lines)}"', text)
+    (root / "pyproject.toml").write_text(text)
+    (root / "ci" / "driver-ref").write_text(f"# a comment\n{ref}\n" if ref else "# nothing\n")
+    pkg = json.loads((root / "npm/package.json").read_text())
+    pkg["dependencies"]["camoucore"] = npm
+    (root / "npm/package.json").write_text(json.dumps(pkg))
+
+
+def test_a_commit_pin_that_driver_ref_names_is_accepted(tmp_path):
+    root = _wrapper(tmp_path)
+    _pin_wrapper(root, [_git_pin(), _git_pin()])
+    assert release.driver_version(root) == _SHA
+
+
+@pytest.mark.parametrize("py, ref, npm, why", [
+    # PyPI's camoucore is upstream's: telemetry, none of this fork's changes.
+    (["==0.6.2", "==0.6.2"], _SHA, "0.6.2", "registries' camoucore is upstream's"),
+    ([_git_pin(repo="CamouBrowser/camoucore")] * 2, _SHA, "0.6.2", "only @ git"),
+    ([_git_pin(sha="0123abc")] * 2, _SHA, "0.6.2", "full commit"),
+    ([_git_pin(), _git_pin(sha=_OTHER_SHA)], _SHA, "0.6.2", "pin one commit"),
+    ([_git_pin()] * 2, _OTHER_SHA, "0.6.2", "CI must test the commit the wrapper pins"),
+    ([_git_pin()] * 2, None, "0.6.2", "ci/driver-ref names nothing"),
+    ([_git_pin()] * 2, _SHA, "^0.6.2", "only an exact"),
+])
+def test_a_registry_loose_or_split_camoucore_pin_is_refused(tmp_path, py, ref, npm, why):
+    root = _wrapper(tmp_path)
+    _pin_wrapper(root, py, ref, npm)
+    with pytest.raises(ValueError, match=re.escape(why)):
+        release.driver_version(root)
+
+
+def test_the_two_browser_pins_must_agree(tmp_path):
+    root = _wrapper(tmp_path)
+    (root / release.PIN_PATHS[1]).write_text('{"tag": "v1"}\n')
+    with pytest.raises(ValueError, match="differ"):
+        release.driver_version(root)
+
+
+def test_the_npm_wrapper_keeps_playwright_core_a_peer(tmp_path):
+    root = _wrapper(tmp_path)
+    pkg = json.loads((root / "npm/package.json").read_text())
+    del pkg["peerDependencies"]
+    (root / "npm/package.json").write_text(json.dumps(pkg))
+    with pytest.raises(ValueError, match="playwright-core"):
+        release.driver_version(root)
+
+
+def test_the_installed_wrapper_check_reads_the_commit_pin():
+    """ci/check_wrapper.py runs on every driver install. It must see the git
+    pin in the wrapper's metadata as the one camoucore pin, and the driver
+    action must hand it the ci/driver-ref commit so a mismatch fails there."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("check_wrapper", release.REPO_ROOT / "ci" / "check_wrapper.py")
+    check = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(check)
+    commit = release.driver_version()
+    url = f"git+https://github.com/coffeegrind123/camoucore@{commit}#subdirectory=python"
+    # As pip's metadata lists them (Requires-Dist).
+    assert check.GIT_PIN.match(f"camoucore @ {url}")["commit"] == commit
+    assert not check.GIT_PIN.match(f'camoucore[geoip] @ {url} ; extra == "geoip"')
+    assert not check.GIT_PIN.match(f"camoucore @ {url.replace('coffeegrind123', 'CamouBrowser')}")
+    action = (release.REPO_ROOT / ".github" / "actions" / "driver" / "action.yml").read_text(encoding="utf-8")
+    assert "repository: coffeegrind123/camoucore" in action
+    assert "--camoucore-commit" in action
+
+
+def test_this_forks_wrapper_is_never_publishable_and_never_asks_a_registry(tmp_path):
+    """lib-plan is upstream tooling. Here ci/driver-ref always names the pinned
+    commit, so wrapper_blocker refuses before it would look a version up on
+    PyPI or npm (where camoucore is upstream's)."""
+    root = _wrapper(tmp_path)
+
+    def published(version):
+        pytest.fail(f"asked the registries about camoucore {version}")
+
+    blocker = release.wrapper_blocker(root, published=published)
+    assert blocker and f"ci/driver-ref names camoucore {release.driver_version(root)}" in blocker
+    (root / "ci" / "driver-ref").write_text("# only a comment\n")
+    assert "ci/driver-ref names nothing" in release.wrapper_blocker(root, published=published)
 
 
 def _wheel(tmp_path, version, body=b"print('hi')\n"):
@@ -363,16 +477,16 @@ def test_a_package_that_differs_only_in_its_version_is_not_new(tmp_path, build):
     assert release.changed_since_published(new, ver(new), [], spelling, fetch, "x")[0] is True
 
 
-def test_the_manifest_declares_the_interface_both_libraries_speak():
-    """Python and TypeScript must refuse the same browsers (#835)."""
+def test_the_manifest_declares_the_interface_browser_INTERFACE_names():
     interface = release.browser_interface()
     assert release.manifest("v1", "d", "0" * 40)["interface"] == interface
-    ts = (release.REPO_ROOT / "typescript" / "src" / "__version__.ts").read_text(encoding="utf-8")
-    assert re.search(rf"^\s*static readonly INTERFACE: number = {interface};$", ts, re.M), "typescript/src/__version__.ts INTERFACE differs"
-    py = (release.REPO_ROOT / "python" / "src" / "camoufox" / "__version__.py").read_text(encoding="utf-8")
-    ts_min = re.search(r"^\s*static readonly MIN_INTERFACE: number = (\d+);$", ts, re.M)
-    py_min = re.search(r"^\s*MIN_INTERFACE = (\d+)$", py, re.M)
-    assert ts_min and py_min and ts_min[1] == py_min[1], "MIN_INTERFACE differs between the libraries"
+
+
+def test_the_installed_driver_accepts_the_interface_this_tree_builds():
+    """A browser whose interface the driver CI tests with refuses is untestable (#835)."""
+    version = pytest.importorskip("camoufox.__version__")
+    c = version.CONSTRAINTS
+    assert c.MIN_INTERFACE <= release.browser_interface() <= c.INTERFACE
 
 
 def test_this_fork_releases_by_tag_and_publishes_to_no_registry():
