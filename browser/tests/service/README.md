@@ -19,7 +19,7 @@ End-to-end antibot-detection tests that verify a pip-installed camoufox release 
 `run_tests.sh` will:
 1. Install npm deps in `../build-tester/` (for `esbuild`, first run only)
 2. Create a `.venv` virtualenv (first run only)
-3. Install the `camoufox` driver: this repository's wrapper, which pins this fork's [camoucore](https://github.com/coffeegrind123/camoucore) by commit (PyPI's `camoufox` and `camoucore` are upstream's). Set `CAMOUFOX_DRIVER` to install another: a pinned version (`camoufox==0.6.0`, upstream's) or a camoucore checkout (`<camoucore>/python/camoucore`, which gets this repository's `camoufox` wrapper on top)
+3. Install the `camoufox` driver: this repository's wrapper, which pins this fork's [camoucore](https://github.com/coffeegrind123/camoucore) by commit (PyPI's `camoufox` and `camoucore` are upstream's). Set `CAMOUFOX_DRIVER` to install another: a pinned version (`camoufox==0.6.0`, upstream's) or a camoucore checkout (`<camoucore>/python`, which gets this repository's `camoufox` wrapper on top)
 4. **Phase 1** — run the suite against the locally compiled binary, auto-detected from:
    - macOS: `../../camoufox-*/obj-*-apple-darwin/dist/Camoufox.app/Contents/MacOS/camoufox`
    - Linux: `../../camoufox-*/obj-*-linux-*/dist/bin/camoufox-bin`
@@ -72,7 +72,7 @@ python3 -m venv .venv
 source .venv/bin/activate
 
 # Install the driver: this repository's wrapper, which pins this fork's
-# camoucore by commit (or a camoucore checkout's python/camoucore, then
+# camoucore by commit (or a camoucore checkout's python/ folder, then
 # `pip install --no-deps` this repository's root for the camoufox wrapper)
 pip install ../../..
 
@@ -138,4 +138,4 @@ fingerprints.
 
 ## Failure Triage
 
-If a check fails, **fix it in the Python package** (`python/camoucore/src/camoucore/camoufox/` in [camoucore](https://github.com/coffeegrind123/camoucore)), not in the test. The test is intentionally a black-box validator — it only uses the public `AsyncNewContext` API and trusts camoufox to produce correct fingerprints.
+If a check fails, **fix it in the Python package** (`python/camoufox/src/` in [camoucore](https://github.com/coffeegrind123/camoucore)), not in the test. The test is intentionally a black-box validator — it only uses the public `AsyncNewContext` API and trusts camoufox to produce correct fingerprints.

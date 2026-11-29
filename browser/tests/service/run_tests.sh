@@ -82,7 +82,7 @@ PIP=".venv/bin/pip"
 # repository's `camoufox` wrapper is installed, which pins that camoucore by
 # commit (PyPI's camoufox and camoucore are upstream's). CAMOUFOX_DRIVER picks
 # another one: a version ("camoufox==0.6.0", upstream's) or a camoucore
-# checkout ("<camoucore>/python/camoucore"), which gets this repository's
+# checkout ("<camoucore>/python"), which gets this repository's
 # wrapper on top (without deps, so the checkout stays).
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
 DRIVER="${CAMOUFOX_DRIVER:-$REPO_ROOT}"

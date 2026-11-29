@@ -19,7 +19,7 @@ repository root, or the root camoufox/ shadows the installed one):
   * `camoufox --help` and `python -m camoufox --help` run camoucore's CLI;
   * the wrapper's metadata pins exactly one camoucore: `camoucore==X.Y.Z`
     (upstream) or, in this fork, `camoucore @ git+https://github.com/
-    coffeegrind123/camoucore@<commit>#subdirectory=python/camoucore`;
+    coffeegrind123/camoucore@<commit>#subdirectory=python`;
   * --exact-camoucore: the installed camoucore is the release (or, for a git
     pin, the commit) the wrapper pins;
   * --camoucore-commit SHA: a ci/driver-ref install, of camoucore at SHA; the
@@ -53,7 +53,7 @@ PIN_PACKAGE = f"{LAUNCHER}_pin"
 # This fork's driver: camoucore by commit from coffeegrind123/camoucore, which
 # publishes no registry packages.
 GIT_PIN = re.compile(r"^camoucore\s*@\s*git\+https://github\.com/coffeegrind123/camoucore(?:\.git)?"
-                     r"@(?P<commit>[0-9a-f]{40})#subdirectory=python/camoucore\s*$")
+                     r"@(?P<commit>[0-9a-f]{40})#subdirectory=python\s*$")
 
 
 def public_modules(impl) -> List[str]:

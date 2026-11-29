@@ -4,7 +4,7 @@ Tests a raw Camoufox binary (Firefox) directly against the same antibot-detectio
 
 To test against unreleased driver code, install it into `.venv/` first from a
 [camoucore](https://github.com/coffeegrind123/camoucore) checkout (this fork's driver)
-(`pip install -e <camoucore>/python/camoucore`); `run_tests.sh` keeps it and
+(`pip install -e <camoucore>/python`); `run_tests.sh` keeps it and
 installs this repository's `camoufox` wrapper on top without dependencies.
 
 ## Prerequisites

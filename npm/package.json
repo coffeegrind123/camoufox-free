@@ -2,7 +2,7 @@
   "name": "camoufox",
   "version": "0.5.7",
   "description": "Camoufox: the anti-detect Firefox build and its Playwright launcher. The camoucore/camoufox launcher under its own name. Not served by coffeegrind123/camoufox-free outside its CI: npm cannot install camoucore from a git subdirectory, so this camoucore pin resolves upstream's registry package unless coffeegrind123/camoucore is installed first.",
-  "//": "A release wrapper, not the launcher: everything comes from camoucore/camoufox in the one camoucore package, laid out as camoucore's RELEASING.md, 'The wrapper packages', says. This fork's driver is coffeegrind123/camoucore (https://github.com/coffeegrind123/camoucore), which the root pyproject.toml pins by commit; it publishes no npm package and npm cannot install one from a git subdirectory, so the camoucore dependency below stays a version number. CI's ci/driver-ref path installs that commit's camoucore into the npm directory first, which satisfies it (keep it equal to that commit's typescript/camoucore version). Outside CI it would resolve upstream's npm camoucore, so this fork does not serve the npm wrapper. This adds camoufox_pin/browser-pin.json, written by ci/release.py stamp (a copy of the root camoufox_pin/browser-pin.json), read as camoufox/camoufox_pin/browser-pin.json. Packed from this directory, so the tarball carries this directory's MIT LICENSE, not the repository's.",
+  "//": "A release wrapper, not the launcher: everything comes from camoucore/camoufox in the one camoucore package, laid out as camoucore's RELEASING.md, 'The wrapper packages', says. This fork's driver is coffeegrind123/camoucore (https://github.com/coffeegrind123/camoucore), which the root pyproject.toml pins by commit; it publishes no npm package and npm cannot install one from a git subdirectory, so the camoucore dependency below stays a version number. CI's ci/driver-ref path installs that commit's camoucore into the npm directory first, which satisfies it (keep it equal to that commit's typescript version). Outside CI it would resolve upstream's npm camoucore, so this fork does not serve the npm wrapper. This adds camoufox_pin/browser-pin.json, written by ci/release.py stamp (a copy of the root camoufox_pin/browser-pin.json), read as camoufox/camoufox_pin/browser-pin.json. Packed from this directory, so the tarball carries this directory's MIT LICENSE, not the repository's.",
   "type": "module",
   "main": "index.js",
   "types": "index.d.ts",
@@ -25,7 +25,7 @@
     "LICENSE"
   ],
   "dependencies": {
-    "camoucore": "0.6.2"
+    "camoucore": "0.6.3"
   },
   "peerDependencies": {
     "playwright-core": "<1.63"

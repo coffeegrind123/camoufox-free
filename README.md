@@ -189,7 +189,7 @@ appropriate.
   from introvert's
   [17e739f](https://github.com/introvert/camoufox/commit/17e739f9b2cf15d56742f2d196da636df13d1db6).
   ([f47173c](https://github.com/coffeegrind123/camoufox-free/commit/f47173c5d2c79a0172a1e23586805c815cbb2eed), [9105041](https://github.com/coffeegrind123/camoufox-free/commit/910504119347980a668293db79a2c1b7c181f849),
-  tests in camoucore: [Python](https://github.com/coffeegrind123/camoucore/blob/main/python/camoucore/tests/camoufox/test_context_geometry.py), [TypeScript](https://github.com/coffeegrind123/camoucore/blob/main/typescript/camoucore/tests/camoufox/context-geometry.test.ts))
+  tests in camoucore: [Python](https://github.com/coffeegrind123/camoucore/blob/main/python/camoufox/tests/test_context_geometry.py), [TypeScript](https://github.com/coffeegrind123/camoucore/blob/main/typescript/tests/camoufox/context-geometry.test.ts))
 - **A context's language list keeps its first entry as the locale.** Given
   Playwright's `locale="de, en-US, en"`, a context reported the list in
   `navigator.languages` and Accept-Language, but every place that reads a
@@ -424,7 +424,7 @@ python -c "from camoucore.fpgen_model import ensure_fpgen_model; ensure_fpgen_mo
 `camoufox fetch` first consults a non-empty browser pin. This repository and
 its source installs have an empty `browser-pin.json`, so bare `camoufox fetch`
 falls back to the default source in the driver's
-[`repos.yml`](https://github.com/coffeegrind123/camoucore/blob/main/python/camoucore/src/camoucore/camoufox/repos.yml),
+[`repos.yml`](https://github.com/coffeegrind123/camoucore/blob/main/python/camoufox/src/repos.yml),
 which this fork's camoucore sets to `CamoufoxFree`. A stamped pin names its
 fork tag. The source is also available explicitly:
 

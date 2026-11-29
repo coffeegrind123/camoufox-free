@@ -34,8 +34,11 @@ BROWSER = REPO_ROOT / "browser"
 # camoucore.camoufox (the release camoucore, or the camoucore source
 # ci/driver-ref selects); the `camoufox` package is only the wrapper's stubs.
 # Its TypeScript twin is held to the same rules by camoucore's own tests.
-_SPEC = importlib.util.find_spec("camoucore")
-PACKAGE = Path(next(iter(_SPEC.submodule_search_locations))) / "camoufox" if _SPEC else None
+# camoucore.camoufox is found as itself, not as camoucore's folder plus
+# camoufox/: an editable install of a camoucore checkout maps it from
+# python/camoufox/src.
+_SPEC = importlib.util.find_spec("camoucore.camoufox") if importlib.util.find_spec("camoucore") else None
+PACKAGE = Path(next(iter(_SPEC.submodule_search_locations))) if _SPEC else None
 
 RULES_PATH = REPO_ROOT / "ci" / "tribal-rules.yml"
 
@@ -382,13 +385,18 @@ def test_an_open_render_node_is_not_gpu_use():
 # ---------------------------------------------------------------------------
 
 
-def _dependency_files():
+def _dependency_files(root=REPO_ROOT):
     """Every file that can cause a pip install, except the package's own metadata."""
     out = []
     for pattern in ("**/requirements*.txt", "**/pyproject.toml", "**/setup.cfg"):
-        for path in REPO_ROOT.glob(pattern):
-            parts = set(path.parts)
+        for path in root.glob(pattern):
+            parts = set(path.relative_to(root).parts)
             if "node_modules" in parts or ".venv" in parts or "venv" in parts or ".claude" in parts:
+                continue
+            # CI's work directory: its fetched checkouts (the camoucore that
+            # ci/driver-ref names, whose own pyproject maps camoucore.camoufox
+            # to a source folder) are not this repository's dependencies.
+            if ".ci-work" in parts:
                 continue
             # Skip the generated Firefox tree and any fetched upstream checkout.
             if any(p.startswith("camoufox-1") or p.startswith("playwright-python-") for p in path.parts):
@@ -397,13 +405,22 @@ def _dependency_files():
     return out
 
 
+def test_ci_work_checkouts_are_not_this_repository_s_dependencies(tmp_path):
+    """The camoucore checkout CI makes for ci/driver-ref is not a requirement here."""
+    (tmp_path / ".ci-work" / "camoucore" / "python").mkdir(parents=True)
+    (tmp_path / ".ci-work" / "camoucore" / "python" / "pyproject.toml").write_text(
+        '"camoucore.camoufox" = "camoufox/src"\n')
+    (tmp_path / "pyproject.toml").write_text("[project]\n")
+    assert _dependency_files(tmp_path) == [tmp_path / "pyproject.toml"]
+
+
 def test_no_third_party_camoufox_distribution_is_installed():
     """The only `camoufox` this repository installs is the official one.
 
     That is `camoufox` from PyPI (this repository's release wrapper) or the
     package it pins, `camoucore` (whose camoucore.camoufox is the launcher),
     optionally with extras and a version, or camoucore's source (an editable
-    python/camoucore). The root pyproject.toml's dependency lines are checked
+    python/ folder). The root pyproject.toml's dependency lines are checked
     like any requirement, quotes and trailing commas aside. This fork pins
     camoucore by git URL, and that URL may only be this fork's driver,
     coffeegrind123/camoucore.
@@ -427,7 +444,7 @@ def test_no_third_party_camoufox_distribution_is_installed():
             direct = re.fullmatch(r"camoucore(\[[a-z0-9_,\s-]+\])?\s*@\s*(\S+)", line)
             if direct:
                 if not re.fullmatch(r"git\+https://github\.com/coffeegrind123/camoucore(\.git)?"
-                                    r"@[0-9a-f]{40}#subdirectory=python/camoucore", direct[2]):
+                                    r"@[0-9a-f]{40}#subdirectory=python", direct[2]):
                     offenders.append(f"{path.relative_to(REPO_ROOT)}:{lineno}: {line}")
                 continue
             if not line or "camoufox" not in line.lower():
@@ -435,7 +452,7 @@ def test_no_third_party_camoufox_distribution_is_installed():
             if official.fullmatch(line):
                 continue
             # camoucore's source of the same package.
-            if line.startswith("-e ") and Path(line[3:].strip()).as_posix().endswith("python/camoucore"):
+            if line.startswith("-e ") and Path(line[3:].strip()).name == "python":
                 continue
             # A console script into camoucore's launcher is not a dependency.
             if re.fullmatch(r'[\w-]+\s*=\s*"camoucore\.camoufox[.:][\w.:]*"', line):
