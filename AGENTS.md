@@ -205,7 +205,7 @@ Do not commit private measurements, customer data or detector-vector details.
 Search for an existing implementation first: `ci/`, `browser/scripts/` and
 `browser/additions/`, and for launcher code the drivers in
 [coffeegrind123/camoucore](https://github.com/coffeegrind123/camoucore). Launcher changes
-(Python and TypeScript, fingerprints, the CLI, the MCP server) are made there,
+(Python and TypeScript, fingerprints, the CLI) are made there,
 never here: this repository holds the browser patches, the build and the
 release wrapper. If something close
 exists, extend it rather than forking it. Duplicated logic is a serious defect

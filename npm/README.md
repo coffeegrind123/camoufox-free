@@ -15,11 +15,9 @@ import { Camoufox } from "camoufox";
 This package is the `camoucore/camoufox` launcher from
 [camoucore](https://github.com/coffeegrind123/camoucore) under its own name, at
 one exact camoucore version, plus the browser release it was tested with
-(`camoufox/camoufox_pin/browser-pin.json`). `npx camoufox mcp` serves the
-browser over MCP.
+(`camoufox/camoufox_pin/browser-pin.json`).
 
 - Usage and launch options: [camoucore's camoufox docs](https://github.com/coffeegrind123/camoucore/blob/main/typescript/camoufox/docs/README.md)
-- MCP server: [docs/mcp.md](https://github.com/coffeegrind123/camoucore/blob/main/typescript/core/docs/mcp.md)
 - The browser: [coffeegrind123/camoufox-free](https://github.com/coffeegrind123/camoufox-free)
 
 coffeegrind123/camoufox-free does not serve this npm wrapper outside its CI:

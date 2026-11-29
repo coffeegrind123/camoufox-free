@@ -27,7 +27,7 @@ repository root, or the root camoufox/ shadows the installed one):
     be the one installed (otherwise npm would fetch the registry's camoucore);
   * --npm-dir DIR: in a project with the npm wrapper and camoucore installed,
     `camoufox` exports exactly camoucore/camoufox, the wrapper's pin wins,
-    `camoufox --help` runs and `camoufox mcp` reaches the MCP server.
+    and `camoufox --help` runs.
 
 Standalone (no imports from ci/), so any interpreter can run it.
 """
@@ -191,12 +191,6 @@ def check_npm(npm_dir: Path, pin_tag: Optional[str], exact: bool, commit: Option
     helped = subprocess.run([str(bin_), "--help"], cwd=npm_dir, capture_output=True, text=True)
     if helped.returncode != 0 or "fetch" not in helped.stdout:
         problems.append(f"npm: `{LAUNCHER} --help` failed ({helped.returncode}): {helped.stderr.strip()[-400:]}")
-    # A stray positional: the MCP server refuses with its usage before loading
-    # anything, so this needs no browser.
-    mcp = subprocess.run([str(bin_), "mcp", "extra"], cwd=npm_dir, capture_output=True, text=True)
-    if mcp.returncode != 2 or f"usage: {LAUNCHER} mcp" not in mcp.stderr:
-        problems.append(f"npm: `{LAUNCHER} mcp` did not reach the MCP server ({mcp.returncode}): "
-                        f"{mcp.stderr.strip()[-400:]}")
     print(f"npm: {LAUNCHER} {report['wrapper']} -> camoucore {report['camoucore']}, "
           f"{report['exports']} exports, pin {report['pin']}")
     return problems
