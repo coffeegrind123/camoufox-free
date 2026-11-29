@@ -40,7 +40,7 @@ def build(tables=False, avx2=False):
     if tables:
         cmd.insert(1, "-DTABLES")
     if avx2:
-        cmd.insert(1, "-mavx2")
+        cmd[1:1] = ["-mavx2", "-mfma"]
     subprocess.run(cmd, check=True)
     return out
 

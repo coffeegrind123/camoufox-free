@@ -122,8 +122,12 @@ just before it creates an encoder, in `OpusTrackEncoder` (MediaRecorder),
 vendor's bits for every input, special values included; `check.py` proves it
 against the native instruction on the host's vendor and against the recorded
 hashes for the other, and the SSE2 and AVX2 versions Skia runs (a table load
-per lane, the special cases as selects) against the scalar ones. When it names the host's
-vendor, or is 0, Skia runs unchanged.
+per lane, the special cases as selects) against the scalar ones. Intel's
+tables are also a formula: every entry is 1/c or 1/sqrt(c) at the midpoint c
+of its input interval, rounded to the nearest multiple of 2^-13. On an AMD
+host Skia's AVX2 pipeline computes Intel's rcp that way (one division) instead
+of reading the table; `check.py` compares that form over every input too.
+When it names the host's vendor, or is 0, Skia runs unchanged.
 
 The launcher sets the pref from `cpu:arch` and `cpu:manufacturer`, which the
 `cpu` option sets and the identity otherwise draws: ARM for an Apple GPU,

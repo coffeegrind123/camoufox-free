@@ -2121,7 +2121,7 @@ index 9a0edd9594..1416664bcf 100644
  // Notes:
  // * rcp_fast and rcp_precise both produce a reciprocal, but rcp_fast is an estimate with at least
  //   12 bits of precision while rcp_precise should be accurate for float size. For ARM rcp_precise
-@@ -594,22 +609,94 @@
+@@ -594,22 +609,95 @@
      using U16 = V<uint16_t>;
      using U8  = V<uint8_t >;
  
@@ -2202,11 +2202,12 @@ index 9a0edd9594..1416664bcf 100644
 +    #define SK_ESTIMATE_RCP   sk_cpu_estimate_rcp
 +    #define SK_ESTIMATE_RSQRT sk_cpu_estimate_rsqrt
 +#else
-+    // The table read by gather, or by extraction on an AMD host (SkCpuEstimates.h).
++    // The table read by gather or extraction, or Intel's rcp computed (SkCpuEstimates.h).
 +    template <__m256i (*Op)(const uint32_t*, __m256i, int)>
 +    SI F estimate_as(const uint32_t* table, F v) {
 +        __m256i b = sk_bit_cast<__m256i>(v);
-+        return sk_bit_cast<F>(sk_cpu_estimates_extract() ? Op(table, b, 1) : Op(table, b, 0));
++        const int how = sk_cpu_estimates_read();
++        return sk_bit_cast<F>(how == SK_CPU_ESTIMATE_INTEL ? Op(table, b, SK_CPU_ESTIMATE_INTEL) : how ? Op(table, b, SK_CPU_ESTIMATE_EXTRACT) : Op(table, b, SK_CPU_ESTIMATE_GATHER));
 +    }
 +    #define SK_ESTIMATE_RCP   sk_cpu_estimate_rcp_avx2_by
 +    #define SK_ESTIMATE_RSQRT sk_cpu_estimate_rsqrt_avx2_by
