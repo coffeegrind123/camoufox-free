@@ -2085,7 +2085,7 @@ index 0000000000..747ae8cd9f
 +
 +#include "src/opts/SkOpts_ml3.cpp"
 diff --git a/gfx/skia/skia/src/opts/SkRasterPipeline_opts.h b/gfx/skia/skia/src/opts/SkRasterPipeline_opts.h
-index 9a0edd9594..8c4e763f18 100644
+index 9a0edd9594..1416664bcf 100644
 --- a/gfx/skia/skia/src/opts/SkRasterPipeline_opts.h
 +++ b/gfx/skia/skia/src/opts/SkRasterPipeline_opts.h
 @@ -108,7 +108,11 @@
@@ -2333,7 +2333,7 @@ index 9a0edd9594..8c4e763f18 100644
  BLEND_MODE(clear)    { return F0; }
  BLEND_MODE(srcatop)  { return mad(s, da, d*inv(sa)); }
  BLEND_MODE(dstatop)  { return mad(d, sa, s*inv(da)); }
-@@ -2246,6 +2393,215 @@
+@@ -2246,6 +2393,198 @@
  BLEND_MODE(difference) { return s + d - two(min(s*da, d*sa)); }
  BLEND_MODE(exclusion)  { return s + d - two(s*d); }
  
@@ -2369,15 +2369,20 @@ index 9a0edd9594..8c4e763f18 100644
 +    void dst_alpha(F) {}
 +};
 +struct ArmUnchecked {
-+    // The smallest and largest divisor exponent fields so far; a lane is
-+    // out of range if either is (bad()).
-+    __m256i exlo = _mm256_set1_epi32(0x7f800000),
-+            exhi = _mm256_setzero_si256();
-+    __m256 bad() const {
-+        return _mm256_castsi256_ps(_mm256_or_si256(
-+                _mm256_cmpeq_epi32(exlo, _mm256_setzero_si256()),
-+                _mm256_cmpgt_epi32(exhi, _mm256_set1_epi32(252 << 23))));
-+    }
++    // The range is taken on the product R = FRECPS(x, e) * e each reciprocal
++    // returns, not on the divisor x: one MINPS, no select before it, and one
++    // register. For x > 0, 1/x - R = (1 - x e)^2 / x >= 0 whatever e is, so an
++    // x of 2^126 or more (exponent field 253, 254, where
++    // neon_emu_recpe8_normal_nan is not exact) gives R <= 2^-126 (1 + 2^-23);
++    // a zero or subnormal x gives a NaN R (neon_emu_recpe8_normal_nan), and so
++    // do NaN and infinite x; a negative x gives R < 0. So R not a NaN and at
++    // least kRcpFloor means x was in [2^-126, 2^126) and R is exact (checked
++    // over all 2^32 divisors). MINPS drops a NaN R: that lane is one the
++    // select after the reciprocal drops (every divisor that is 0 is in one),
++    // or its output is a NaN, which arm_fast redoes.
++    static constexpr float kRcpFloor = 0x1.00001p-126f;  // 2^-126 (1 + 2^-20)
++    __m256 lo = _mm256_set1_ps(1.0f);
++    __m256 bad() const { return _mm256_cmp_ps(lo, _mm256_set1_ps(kRcpFloor), _CMP_LT_OQ); }
 +
 +    F min(F a, F b) {
 +        __m256 x = arm_m(a), y = arm_m(b);
@@ -2396,8 +2401,7 @@ index 9a0edd9594..8c4e763f18 100644
 +    // rcp_fast_unless: vrecpsq(v, e) * e with e = vrecpeq(v). Every caller
 +    // selects the product away in the dropped lanes, so when all eight are
 +    // dropped (clip_color on a pixel run with nothing to clip, set_sat on a
-+    // grey one) the value is never used and is not computed; 1/1 there would
-+    // not mark the vector bad either.
++    // grey one) the value is never used and is not computed.
 +    F rcp(I32 dropped, F v) {
 +        __m256i d = sk_bit_cast<__m256i>(dropped);
 +        if (_mm256_testc_si256(d, _mm256_set1_epi32(-1))) {
@@ -2405,14 +2409,12 @@ index 9a0edd9594..8c4e763f18 100644
 +        }
 +        return rcp_lanes(dropped, v);
 +    }
-+    F rcp_lanes(I32 dropped, F v) {
-+        __m256 x = arm_m(arm_sel(dropped, F1, v));
-+        __m256i u = _mm256_castps_si256(x),
-+                ex = _mm256_and_si256(u, _mm256_set1_epi32(0x7f800000));
-+        exlo = _mm256_min_epu32(exlo, ex);
-+        exhi = _mm256_max_epu32(exhi, ex);
-+        __m256 e = _mm256_castsi256_ps(neon_emu_recpe8_normal(u));
-+        return arm_f(_mm256_mul_ps(_mm256_fnmadd_ps(x, e, _mm256_set1_ps(2.0f)), e));
++    F rcp_lanes(I32, F v) {
++        __m256 x = arm_m(v);
++        __m256 e = _mm256_castsi256_ps(neon_emu_recpe8_normal_nan(_mm256_castps_si256(x)));
++        __m256 r = _mm256_mul_ps(_mm256_fnmadd_ps(x, e, _mm256_set1_ps(2.0f)), e);
++        lo = _mm256_min_ps(r, lo);
++        return arm_f(r);
 +    }
 +};
 +
@@ -2433,34 +2435,15 @@ index 9a0edd9594..8c4e763f18 100644
 +// s*inv(da) in the arm that uses the FMIN.
 +struct ArmUncheckedSep : ArmUnchecked {
 +    F min(F da, F x) { return arm_f(_mm256_min_ps(arm_m(da), arm_m(x))); }
-+    // Dodge and burn take the range on the product R = FRECPS(x, e) * e, per
-+    // pixel, instead of on the divisor x: one MINPS a channel, no select before
-+    // the reciprocal, and one register across the stage. For x > 0,
-+    // 1/x - R = (1 - x e)^2 / x >= 0 whatever e is, so an x of 2^126 or more
-+    // (exponent field 253, 254, where neon_emu_recpe8_normal_nan is not exact)
-+    // gives R <= 2^-126 (1 + 2^-23); a zero or subnormal x gives a NaN R
-+    // (neon_emu_recpe8_normal_nan), and so do NaN and infinite x; a negative x
-+    // gives R < 0. So R not a NaN and at least kRcpFloor means x was in
-+    // [2^-126, 2^126) and R is exact (checked over all 2^32 divisors). MINPS
-+    // drops a NaN R: that lane is one the select after it drops (s == sa for
-+    // dodge, s == 0 for burn: the divisor is 0 there), or its output is a NaN,
-+    // which arm_fast redoes. The -0 da below starts the range at 0.
-+    static constexpr float kRcpFloor = 0x1.00001p-126f;  // 2^-126 (1 + 2^-20)
-+    __m256 lo;
-+    F rcp(I32, F v) {
-+        __m256 x = arm_m(v);
-+        __m256 e = _mm256_castsi256_ps(neon_emu_recpe8_normal_nan(_mm256_castps_si256(x)));
-+        __m256 r = _mm256_mul_ps(_mm256_fnmadd_ps(x, e, _mm256_set1_ps(2.0f)), e);
-+        lo = _mm256_min_ps(r, lo);
-+        return arm_f(r);
-+    }
++    // The base's range on the product, without its early-out: all eight lanes
++    // drop only where every pixel has s == sa (dodge) or s == 0 (burn).
++    F rcp(I32 dropped, F v) { return rcp_lanes(dropped, v); }
 +    // MINPS(da, x) gives FMIN's bits except for da = -0 against x = +0.
 +    void dst_alpha(F da) {
 +        __m256 negzero = _mm256_castsi256_ps(_mm256_cmpeq_epi32(sk_bit_cast<__m256i>(da),
 +                                                                _mm256_set1_epi32((int)0x80000000u)));
-+        lo = _mm256_andnot_ps(negzero, _mm256_set1_ps(1.0f));
++        lo = _mm256_andnot_ps(negzero, _mm256_set1_ps(1.0f));  // a -0 da starts the range at 0
 +    }
-+    __m256 bad() const { return _mm256_cmp_ps(lo, _mm256_set1_ps(kRcpFloor), _CMP_LT_OQ); }
 +};
 +
 +struct ArmUncheckedNonSep : ArmUnchecked {
@@ -2549,7 +2532,7 @@ index 9a0edd9594..8c4e763f18 100644
  BLEND_MODE(colorburn) {
      return if_then_else(d == da,    d +    s*inv(da),
             if_then_else(s ==  0, /* s + */ d*inv(sa),
-@@ -2256,6 +2612,7 @@
+@@ -2256,6 +2595,7 @@
             if_then_else(s == sa,    s +    d*inv(sa),
                                   sa*min(da, (d*sa)*rcp_fast(sa - s)) + s*inv(da) + d*inv(sa)));
  }
@@ -2557,7 +2540,7 @@ index 9a0edd9594..8c4e763f18 100644
  BLEND_MODE(hardlight) {
      return s*inv(da) + d*inv(sa)
           + if_then_else(two(s) <= sa, two(s*d), sa*da - two((da-d)*(sa-s)));
-@@ -2265,6 +2622,37 @@
+@@ -2265,6 +2605,37 @@
           + if_then_else(two(d) <= da, two(s*d), sa*da - two((da-d)*(sa-s)));
  }
  
@@ -2595,7 +2578,7 @@ index 9a0edd9594..8c4e763f18 100644
  BLEND_MODE(softlight) {
      F m  = if_then_else(da > 0, d / da, 0.0f),
        s2 = two(s),
-@@ -2280,6 +2668,7 @@
+@@ -2280,6 +2651,7 @@
        liteSrc = d*sa + da*(s2 - sa) * if_then_else(two(two(d)) <= da, darkDst, liteDst); // 2 or 3?
      return s*inv(da) + d*inv(sa) + if_then_else(s2 <= sa, darkSrc, liteSrc);      // 1 or (2 or 3)?
  }
@@ -2603,7 +2586,7 @@ index 9a0edd9594..8c4e763f18 100644
  #undef BLEND_MODE
  
  // We're basing our implemenation of non-separable blend modes on
-@@ -2299,7 +2688,7 @@
+@@ -2299,7 +2671,7 @@
        sat = mx - mn;
  
      // Map min channel to 0, max channel to s, and scale the middle proportionally.
@@ -2612,7 +2595,7 @@ index 9a0edd9594..8c4e763f18 100644
      *r = (*r - mn) * s;
      *g = (*g - mn) * s;
      *b = (*b - mn) * s;
-@@ -2319,17 +2708,103 @@
+@@ -2319,17 +2691,103 @@
  SI void clip_color(F* r, F* g, F* b, F a) {
      F   mn        = min(*r, min(*g, *b)),
          mx        = max(*r, max(*g, *b)),
@@ -2719,7 +2702,7 @@ index 9a0edd9594..8c4e763f18 100644
  HIGHP_STAGE(hue, NoCtx) {
      F R = r*a,
        G = g*a,
-@@ -2344,6 +2819,10 @@
+@@ -2344,6 +2802,10 @@
      b = mad(b, inv(da), mad(db, inv(a), B));
      a = a + nmad(a, da, da);
  }
@@ -2730,7 +2713,7 @@ index 9a0edd9594..8c4e763f18 100644
  HIGHP_STAGE(saturation, NoCtx) {
      F R = dr*a,
        G = dg*a,
-@@ -2358,6 +2837,10 @@
+@@ -2358,6 +2820,10 @@
      b = mad(b, inv(da), mad(db, inv(a), B));
      a = a + nmad(a, da, da);
  }
@@ -2741,7 +2724,7 @@ index 9a0edd9594..8c4e763f18 100644
  HIGHP_STAGE(color, NoCtx) {
      F R = r*da,
        G = g*da,
-@@ -2371,6 +2854,10 @@
+@@ -2371,6 +2837,10 @@
      b = mad(b, inv(da), mad(db, inv(a), B));
      a = a + nmad(a, da, da);
  }
@@ -2752,7 +2735,7 @@ index 9a0edd9594..8c4e763f18 100644
  HIGHP_STAGE(luminosity, NoCtx) {
      F R = dr*a,
        G = dg*a,
-@@ -2384,6 +2871,7 @@
+@@ -2384,6 +2854,7 @@
      b = mad(b, inv(da), mad(db, inv(a), B));
      a = a + nmad(a, da, da);
  }
@@ -2760,7 +2743,7 @@ index 9a0edd9594..8c4e763f18 100644
  
  HIGHP_STAGE(srcover_rgba_8888, const SkRasterPipelineContexts::MemoryCtx* ctx) {
      auto ptr = ptr_at_xy<uint32_t>(ctx, dx,dy);
-@@ -2410,7 +2898,11 @@
+@@ -2410,7 +2881,11 @@
      store(ptr, dst);
  }
  
@@ -2772,7 +2755,7 @@ index 9a0edd9594..8c4e763f18 100644
  
  HIGHP_STAGE(clamp_01, NoCtx) {
      r = clamp_01_(r);
-@@ -5476,6 +5968,10 @@
+@@ -5476,6 +5951,10 @@
      // With NEON we can compute [2] just as fast as [3], so let's be correct.
      // First we compute v + ((v+128)>>8), then one more round of (...+128)>>8 to finish up:
      return vrshrq_n_u16(vrsraq_n_u16(v, v, 8), 8);
@@ -2783,7 +2766,7 @@ index 9a0edd9594..8c4e763f18 100644
  #else
      // Otherwise, use [3], which is never wrong by more than 1:
      return (v+255)/256;
-@@ -5486,7 +5982,7 @@
+@@ -5486,7 +5965,7 @@
   * div255_accurate guarantees the right answer on all platforms, at the expense of performance.
   */
  SI U16 div255_accurate(U16 v) {
@@ -2792,7 +2775,7 @@ index 9a0edd9594..8c4e763f18 100644
      // Our NEON implementation of div255 is already correct for all inputs:
      return div255(v);
  #else
-@@ -5600,9 +6096,22 @@
+@@ -5600,9 +6079,22 @@
  
  SI U32 trunc_(F x) { return (U32)cast<I32>(x); }
  
@@ -2816,7 +2799,7 @@ index 9a0edd9594..8c4e763f18 100644
      F e = _mm512_rcp14_ps(x);
      return _mm512_fnmadd_ps(x, e, _mm512_set1_ps(2.0f)) * e;
  #elif defined(SKRP_CPU_AVX2)
-@@ -5630,7 +6139,9 @@
+@@ -5630,7 +6122,9 @@
  #endif
  }
  SI F sqrt_(F x) {
@@ -2827,7 +2810,7 @@ index 9a0edd9594..8c4e763f18 100644
      return _mm512_sqrt_ps(x);
  #elif defined(SKRP_CPU_AVX2)
      __m256 lo,hi;
-@@ -5675,6 +6186,8 @@
+@@ -5675,6 +6169,8 @@
      float32x4_t lo,hi;
      split(x, &lo,&hi);
      return join<F>(vrndmq_f32(lo), vrndmq_f32(hi));
@@ -2836,7 +2819,7 @@ index 9a0edd9594..8c4e763f18 100644
  #elif defined(SKRP_CPU_ML4)
      return _mm512_floor_ps(x);
  #elif defined(SKRP_CPU_AVX2)
-@@ -5705,7 +6218,15 @@
+@@ -5705,7 +6201,15 @@
  // The result is a number on [-1, 1).
  // Note: on neon this is a saturating multiply while the others are not.
  SI I16 scaled_mult(I16 a, I16 b) {
