@@ -385,19 +385,33 @@ def test_an_open_render_node_is_not_gpu_use():
 # ---------------------------------------------------------------------------
 
 
-def _dependency_files():
+def _dependency_files(root=REPO_ROOT):
     """Every file that can cause a pip install, except the package's own metadata."""
     out = []
     for pattern in ("**/requirements*.txt", "**/pyproject.toml", "**/setup.cfg"):
-        for path in REPO_ROOT.glob(pattern):
-            parts = set(path.parts)
+        for path in root.glob(pattern):
+            parts = set(path.relative_to(root).parts)
             if "node_modules" in parts or ".venv" in parts or "venv" in parts or ".claude" in parts:
+                continue
+            # CI's work directory: its fetched checkouts (the camoucore that
+            # ci/driver-ref names, whose own pyproject maps camoucore.camoufox
+            # to a source folder) are not this repository's dependencies.
+            if ".ci-work" in parts:
                 continue
             # Skip the generated Firefox tree and any fetched upstream checkout.
             if any(p.startswith("camoufox-1") or p.startswith("playwright-python-") for p in path.parts):
                 continue
             out.append(path)
     return out
+
+
+def test_ci_work_checkouts_are_not_this_repository_s_dependencies(tmp_path):
+    """The camoucore checkout CI makes for ci/driver-ref is not a requirement here."""
+    (tmp_path / ".ci-work" / "camoucore" / "python").mkdir(parents=True)
+    (tmp_path / ".ci-work" / "camoucore" / "python" / "pyproject.toml").write_text(
+        '"camoucore.camoufox" = "camoufox/src"\n')
+    (tmp_path / "pyproject.toml").write_text("[project]\n")
+    assert _dependency_files(tmp_path) == [tmp_path / "pyproject.toml"]
 
 
 def test_no_third_party_camoufox_distribution_is_installed():
