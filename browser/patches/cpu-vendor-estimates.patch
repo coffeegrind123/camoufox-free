@@ -2085,7 +2085,7 @@ index 0000000000..747ae8cd9f
 +
 +#include "src/opts/SkOpts_ml3.cpp"
 diff --git a/gfx/skia/skia/src/opts/SkRasterPipeline_opts.h b/gfx/skia/skia/src/opts/SkRasterPipeline_opts.h
-index 9a0edd9594..82ff438987 100644
+index 9a0edd9594..8c4e763f18 100644
 --- a/gfx/skia/skia/src/opts/SkRasterPipeline_opts.h
 +++ b/gfx/skia/skia/src/opts/SkRasterPipeline_opts.h
 @@ -108,7 +108,11 @@
@@ -2365,6 +2365,7 @@ index 9a0edd9594..82ff438987 100644
 +    F mad(F f, F m, F a)    { return SK_OPTS_NS::mad(f, m, a); }
 +    F nmad(F f, F m, F a)   { return SK_OPTS_NS::nmad(f, m, a); }
 +    F rcp(I32 dropped, F v) { return rcp_fast_unless(dropped, v); }
++    F sqrt(F v)             { return sqrt_(v); }
 +    void dst_alpha(F) {}
 +};
 +struct ArmUnchecked {
@@ -2529,9 +2530,9 @@ index 9a0edd9594..82ff438987 100644
 +           arm_sel(s == sa,    s +    d*inv(sa),
 +                            sa*p.min(da, (d*sa)*p.rcp(s == sa, sa - s)) + s*inv(da) + d*inv(sa)));
 +}
-+#define SKRP_ARM_SEP_BODY(name)                                                         \
++#define SKRP_ARM_SEP_BODY(name, FastPolicy)                                             \
 +    struct Arm_##name {                                                                 \
-+        using Fast = ArmUncheckedSep;                                                   \
++        using Fast = FastPolicy;                                                        \
 +        template <class P>                                                              \
 +        static void run(P& p, F& r, F& g, F& b, F& a, F dr, F dg, F db, F da) {         \
 +            p.dst_alpha(da);                                                            \
@@ -2542,9 +2543,8 @@ index 9a0edd9594..82ff438987 100644
 +        }                                                                               \
 +    };                                                                                  \
 +    SKRP_ARM_VERIFIED_STAGE(name, Arm_##name)
-+SKRP_ARM_SEP_BODY(colorburn)
-+SKRP_ARM_SEP_BODY(colordodge)
-+#undef SKRP_ARM_SEP_BODY
++SKRP_ARM_SEP_BODY(colorburn, ArmUncheckedSep)
++SKRP_ARM_SEP_BODY(colordodge, ArmUncheckedSep)
 +#else
  BLEND_MODE(colorburn) {
      return if_then_else(d == da,    d +    s*inv(da),
@@ -2557,7 +2557,53 @@ index 9a0edd9594..82ff438987 100644
  BLEND_MODE(hardlight) {
      return s*inv(da) + d*inv(sa)
           + if_then_else(two(s) <= sa, two(s*d), sa*da - two((da-d)*(sa-s)));
-@@ -2299,7 +2656,7 @@
+@@ -2265,6 +2622,37 @@
+          + if_then_else(two(d) <= da, two(s*d), sa*da - two((da-d)*(sa-s)));
+ }
+ 
++#if defined(SKRP_ARM_SEMANTICS)
++// softlight through the policy. Its emulated FSQRT kept a call to its slow
++// path in the stage, which gave every 8 pixels a frame and spilled the live
++// vectors (a third of the stage on an EPYC 7763). SQRTPS gives FSQRT's bits
++// but for the NaN of a negative or NaN input, and every other step is IEEE on
++// both ISAs: a NaN a select drops is dropped by BSL alike, and one reaching the
++// output makes arm_fast redo the stage (ArmChecked). Selects: one blend each.
++struct ArmUncheckedSoftlight {
++    F sqrt(F v)          { return arm_f(_mm256_sqrt_ps(arm_m(v))); }
++    F mad(F f, F m, F a) { return arm_f(_mm256_fmadd_ps(arm_m(f), arm_m(m), arm_m(a))); }
++    void dst_alpha(F) {}
++    __m256 bad() const { return _mm256_setzero_ps(); }
++};
++template <class P> SI F arm_softlight(P& p, F s, F d, F sa, F da) {
++    F m  = arm_sel(da > 0, d / da, F0),
++      s2 = two(s),
++      m4 = two(two(m));
++
++    // The logic forks three ways:
++    //    1. dark src?
++    //    2. light src, dark dst?
++    //    3. light src, light dst?
++    F darkSrc = d*(sa + (s2 - sa)*(1.0f - m)),     // Used in case 1.
++      darkDst = (m4*m4 + m4)*(m - 1.0f) + 7.0f*m,  // Used in case 2.
++      liteDst = p.sqrt(m) - m,
++      liteSrc = d*sa + da*(s2 - sa) * arm_sel(two(two(d)) <= da, darkDst, liteDst); // 2 or 3?
++    return s*inv(da) + d*inv(sa) + arm_sel(s2 <= sa, darkSrc, liteSrc);      // 1 or (2 or 3)?
++}
++SKRP_ARM_SEP_BODY(softlight, ArmUncheckedSoftlight)
++#undef SKRP_ARM_SEP_BODY
++#else
+ BLEND_MODE(softlight) {
+     F m  = if_then_else(da > 0, d / da, 0.0f),
+       s2 = two(s),
+@@ -2280,6 +2668,7 @@
+       liteSrc = d*sa + da*(s2 - sa) * if_then_else(two(two(d)) <= da, darkDst, liteDst); // 2 or 3?
+     return s*inv(da) + d*inv(sa) + if_then_else(s2 <= sa, darkSrc, liteSrc);      // 1 or (2 or 3)?
+ }
++#endif
+ #undef BLEND_MODE
+ 
+ // We're basing our implemenation of non-separable blend modes on
+@@ -2299,7 +2688,7 @@
        sat = mx - mn;
  
      // Map min channel to 0, max channel to s, and scale the middle proportionally.
@@ -2566,7 +2612,7 @@ index 9a0edd9594..82ff438987 100644
      *r = (*r - mn) * s;
      *g = (*g - mn) * s;
      *b = (*b - mn) * s;
-@@ -2319,17 +2676,103 @@
+@@ -2319,17 +2708,103 @@
  SI void clip_color(F* r, F* g, F* b, F a) {
      F   mn        = min(*r, min(*g, *b)),
          mx        = max(*r, max(*g, *b)),
@@ -2673,7 +2719,7 @@ index 9a0edd9594..82ff438987 100644
  HIGHP_STAGE(hue, NoCtx) {
      F R = r*a,
        G = g*a,
-@@ -2344,6 +2787,10 @@
+@@ -2344,6 +2819,10 @@
      b = mad(b, inv(da), mad(db, inv(a), B));
      a = a + nmad(a, da, da);
  }
@@ -2684,7 +2730,7 @@ index 9a0edd9594..82ff438987 100644
  HIGHP_STAGE(saturation, NoCtx) {
      F R = dr*a,
        G = dg*a,
-@@ -2358,6 +2805,10 @@
+@@ -2358,6 +2837,10 @@
      b = mad(b, inv(da), mad(db, inv(a), B));
      a = a + nmad(a, da, da);
  }
@@ -2695,7 +2741,7 @@ index 9a0edd9594..82ff438987 100644
  HIGHP_STAGE(color, NoCtx) {
      F R = r*da,
        G = g*da,
-@@ -2371,6 +2822,10 @@
+@@ -2371,6 +2854,10 @@
      b = mad(b, inv(da), mad(db, inv(a), B));
      a = a + nmad(a, da, da);
  }
@@ -2706,7 +2752,7 @@ index 9a0edd9594..82ff438987 100644
  HIGHP_STAGE(luminosity, NoCtx) {
      F R = dr*a,
        G = dg*a,
-@@ -2384,6 +2839,7 @@
+@@ -2384,6 +2871,7 @@
      b = mad(b, inv(da), mad(db, inv(a), B));
      a = a + nmad(a, da, da);
  }
@@ -2714,7 +2760,7 @@ index 9a0edd9594..82ff438987 100644
  
  HIGHP_STAGE(srcover_rgba_8888, const SkRasterPipelineContexts::MemoryCtx* ctx) {
      auto ptr = ptr_at_xy<uint32_t>(ctx, dx,dy);
-@@ -2410,7 +2866,11 @@
+@@ -2410,7 +2898,11 @@
      store(ptr, dst);
  }
  
@@ -2726,7 +2772,7 @@ index 9a0edd9594..82ff438987 100644
  
  HIGHP_STAGE(clamp_01, NoCtx) {
      r = clamp_01_(r);
-@@ -5476,6 +5936,10 @@
+@@ -5476,6 +5968,10 @@
      // With NEON we can compute [2] just as fast as [3], so let's be correct.
      // First we compute v + ((v+128)>>8), then one more round of (...+128)>>8 to finish up:
      return vrshrq_n_u16(vrsraq_n_u16(v, v, 8), 8);
@@ -2737,7 +2783,7 @@ index 9a0edd9594..82ff438987 100644
  #else
      // Otherwise, use [3], which is never wrong by more than 1:
      return (v+255)/256;
-@@ -5486,7 +5950,7 @@
+@@ -5486,7 +5982,7 @@
   * div255_accurate guarantees the right answer on all platforms, at the expense of performance.
   */
  SI U16 div255_accurate(U16 v) {
@@ -2746,7 +2792,7 @@ index 9a0edd9594..82ff438987 100644
      // Our NEON implementation of div255 is already correct for all inputs:
      return div255(v);
  #else
-@@ -5600,9 +6064,22 @@
+@@ -5600,9 +6096,22 @@
  
  SI U32 trunc_(F x) { return (U32)cast<I32>(x); }
  
@@ -2770,7 +2816,7 @@ index 9a0edd9594..82ff438987 100644
      F e = _mm512_rcp14_ps(x);
      return _mm512_fnmadd_ps(x, e, _mm512_set1_ps(2.0f)) * e;
  #elif defined(SKRP_CPU_AVX2)
-@@ -5630,7 +6107,9 @@
+@@ -5630,7 +6139,9 @@
  #endif
  }
  SI F sqrt_(F x) {
@@ -2781,7 +2827,7 @@ index 9a0edd9594..82ff438987 100644
      return _mm512_sqrt_ps(x);
  #elif defined(SKRP_CPU_AVX2)
      __m256 lo,hi;
-@@ -5675,6 +6154,8 @@
+@@ -5675,6 +6186,8 @@
      float32x4_t lo,hi;
      split(x, &lo,&hi);
      return join<F>(vrndmq_f32(lo), vrndmq_f32(hi));
@@ -2790,7 +2836,7 @@ index 9a0edd9594..82ff438987 100644
  #elif defined(SKRP_CPU_ML4)
      return _mm512_floor_ps(x);
  #elif defined(SKRP_CPU_AVX2)
-@@ -5705,7 +6186,15 @@
+@@ -5705,7 +6218,15 @@
  // The result is a number on [-1, 1).
  // Note: on neon this is a saturating multiply while the others are not.
  SI I16 scaled_mult(I16 a, I16 b) {
