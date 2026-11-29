@@ -218,6 +218,9 @@ def authenticated_fetch(proxy: AuthenticatedSocks5) -> Dict[str, object]:
                 f"@127.0.0.1:{proxy.port}"
             )
         },
+        # The exit-IP lookup would go through this local test proxy, which
+        # only answers the target; the guard is about the credentials.
+        geoip=False,
         i_know_what_im_doing=True,
     ) as browser:
         page = browser.new_page()
@@ -284,6 +287,7 @@ def fetch_with_overridden_credentials(
         headless=True,
         executable_path=str(resolve_binary()),
         proxy={"server": f"socks5://127.0.0.1:{proxy.port}"},
+        geoip=False,
         env=env,
         firefox_user_prefs={"network.proxy.no_proxies_on": ""},
         i_know_what_im_doing=True,
