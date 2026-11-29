@@ -28,14 +28,17 @@ a channel where the host's needs six. No exact form reached 1.5x on an
 AVX2-only host (EPYC 7763; an EPYC 9V74 VM without AVX-512 drew dodge 1.96x,
 0.33 ms over), and a fixed extra time would hold fast and slow CPUs alike.
 
-The x86-vendor bound is a regression bound, not parity. The other vendor's
-RCPPS/RSQRTPS is a table with no computed form found (Intel's 11-bit index has
-no bipartite split; AMD's only at one width), and every way to read a table
-costs 2.6-4.9x a native RCPPS by CPU (gather, scalar loads or register
-extraction; Xeon 6975P-C, EPYC 9V74). The reciprocal-heavy blends therefore
-run 1.5-1.9x the host on the Xeon and up to 2.9x (color-dodge) on the EPYC;
-the scalar estimates this replaced ran 3.3x and 4.7x. Parity needs a
-computed table, not a faster lookup.
+The x86-vendor bound is a regression bound, not parity. AMD's RCPPS/RSQRTPS
+table has no computed form found, and every way to read a table costs
+2.6-4.9x a native RCPPS by CPU (gather, scalar loads or register extraction;
+Xeon 6975P-C, EPYC 9V74). Intel's table is 1/c at each interval's midpoint
+rounded to 2^-13 (SkCpuEstimates.h), so an AMD host computes Intel's rcp
+with one division instead of reading the table.
+
+Each operation is drawn for WARM_MS before it is timed. A new process draws
+its first second of a blend slowly, up to 2x on the native path and less on
+an emulated one: timed cold, an EPYC 9V74 read native dodge 0.25-0.35 ms
+where it settles at 0.17.
 
     python browser/tests/playwright/patches/cpu-emulation-timing.py
 """
@@ -72,8 +75,12 @@ BENCH = """async () => {
   const dst = new OffscreenCanvas(N, N), dg = dst.getContext("2d");
   // performance.now() is clamped to 1 ms, so each sample repeats the
   // operation until about SAMPLE_MS have passed (the count set once, from a
-  // calibration run), and reports the time per operation.
+  // calibration run), and reports the time per operation. Every repetition
+  // draws the same area: the offset k & 7 only varies the alignment. With
+  // the offset k, a faster identity's larger count drew further off the
+  // canvas, so it timed less work per draw than a slower one.
   const SAMPLE_MS = 100;
+  const WARM_MS = 1000;
   const draw = (name, setup, op, reps = 7) => {
     const run = (count) => {
       dg.setTransform(1, 0, 0, 1, 0, 0);
@@ -85,6 +92,14 @@ BENCH = """async () => {
       dg.getImageData(0, 0, 1, 1);
       return now() - a;
     };
+    {
+      const w = now();
+      let k = 0;
+      dg.globalCompositeOperation = "source-over";
+      setup();
+      while (now() - w < WARM_MS) op(k++);
+      dg.getImageData(0, 0, 1, 1);
+    }
     let count = 1;
     while (count < 1 << 14) { const ms = run(count); if (ms >= SAMPLE_MS / 4) { count = Math.ceil(count * SAMPLE_MS / ms); break; } count *= 4; }
     const t = [];
@@ -93,12 +108,12 @@ BENCH = """async () => {
   };
   for (const mode of ["source-over", "multiply", "screen", "color-dodge", "color-burn", "soft-light",
                       "hue", "saturation", "color", "luminosity"]) {
-    draw("canvas:" + mode, () => { dg.globalCompositeOperation = mode; }, (k) => dg.drawImage(src, k, k));
+    draw("canvas:" + mode, () => { dg.globalCompositeOperation = mode; }, (k) => dg.drawImage(src, k & 7, k & 7));
   }
   // Bilinear sampling under a rotation and scale: the highp pipeline's
   // gather, floor and fused multiply-adds.
   draw("canvas:drawImage-rotated", () => { dg.setTransform(0.9, 0.3, -0.3, 0.9, 80, -40); dg.imageSmoothingQuality = "high"; },
-       (k) => dg.drawImage(src, k, k, N * 0.8, N * 0.8));
+       (k) => dg.drawImage(src, k & 7, k & 7, N * 0.8, N * 0.8));
   // Anti-aliased paths and a radial gradient.
   draw("canvas:path-radial", () => {
     const rg = dg.createRadialGradient(N / 2, N / 2, 10, N / 2, N / 2, N / 2);
