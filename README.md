@@ -288,6 +288,11 @@ out of scope for that repository.
 
 ### Build, releases and defaults
 
+- **A failed-jobs rerun can turn the tests green.** `download-artifact` keeps
+  the same-named artifact with the highest id, which need not be the newest
+  attempt's, so the Summary could read a rerun job's earlier failure. Each
+  `results-*` artifact now names its attempt.
+  ([cc695e36](https://github.com/coffeegrind123/camoufox-free/commit/cc695e368b9e6aa39fa029bbab4470ea0fc34cb3))
 - **uBlock Origin's selected filter lists are the ten in its bundle.** Upstream
   bundles uBO and stops it updating lists, but uBO still selected regional lists
   for the browser's locale on first run and downloaded them before pages
