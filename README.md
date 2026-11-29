@@ -31,8 +31,10 @@ appropriate.
 - **The wrapper installs this fork's camoucore, by commit.** The `camoufox`
   wrapper at the repository root pins camoucore by git URL at one
   coffeegrind123/camoucore commit, never upstream's PyPI release, which ships
-  telemetry and none of this fork's launcher changes; this fork's camoucore
-  removed the telemetry, and the wrapper drops its alias. `ci/driver-ref` names
+  telemetry and none of this fork's launcher changes. This fork's camoucore
+  removed the telemetry (the wrapper drops its alias), upstream's MCP server
+  with its SDK (so `camoufox mcp` is gone), and the Camouwolf (Chromium)
+  launcher, which this fork does not maintain. `ci/driver-ref` names
   the same commit permanently, so CI tests the driver users install, and
   `python3 -m ci.release driver` and `ci/check_wrapper.py` fail when the two
   differ. The npm wrapper is not served: npm cannot install from a git

@@ -2,7 +2,7 @@
 This repository is the browser (patches, settings, fonts, the build and its
 CI) and the `camoufox` release wrapper, which holds only alias stubs and pins.
 The Python and TypeScript launchers (launch options, fingerprints, geoip,
-`camoufox fetch`, the CLI, the MCP server) live in coffeegrind123/camoucore; open
+`camoufox fetch`, the CLI) live in coffeegrind123/camoucore; open
 driver changes at https://github.com/coffeegrind123/camoucore. CI fails a pull
 request here that adds launcher code.
 -->

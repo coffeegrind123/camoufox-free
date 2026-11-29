@@ -54,7 +54,7 @@ this fork's driver is
 [coffeegrind123/camoucore](https://github.com/coffeegrind123/camoucore),
 upstream's with this fork's launcher changes and without telemetry, which
 publishes no PyPI or npm packages. Driver and launcher changes
-(Python and TypeScript, fingerprints, the CLI, the MCP server) go to
+(Python and TypeScript, fingerprints, the CLI) go to
 coffeegrind123/camoucore:
 the static job's `python3 -m ci.check_no_driver` fails a pull request that adds
 `python/`, `typescript/`, a `camoufox/` module that is more than an alias stub,

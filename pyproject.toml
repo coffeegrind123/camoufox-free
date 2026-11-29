@@ -1,7 +1,7 @@
 # The `camoufox` package (upstream's is on PyPI; this fork's is installed from
 # git and published nowhere): a release wrapper, not the launcher.
 #
-# The launcher (fingerprints, CLI, MCP server) is camoucore.camoufox, in the
+# The launcher (fingerprints, CLI) is camoucore.camoufox, in the
 # one `camoucore` package. This fork's is built from
 # https://github.com/coffeegrind123/camoucore: upstream's camoucore
 # (CamouBrowser/camoucore) with this fork's launcher changes and without
@@ -48,12 +48,12 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 dependencies = [
-    "camoucore @ git+https://github.com/coffeegrind123/camoucore@9b9be17f293d93f38acf7da5f66469efaf3f99e1#subdirectory=python",
+    "camoucore @ git+https://github.com/coffeegrind123/camoucore@a6b01ad67c998735a1f80299338f7b94bfb72c76#subdirectory=python",
 ]
 
 [project.optional-dependencies]
 geoip = [
-    "camoucore[geoip] @ git+https://github.com/coffeegrind123/camoucore@9b9be17f293d93f38acf7da5f66469efaf3f99e1#subdirectory=python",
+    "camoucore[geoip] @ git+https://github.com/coffeegrind123/camoucore@a6b01ad67c998735a1f80299338f7b94bfb72c76#subdirectory=python",
 ]
 
 [project.scripts]
