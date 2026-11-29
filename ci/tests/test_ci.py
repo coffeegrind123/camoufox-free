@@ -3076,6 +3076,17 @@ def _jobs() -> dict:
     return yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))["jobs"]
 
 
+def test_a_guard_s_output_survives_its_timeout():
+    """A guard killed at the runner's timeout keeps the lines it printed."""
+    from pathlib import Path
+
+    from ci.run_patch_guards import guard_env
+
+    env = guard_env(Path("/x/camoufox-bin"))
+    assert env["PYTHONUNBUFFERED"] == "1"
+    assert env["CAMOUFOX_EXECUTABLE_PATH"] == "/x/camoufox-bin"
+
+
 def test_every_patch_guard_is_in_exactly_one_group():
     """A guard in no group would never run in CI; one in two would run twice."""
     from ci.run_patch_guards import GROUPS, guards

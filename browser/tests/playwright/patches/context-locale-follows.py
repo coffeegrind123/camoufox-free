@@ -113,6 +113,7 @@ class Recording(http.server.SimpleHTTPRequestHandler):
 
 def main() -> int:
     from camoufox.sync_api import Camoufox, NewContext
+    from camoufox.fingerprints import Screen
 
     with tempfile.TemporaryDirectory() as site:
         Path(site, "p.html").write_text(
@@ -133,6 +134,10 @@ def main() -> int:
             with Camoufox(
                 **launch_kwargs(
                     os="windows",
+                    # Its macOS and Linux contexts must hold the launch window
+                    # on a screen their OS has; a window drawn low on a 4K
+                    # screen needs one no recorded macOS screen is.
+                    screen=Screen(max_width=1920, max_height=1080),
                     canvas_noise=True,
                     locale="en-US",
                     config={"timezone": "America/New_York"},
