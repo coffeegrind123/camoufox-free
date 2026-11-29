@@ -21,8 +21,8 @@ sides of each ratio (the host's own dodge read 0.22 and 0.29 ms in two runs
 on one EPYC 9V74 model). The guard fails when an emulated operation's ratio is more
 than SLOWER_FACTOR and it takes at least MIN_GAP_MS more than the host.
 
-Color-dodge and color-burn are held to the gap alone (GAP_ONLY): each pixel
-takes a reciprocal per channel, and its exact emulated form needs about ten
+As ARM64, color-dodge and color-burn are held to the gap alone (GAP_ONLY):
+each pixel takes a reciprocal per channel, and its exact emulated form needs about ten
 multiply-pipe operations a channel where the host's needs six, so on a host
 with two such pipes (EPYC 7763, Zen 3) no exact form reaches 1.5x (stage
 microbenchmark ~1.75x). What a page can time is the extra time, so these
@@ -233,7 +233,7 @@ def main() -> int:
             ratios[name][key] = ratio
             cells.append(f"{got:7.2f} {ratio:5.2f}x")
             factor = SLOWER_FACTOR["arm64" if name == "arm64" else "x86 vendor"]
-            if key in GAP_ONLY:
+            if name == "arm64" and key in GAP_ONLY:
                 if got - base >= MIN_GAP_MS:
                     failures.append(f"{name}: {key} {got:.2f} ms, {got - base:.2f} ms over the host's "
                                     f"{base:.2f} ms (limit {MIN_GAP_MS} ms)")
@@ -250,7 +250,7 @@ def main() -> int:
         return 1
     print(f"PASS: on this {host} host, computing as ARM64 costs no more than {SLOWER_FACTOR['arm64']}x "
           f"the host's own time, and as the other x86 vendor no more than {SLOWER_FACTOR['x86 vendor']}x; "
-          f"{' and '.join(sorted(GAP_ONLY))} under {MIN_GAP_MS} ms more.")
+          f"{' and '.join(sorted(GAP_ONLY))} as ARM64 under {MIN_GAP_MS} ms more.")
     return 0
 
 
