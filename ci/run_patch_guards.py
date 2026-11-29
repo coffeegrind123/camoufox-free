@@ -171,6 +171,19 @@ GROUPS: Dict[str, Tuple[str, ...]] = {
 }
 
 
+def guard_env(binary: Path) -> Dict[str, str]:
+    """The environment every guard runs in."""
+    return {
+        # The guards drive the browser through the installed camoufox driver,
+        # which resolves the binary from this variable rather than a packaged install.
+        "CAMOUFOX_EXECUTABLE_PATH": str(binary),
+        # A guard writes to a pipe, which Python block-buffers; a guard killed at
+        # the timeout lost every line still buffered, so a hang's log never said
+        # how far it got.
+        "PYTHONUNBUFFERED": "1",
+    }
+
+
 def gate_name(group: Optional[str]) -> str:
     """patch_guards for the whole set, patch_guards_<group> for one group."""
     return f"patch_guards_{group}" if group else "patch_guards"
@@ -223,11 +236,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         result.finish(evidence.ERROR).save(args.evidence_dir)
         return 1
 
-    env = {
-        # The guards drive the browser through the installed camoufox driver,
-        # which resolves the binary from this variable rather than a packaged install.
-        "CAMOUFOX_EXECUTABLE_PATH": str(binary),
-    }
+    env = guard_env(binary)
 
     selected = [
         g for g in guards()
