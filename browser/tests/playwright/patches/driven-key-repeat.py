@@ -19,10 +19,16 @@ repeats caught up instead, a burst of the ones the page had missed, with gaps
 shorter than the OS's that no person's Firefox shows; with a busy handler they
 came every 101 ms, off the OS's schedule.
 
+A key pressed and released at once never repeats, however long the page takes
+to handle its keydown: the OS counts the delay from the press, and the release
+comes before it. Juggler counted it from the command's arrival, so a keydown
+handler busy for 700 ms got a repeat before the client could send the keyup
+(lang315/camoufox#510).
+
 The guard holds a letter, then Shift, then a letter and another over it, then
-a letter whose keydown handler is busy for 100 ms, under each identity, and
-checks the repeat keydowns, their delay and interval, and the text the repeats
-type.
+a letter whose keydown handler is busy for 100 ms, then presses a letter whose
+keydown keeps the page busy for 700 ms, under each identity, and checks the
+repeat keydowns, their delay and interval, and the text the repeats type.
 
 The browser times a hold from the keydown reaching it to the keyup reaching
 it, longer than the driver's sleep by both sides' latency, and a loaded
@@ -52,6 +58,8 @@ PAGE = """<!doctype html><html><body><input id="field"><script>
       document.body.dataset.seen = JSON.stringify(seen);
       if (type === 'keydown' && e.key === 'd')
         for (const t = performance.now(); performance.now() - t < BUSY;);
+      if (type === 'keydown' && e.key === 'e')
+        for (const t = performance.now(); performance.now() - t < 700;);
     }, true);
 </script></body></html>""".replace("BUSY;", f"{BUSY};")
 # Delay and interval in ms, and whether a modifier repeats.
@@ -96,6 +104,7 @@ def probe(binary, os_name):
         page.keyboard.down("d")
         page.wait_for_timeout(LONG_HOLD)
         page.keyboard.up("d")
+        page.keyboard.press("e")
         page.wait_for_timeout(100)
         return page.evaluate("() => JSON.parse(document.body.dataset.seen || '[]')"), page.input_value("#field")
 
@@ -184,7 +193,10 @@ def main() -> int:
             failures.append(f"{os_name}: the repeat did not move from 'b' to 'c' when 'c' was pressed")
         if any(k not in "abcdShift" for k in flagged):
             failures.append(f"{os_name}: repeats of keys not held: {set(flagged)}")
-        typed = "".join(key * (1 + len(held(seen, key)[1])) for key in "abcd")
+        e_downs = sum(1 for type, k, _, _ in seen if type == "keydown" and k == "e")
+        if e_downs != 1:
+            failures.append(f"{os_name}: 'e', pressed once on a page busy 700 ms in its keydown, sent {e_downs} keydowns")
+        typed = "".join(key * (1 + len(held(seen, key)[1])) for key in "abcde")
         if value != typed:
             failures.append(f"{os_name}: the field holds {value!r}, the repeats typed {typed!r}")
     for failure in failures:
