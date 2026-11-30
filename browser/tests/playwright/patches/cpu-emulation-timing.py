@@ -25,8 +25,8 @@ As ARM64, color-dodge and color-burn may take the host's own time again on
 top (ARM64_EXTRA, so 2x) rather than 1.5x: each pixel takes a reciprocal per
 channel, and its exact emulated form needs about ten multiply-pipe operations
 a channel where the host's needs six. No exact form reached 1.5x on an
-AVX2-only host (EPYC 7763; an EPYC 9V74 VM without AVX-512 drew dodge 1.96x,
-0.33 ms over), and a fixed extra time would hold fast and slow CPUs alike.
+AVX2-only host (EPYC 7763: dodge 1.61-1.63x, 0.31 ms over; burn 1.45-1.50x,
+0.27 ms over), and a fixed extra time would hold fast and slow CPUs alike.
 
 The x86-vendor bound is a regression bound, not parity. AMD's RCPPS/RSQRTPS
 table has no computed form found, and every way to read a table costs
