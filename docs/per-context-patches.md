@@ -188,7 +188,7 @@ Global-only patches (no setter) read `CAMOU_CONFIG` at startup:
 
 | Patch | Config keys | Effect |
 |---|---|---|
-| `geolocation-spoofing.patch` | `geolocation:latitude`, `geolocation:longitude`, `geolocation:accuracy` | Returns these coordinates and grants the permission. Per context, use Playwright's `geolocation` option. |
+| `geolocation-spoofing.patch` | `geolocation:latitude`, `geolocation:longitude`, `geolocation:accuracy` | Returns these coordinates where the page has the geolocation permission; without it the request waits for the user's answer, as in stock (grant it with Playwright's `permissions`). The OS location setting is not asked about. Per context, use Playwright's `geolocation` option. |
 | `locale-spoofing.patch` | `locale:*`, `navigator.language` | `navigator.language`, `Accept-Language`, `Intl`, the OS locale. Playwright's per-context `locale` replaces the default through `zzz-context-locale.patch`; explicitly named locales are unchanged. |
 | `force-default-pointer.patch` | `navigator.maxTouchPoints` | CSS `pointer` reports a fine pointer on desktop. |
 

@@ -145,6 +145,7 @@ GROUPS: Dict[str, Tuple[str, ...]] = {
         "driven-wheel-notches",
         "enterprise-policies",
         "firefox-version-pin",
+        "geolocation-permission",
         "getter-cost-parity",
         "gfx-probes-packaged",
         "headless-software-webgl",

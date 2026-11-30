@@ -1,5 +1,4 @@
 diff --git a/dom/geolocation/Geolocation.cpp b/dom/geolocation/Geolocation.cpp
-index 328b7f4406..eed4f20749 100644
 --- a/dom/geolocation/Geolocation.cpp
 +++ b/dom/geolocation/Geolocation.cpp
 @@ -37,6 +37,7 @@
@@ -10,19 +9,21 @@ index 328b7f4406..eed4f20749 100644
  
  class nsIPrincipal;
  
-@@ -1147,6 +1148,12 @@ void Geolocation::NotifyAllowedRequest(nsGeolocationRequest* aRequest) {
- /* static */ bool Geolocation::RegisterRequestWithPrompt(
-     nsGeolocationRequest* request) {
-   nsIEventTarget* target = GetMainThreadSerialEventTarget();
+@@ -1199,6 +1200,14 @@ bool Geolocation::RegisterRequestWithPrompt(
+ Geolocation::GetLocationOSPermission() {
+   auto permission = geolocation::GetGeolocationPermissionBehavior();
+ 
++  // Camoufox: a configured position does not come from the OS, so the OS
++  // location setting is not asked about, as on a machine whose location
++  // access is already allowed. The page's own permission still decides
++  // (geolocation-permission.py).
 +  if (MaskConfig::GetDouble("geolocation:latitude") &&
 +      MaskConfig::GetDouble("geolocation:longitude")) {
-+    request->RequestDelayedTask(target,
-+                                nsGeolocationRequest::DelayedTaskType::Allow);
-+    return true;
++    return geolocation::SystemGeolocationPermissionBehavior::NoPrompt;
 +  }
-   ContentPermissionRequestBase::PromptResult pr = request->CheckPromptPrefs();
-   if (pr == ContentPermissionRequestBase::PromptResult::Granted) {
-     request->RequestDelayedTask(target,
+   if (!StaticPrefs::geo_prompt_open_system_prefs() &&
+       permission == geolocation::SystemGeolocationPermissionBehavior::
+                         GeckoWillPromptUser) {
 diff --git a/dom/geolocation/GeolocationPosition.cpp b/dom/geolocation/GeolocationPosition.cpp
 index 5e24bfceed..b07c76fd6e 100644
 --- a/dom/geolocation/GeolocationPosition.cpp
