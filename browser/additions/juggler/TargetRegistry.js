@@ -262,6 +262,7 @@ export class TargetRegistry {
     this._browserIdToActor = new Map();
 
     this._browserProxy = null;
+    this._sharedTrafficContext = null;
     this._launchProxyAuth = readLaunchProxyAuth();
     // A system proxy is not in network.proxy.* either, and a content process
     // cannot ask the OS for it.
@@ -434,22 +435,14 @@ export class TargetRegistry {
     let proxyInfo = (browserContext && browserContext._proxy) || this._browserProxy;
     // Camoufox: with proxies on contexts only, the browser's own traffic (the
     // push websocket every context shares, media plugin update checks) went
-    // out direct, from this machine's address. It takes the newest proxied
-    // context's proxy instead. A page's own request keeps its context's choice.
+    // out direct, from this machine's address. It takes the first proxied
+    // context's proxy instead, for the browser's life, so it never moves as
+    // contexts open and close. A page's own request keeps its context's choice.
     if (!proxyInfo && !belongsToPage(loadInfo))
-      proxyInfo = this._newestContextProxy();
+      proxyInfo = this._sharedTrafficContext?._proxy || null;
     if (!proxyInfo || proxyInfo.bypass.some(domainSuffix => channel.URI.host.endsWith(domainSuffix)))
       return null;
     return proxyInfo;
-  }
-
-  _newestContextProxy() {
-    let newest = null;
-    for (const browserContext of this._browserContextIdToBrowserContext.values()) {
-      if (browserContext._proxy)
-        newest = browserContext._proxy;
-    }
-    return newest;
   }
 
   defaultContext() {
@@ -1446,6 +1439,8 @@ class BrowserContext {
           JSON.stringify({userContextId: this.userContextId}));
     }
     this._proxy = withProxyAuth(proxy, this._proxyAuth);
+    if (this._proxy && !this._registry._sharedTrafficContext)
+      this._registry._sharedTrafficContext = this;
     recordProxied(this.userContextId);
   }
 
