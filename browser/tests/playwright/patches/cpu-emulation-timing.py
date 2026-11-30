@@ -21,8 +21,8 @@ sides of each ratio (the host's own dodge read 0.22 and 0.29 ms in two runs
 on one EPYC 9V74 model). The guard fails when an emulated operation's ratio is more
 than SLOWER_FACTOR and it takes at least MIN_GAP_MS more than the host.
 
-As ARM64, color-dodge and color-burn may take the host's own time again on
-top (ARM64_EXTRA, so 2x) rather than 1.5x: each pixel takes a reciprocal per
+As ARM64, color-dodge and color-burn may take 1.75x the host's time
+(ARM64_EXTRA) rather than 1.5x: each pixel takes a reciprocal per
 channel, and its exact emulated form needs about ten multiply-pipe operations
 a channel where the host's needs six. No exact form reached 1.5x on an
 AVX2-only host (EPYC 7763: dodge 1.61-1.63x, 0.31 ms over; burn 1.45-1.50x,
@@ -55,7 +55,7 @@ from helpers import launch_kwargs  # noqa: E402
 LAUNCHES = 3
 SLOWER_FACTOR = {"x86 vendor": 3.0, "arm64": 1.5}
 MIN_GAP_MS = 0.3
-ARM64_EXTRA = {"canvas:color-dodge": 1.0, "canvas:color-burn": 1.0}
+ARM64_EXTRA = {"canvas:color-dodge": 0.75, "canvas:color-burn": 0.75}
 PAGE = "https://cpu-emulation-timing.test/"
 PAGE_TIMEOUT_MS = 240_000
 

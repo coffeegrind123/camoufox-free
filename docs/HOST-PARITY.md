@@ -206,7 +206,7 @@ ARM64 on one machine, each operation after a second of warm-up: a new process
 draws its first second of any blend up to twice as slowly, and more so on the
 host's native path than on an emulated one.
 Most operations may take at most 1.5x the host's time as ARM64 and 3x as the
-other x86 vendor. As ARM64, color-dodge and color-burn may take 2x: their
+other x86 vendor. As ARM64, color-dodge and color-burn may take 1.75x: their
 exact reciprocal costs more multiplies than the host's, and no exact form
 reaches 1.5x on an AVX2-only host.
 
