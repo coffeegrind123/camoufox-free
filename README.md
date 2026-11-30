@@ -41,6 +41,19 @@ appropriate.
 
 ### Other browser fixes
 
+- **Computing as another CPU takes about the host's time.** With
+  `general.cpu_identity` naming the other x86 vendor or ARM64, canvas, Web
+  Audio and Opus give that CPU's bits, which a page could tell apart by timing
+  when the emulation ran slower: up to 87x for ARM64 blends. Skia's AArch64
+  code now runs at AVX2 width with vector forms of the emulated NEON helpers,
+  and the other vendor's RCPPS/RSQRTPS are vector table reads; Intel's rcp is
+  computed (each table entry is 1/c at its interval's midpoint, rounded to
+  2^-13). The `cpu-emulation-timing` guard holds every operation within 1.5x
+  of the host as ARM64 (1.75x for color-dodge and color-burn) and 3x as the
+  other vendor, on GitHub's Intel and AMD runners.
+  ([#40](https://github.com/coffeegrind123/camoufox-free/pull/40), guard
+  [cpu-emulation-timing.py](browser/tests/playwright/patches/cpu-emulation-timing.py))
+
 - **Large per-context values cross content processes.** Firefox does not sync a
   string pref over 4 KiB. Font and voice lists over 3 KiB are stored in chunks
   and reassembled from a generation header, so every content-process page and
