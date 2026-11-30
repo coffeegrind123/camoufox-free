@@ -71,6 +71,13 @@ appropriate.
 
 ### Other browser fixes
 
+- **A configured position follows the permission.** With `geolocation:*` set,
+  every request was answered at once while `permissions.query` still read
+  "prompt", which stock Firefox never does. Now a page gets the position where it
+  has the geolocation permission, and otherwise the request waits for the user,
+  as in stock; the OS location setting is not asked about.
+  ([a885e79](https://github.com/coffeegrind123/camoufox-free/commit/a885e7974eb2b660251fbd480101b2d774bab1e8), guard
+  [geolocation-permission.py](browser/tests/playwright/patches/geolocation-permission.py))
 - **The browser's own traffic stays on one context proxy.** With proxies on
   contexts only, the shared push connection and update checks took the newest
   proxied context's proxy, so they moved between proxies as contexts opened and
