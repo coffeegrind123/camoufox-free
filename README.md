@@ -71,6 +71,19 @@ appropriate.
 
 ### Other browser fixes
 
+- **A key pressed once on a busy page sends one keydown.** The repeat delay
+  started when the keydown command arrived, so a page busy over 500 ms in its
+  keydown got a repeat before the release. It now starts once the keydown has
+  been handled. Ported from lang315's
+  [a878b04](https://github.com/lang315/camoufox/commit/a878b040690b232c656412f750ffbc5fd9d2c549).
+  ([83d972a](https://github.com/coffeegrind123/camoufox-free/commit/83d972a7f1729d969e787fd6cbc47fccd2768f9a), guard
+  [driven-key-repeat.py](browser/tests/playwright/patches/driven-key-repeat.py))
+- **Humanized delays never pile up on their bounds.** A delay drawn outside
+  its range was clamped onto the bound, so up to 17% of hover dwells were exactly
+  60 or 240 ms and 8% of key intervals exactly 80 ms. Out-of-range draws are
+  drawn again. Ported from lang315's
+  [2c84114](https://github.com/lang315/camoufox/commit/2c841145054c3c155c6fae60a0c1752598db9cd8).
+  ([676a50e](https://github.com/coffeegrind123/camoufox-free/commit/676a50ea330da50ea759ac59562e98b3e73e6b08))
 - **The browser's own traffic stays on one context proxy.** With proxies on
   contexts only, the shared push connection and update checks took the newest
   proxied context's proxy, so they moved between proxies as contexts opened and
