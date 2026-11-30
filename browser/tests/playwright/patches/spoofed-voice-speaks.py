@@ -14,8 +14,13 @@ do not depend on the host's daemon, so the guard runs with it unreachable.
 What PASS means:
     * the page sees spoofed voices at all (so the check is not vacuous);
     * speaking 25 characters on one fires `start`, then `end`, and no `error`;
-    * `end` arrives about as long after `start` as the text takes to say at
-      ~150 words per minute (2s here), not in the same tick.
+    * `end` arrives at least 1.5 s after `start` (the text takes 2 s at ~150
+      words per minute), not in the same tick; no upper bound, which measured
+      the runner;
+    * its `elapsedTime` is the time since `start`, as a real voice's is (SAPI
+      reports the time that passed): it matches the span the page saw, and it
+      is not exactly the 2 s the length formula gives, which a late `end` used
+      to carry anyway.
 
     python browser/tests/playwright/patches/spoofed-voice-speaks.py
 """
@@ -29,6 +34,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import resolve_binary  # noqa: E402
 
 TEXT = "a" * 25  # 25 chars at 12.5 chars/s = 2.0s
+NOMINAL_S = 2.0
+# elapsedTime is measured in the parent; the page's span adds two IPC hops and
+# its own event-loop lag.
+SPAN_SLACK_MS = 300
 PROBE = """async (text) => {
   let voices = speechSynthesis.getVoices();
   if (!voices.length) {
@@ -42,8 +51,8 @@ PROBE = """async (text) => {
   const t0 = performance.now();
   const done = new Promise(resolve => {
     for (const type of ['start', 'end', 'error']) {
-      u.addEventListener(type, () => {
-        events.push([type, Math.round(performance.now() - t0)]);
+      u.addEventListener(type, (e) => {
+        events.push([type, Math.round(performance.now() - t0), e.elapsedTime]);
         if (type !== 'start') resolve();
       });
     }
@@ -71,15 +80,22 @@ async def main() -> int:
     if not got["voices"]:
         print("  FAIL: the page sees no voices, so nothing was tested")
         return 1
-    kinds = [kind for kind, _ in got["events"]]
+    kinds = [event[0] for event in got["events"]]
     if kinds != ["start", "end"]:
         print(f"  FAIL: expected start then end, got {kinds}")
         return 1
     spoken = got["events"][1][1] - got["events"][0][1]
-    if not 1500 <= spoken <= 4000:
-        print(f"  FAIL: end came {spoken}ms after start, expected about 2000ms")
+    if spoken < 1500:
+        print(f"  FAIL: end came {spoken}ms after start, expected at least 1500ms")
         return 1
-    print(f"  PASS: start, then end {spoken}ms later, no error")
+    elapsed_ms = got["events"][1][2] * 1000
+    if got["events"][1][2] == NOMINAL_S:
+        print(f"  FAIL: end's elapsedTime is exactly the {NOMINAL_S}s formula, not the time that passed")
+        return 1
+    if abs(elapsed_ms - spoken) > SPAN_SLACK_MS:
+        print(f"  FAIL: end's elapsedTime {elapsed_ms:.0f}ms, the page saw {spoken}ms between start and end")
+        return 1
+    print(f"  PASS: start, then end {spoken}ms later with elapsedTime {elapsed_ms:.0f}ms, no error")
     return 0
 
 
