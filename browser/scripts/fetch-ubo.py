@@ -17,6 +17,9 @@ three defaults in uBO's own source:
   locale and download them before pages load.
 - suspendUntilListsAreLoaded is false: requests are not held while uBO compiles
   its lists on a fresh profile (1-45 s), which a page could time.
+- prefetchingDisabled is false: uBO's default switches Firefox's prefetch, DNS
+  prefetch and speculative connections off a few seconds after launch, so
+  rel=prefetch and rel=preconnect stopped reaching the network as in stock.
 
 A policy cannot set these: any policies.json puts Firefox in enterprise mode,
 which pages and the network can tell (DNS over HTTPS stands down, for one).
@@ -45,8 +48,9 @@ build through CAMOUFOX_UBO; without it, `stage` uses data/ubo.json.
 import argparse, hashlib, io, json, os, shutil, sys, tempfile, time, urllib.request, zipfile
 
 # Each (file, uBO's own line, our line): userSettingsDefault.autoUpdate and
-# hiddenSettingsDefault.suspendUntilListsAreLoaded in js/background.js, and the
-# regional branch of autoSelectRegionalFilterLists in js/storage.js.
+# .prefetchingDisabled and hiddenSettingsDefault.suspendUntilListsAreLoaded in
+# js/background.js, and the regional branch of autoSelectRegionalFilterLists in
+# js/storage.js.
 FROZEN_DEFAULTS = (
     (
         os.path.join("js", "background.js"),
@@ -57,6 +61,15 @@ FROZEN_DEFAULTS = (
         os.path.join("js", "background.js"),
         "    suspendUntilListsAreLoaded: vAPI.Net.canSuspend(),\n",
         "    suspendUntilListsAreLoaded: false,\n",
+    ),
+    # js/start.js applies prefetchingDisabled as networkPredictionEnabled:
+    # true switches Firefox's prefetch, DNS prefetch and speculative
+    # connections off a few seconds after launch; false clears the setting,
+    # so the prefs stay at stock (camoufox.cfg).
+    (
+        os.path.join("js", "background.js"),
+        "    prefetchingDisabled: true,\n",
+        "    prefetchingDisabled: false,\n",
     ),
     (
         os.path.join("js", "storage.js"),

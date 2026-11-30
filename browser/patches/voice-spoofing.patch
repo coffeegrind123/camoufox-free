@@ -13,13 +13,14 @@ diff --git a/dom/media/webspeech/synth/nsSynthVoiceRegistry.cpp b/dom/media/webs
 index 41ef9f96c9..31fbcca8b7 100644
 --- a/dom/media/webspeech/synth/nsSynthVoiceRegistry.cpp
 +++ b/dom/media/webspeech/synth/nsSynthVoiceRegistry.cpp
-@@ -23,7 +23,11 @@
+@@ -23,7 +23,12 @@
  #include "nsServiceManagerUtils.h"
  #include "nsSpeechTask.h"
  #include "nsString.h"
 +#include "nsThreadUtils.h"
 +#include "nsEscape.h"
 +#include "nsRefPtrHashtable.h"
++#include "mozilla/TimeStamp.h"
  
 +#include "MaskConfig.hpp"
  using mozilla::intl::LocaleService;
@@ -166,26 +167,31 @@ index 41ef9f96c9..31fbcca8b7 100644
    if (XRE_IsParentProcess()) {
      nsTArray<SpeechSynthesisParent*> ssplist;
      GetAllSpeechSynthActors(ssplist);
-@@ -802,6 +920,25 @@ void nsSynthVoiceRegistry::SpeakImpl(VoiceData* aVoice, nsSpeechTask* aTask,
+@@ -802,6 +920,30 @@ void nsSynthVoiceRegistry::SpeakImpl(VoiceData* aVoice, nsSpeechTask* aTask,
         NS_ConvertUTF16toUTF8(aText).get(),
         NS_ConvertUTF16toUTF8(aVoice->mUri).get(), aRate, aPitch));
  
 +  // A voice with no service is one of MaskConfig's, the launch's or the
 +  // pool's, with no engine behind it. Speak it silently for as long as the
 +  // text takes at ~150 words per minute, so start and end arrive when they
-+  // would from a real voice.
++  // would from a real voice. end reports the time since start, as SAPI's
++  // does, so an end the main thread delayed carries its delay.
 +  if (!aVoice->mService) {
 +    aTask->Init();
 +    aTask->DispatchStart();
-+    const float elapsed = static_cast<float>(aText.Length()) / (12.5f * aRate);
++    const TimeStamp start = TimeStamp::Now();
++    const float nominal = static_cast<float>(aText.Length()) / (12.5f * aRate);
 +    RefPtr<nsSpeechTask> task = aTask;
 +    const uint32_t length = aText.Length();
 +    NS_DelayedDispatchToCurrentThread(
-+        NS_NewRunnableFunction("CamouFakeSpeechEnd",
-+                               [task, elapsed, length]() {
-+                                 (void)task->DispatchEnd(elapsed, length);
-+                               }),
-+        static_cast<uint32_t>(elapsed * 1000));
++        NS_NewRunnableFunction(
++            "CamouFakeSpeechEnd",
++            [task, start, length]() {
++              (void)task->DispatchEnd(
++                  static_cast<float>((TimeStamp::Now() - start).ToSeconds()),
++                  length);
++            }),
++        static_cast<uint32_t>(nominal * 1000));
 +    return;
 +  }
 +

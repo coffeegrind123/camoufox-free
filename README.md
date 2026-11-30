@@ -71,6 +71,42 @@ appropriate.
 
 ### Other browser fixes
 
+- **The browser's own traffic stays on one context proxy.** With proxies on
+  contexts only, the shared push connection and update checks took the newest
+  proxied context's proxy, so they moved between proxies as contexts opened and
+  closed. The first proxied context now carries them for the browser's life.
+  Ported from upstream's open
+  [#1140](https://github.com/daijro/camoufox/pull/1140), browser part. ([1ad1d06](https://github.com/coffeegrind123/camoufox-free/commit/1ad1d063f89d91dd1872e2999c68a761a094dcbe))
+- **`document.lastModified` and XSLT dates use the claimed time zone.** Both
+  formatted the wall clock in the host's zone while `Date` and `Intl` read the
+  claimed one. Ported from introvert's
+  [50a3d6b](https://github.com/introvert/camoufox/commit/50a3d6ba6b26c4be5c61e50734532607b5b5a5ab)
+  (upstream [#1135](https://github.com/daijro/camoufox/pull/1135), open).
+  ([8c4acdb](https://github.com/coffeegrind123/camoufox-free/commit/8c4acdb51d6e1cf6dd431057df1e650e3ee3ab8b), guard
+  [timezone-local-time.py](browser/tests/playwright/patches/timezone-local-time.py))
+- **uBlock Origin leaves Firefox's speculative loading at stock.** Its default
+  turned off prefetch, DNS prefetch and preconnect a few seconds after launch,
+  so `rel=prefetch` and `rel=preconnect` stopped reaching the network. Ported
+  from lang315's [d116e21](https://github.com/lang315/camoufox/commit/d116e21a41c18eb41649a8c6d3a9ff7603f92882). ([bd21c85](https://github.com/coffeegrind123/camoufox-free/commit/bd21c852f730d37e16a0553eb0629c7c08c2fa5f), guard
+  [ubo-speculative-loading.py](browser/tests/playwright/patches/ubo-speculative-loading.py))
+- **A spoofed voice's `end` reports the time that passed.** It carried the
+  length formula's value (exactly 2 s for 25 characters) even when the end came
+  late, where a real voice reports the time since `start`. Ported from lang315's
+  [b4d17b8](https://github.com/lang315/camoufox/commit/b4d17b8659ff9be8dcbaa69bd067740731905c8d). ([347b546](https://github.com/coffeegrind123/camoufox-free/commit/347b54646ad2c44571d2c234d9668f255e686732), guard
+  [spoofed-voice-speaks.py](browser/tests/playwright/patches/spoofed-voice-speaks.py))
+- **`Infinity % 2` gives Windows' NaN under a Windows identity.** It gave the
+  negative NaN an invalid x86 operation makes; stock 159.0.1 on Windows reads
+  the positive one (the CRT's `fmod`). Ported from lang315's
+  [769adc3](https://github.com/lang315/camoufox/commit/769adc35689f014f140cb0ebede310883483595c).
+  ([b8bd655](https://github.com/coffeegrind123/camoufox-free/commit/b8bd655f3952f2484f7cc1ba9fdf8a4493505a65), guard
+  [windows-crt-math.py](browser/tests/playwright/patches/windows-crt-math.py))
+- **A request redirected off HTTP no longer keeps its page alive.** A request
+  redirected to a `moz-extension:` resource (uBO's surrogates, SmartBlock shims)
+  stayed tracked for the browser's life. Ported from introvert's
+  [32b6ac9](https://github.com/introvert/camoufox/commit/32b6ac9e4eccb24c5943ed0a24ff4f848f5164d5)
+  (upstream [#1147](https://github.com/daijro/camoufox/pull/1147), open).
+  ([dac026b](https://github.com/coffeegrind123/camoufox-free/commit/dac026ba3fbfa73bc0417bc0dbdc9fd1233695a7), guard
+  [closed-page-released.py](browser/tests/playwright/patches/closed-page-released.py))
 - **Computing as another CPU takes about the host's time.** With
   `general.cpu_identity` naming the other x86 vendor or ARM64, canvas, Web
   Audio and Opus give that CPU's bits, which a page could tell apart by timing
@@ -366,6 +402,14 @@ out of scope for that repository.
   off that request never happens, which the target's server can see. Page
   events are the same either way. ([e449d72](https://github.com/coffeegrind123/camoufox-free/commit/e449d72970ee56e9a45474eb82520999c1a68505), guard
   [long-press-link-preview-parity.py](browser/tests/playwright/patches/long-press-link-preview-parity.py))
+- **TLS and HTTP/2 parity guards.** `tls-client-hello-parity` and
+  `http2-frames-parity` compare the ClientHello (JA3/JA4) and the HTTP/2 frames
+  before the first request with stock Firefox of the built version. Ported from
+  introvert's
+  [5e51685](https://github.com/introvert/camoufox/commit/5e516857babd748209f472f0e5c43f75e38bb0c0)
+  and kundisamurai's
+  [7175d10](https://github.com/introvert/camoufox/commit/7175d10d16522a09028347d1feeb0fef955415c9).
+  ([56c0126](https://github.com/coffeegrind123/camoufox-free/commit/56c01268d1ca40962a1eed7a58e87061869bf5ba))
 - **Stock-parity probe lab**
   ([`browser/tests/parity/`](browser/tests/parity)). It's a manual harness that
   diffs what a page sees in stock Firefox and in Camoufox, and it checks for

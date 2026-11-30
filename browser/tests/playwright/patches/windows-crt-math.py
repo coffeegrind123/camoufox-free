@@ -14,6 +14,10 @@ runs hot), constant folding, and SpiderMonkey's own exponent fast paths around
 pow. browser/tests/ucrt-math/check.py covers the C alone, against ucrtbase.dll,
 on a much larger set.
 
+It also reads the sign of the NaN `Infinity % 2` makes, cold and hot: Windows
+Firefox reads the positive one, which its fmod (the CRT's) returns, where an
+invalid x86 SSE operation gives the negative one (#453).
+
 A control run with the pref off must differ, or the reference would not be
 telling the two apart.
 
@@ -32,6 +36,19 @@ HERE = Path(__file__).resolve().parent
 REFERENCE = json.loads((HERE / "assets" / "windows-crt-math.json").read_text())
 PROBE = (HERE.parents[1] / "ucrt-math" / "probe.js").read_text()
 TIMEOUT_MS = 120_000
+# The high 32 bits of Infinity % 2 with run-time operands, interpreted and after 30,000 calls. Stock Firefox
+# 159.0 read 7ff80000 both ways on a hosted Windows x64 runner (e2e run 41640652457), as did 158.0.1 in three
+# launches (e2e run 41649632064), and 159.0.1 on Windows 11 cold, hot and as a literal (2026-11-30).
+MOD_NAN = """([a, b]) => {
+  const f = new Float64Array(1), u = new Uint32Array(f.buffer);
+  const hi = (x) => { f[0] = x; return u[1].toString(16); };
+  const mod = (x, y) => x % y;
+  const cold = hi(mod(a, b));
+  let r;
+  for (let i = 0; i < 30000; i++) r = mod(a, b);
+  return [cold, hi(r)];
+}"""
+WINDOWS_MOD_NAN = ["7ff80000", "7ff80000"]
 
 
 async def run_probe(binary, prefs):
@@ -41,7 +58,11 @@ async def run_probe(binary, prefs):
                              firefox_user_prefs=prefs, i_know_what_im_doing=True) as browser:
         page = await browser.new_page()
         page.set_default_timeout(TIMEOUT_MS)
-        return await page.evaluate(PROBE, REFERENCE["input"])
+        got = await page.evaluate(PROBE, REFERENCE["input"])
+        # In the page's own script, as stock was read.
+        await page.set_content(f"<script>document.title = JSON.stringify(({MOD_NAN})([Infinity, 2]));</script>")
+        got["mod_nan"] = json.loads(await page.title())
+        return got
 
 
 def mismatches(got):
@@ -52,6 +73,7 @@ def mismatches(got):
         for name, values in want["results"].items():
             out[f"{phase} {name}"] = differing(got[phase][name], values)
     out["constant-folded"] = differing(got["constants"], want["constants"])
+    out[f"NaN sign of Infinity % 2, cold and hot (read {got['mod_nan']})"] = differing(got["mod_nan"], WINDOWS_MOD_NAN)
     return out
 
 

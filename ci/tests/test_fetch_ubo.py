@@ -30,6 +30,7 @@ UBO_BACKGROUND = (
     "};\n"
     "const userSettingsDefault = {\n"
     "    autoUpdate: true,\n"
+    "    prefetchingDisabled: true,\n"
     "};\n"
 )
 UBO_STORAGE = (
@@ -201,6 +202,10 @@ def test_bundled_ubo_keeps_its_packaged_lists_without_a_policy(tmp_path):
     assert "autoUpdate: true" not in background
     assert "    suspendUntilListsAreLoaded: false,\n" in background
     assert "vAPI.Net.canSuspend()" not in background
+    # uBO's startup would switch Firefox's prefetch, DNS prefetch and
+    # preconnect off (networkPredictionEnabled) a few seconds after launch.
+    assert "    prefetchingDisabled: false,\n" in background
+    assert "prefetchingDisabled: true" not in background
     # The regional branch can no longer select a list; the default-on branch is untouched.
     assert "        if ( this.listMatchesEnvironment(list) ) {\n" not in storage
     assert "        if ( false && this.listMatchesEnvironment(list) ) {\n" in storage
