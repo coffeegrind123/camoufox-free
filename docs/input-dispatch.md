@@ -356,7 +356,9 @@ Every delay between a person's input events comes from `input/HumanDelay.js`,
 with the figures its caller cites: a normal draw for a key or modifier hold
 (`normalDelay(mean, sd, min, max)`) and a right-skewed log-normal for a click
 hold, hover dwell or double-click gap (`logNormalDelay(median, sigma, min, max)`),
-as human timing is.
+as human timing is. A draw outside its bounds is drawn again (at most 100 times, then
+an error), so the bounds cut the distribution and put no mass on themselves; the cited
+mean or median is the untruncated distribution's.
 
 A page that cancels the paste, or the shortcut's `keydown`, and leaves the field
 as it was gets the text typed instead, as a person types what they cannot paste:
