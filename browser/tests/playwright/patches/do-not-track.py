@@ -1,10 +1,11 @@
 """
 Verify that navigator.doNotTrack and the DNT request header share one config.
 
-The launcher's pref mapping could only represent DNT "1" or unset, so an
-explicit "0" came back as "unspecified". The browser patch reads the config
-directly, and only "1" sends a DNT header. Values this fork does not model,
-such as "0" and "unspecified", are observable in the page but send no header.
+The browser patch reads the config directly, in the two values stock Firefox
+reports: "1" sends a DNT header and reads "1"; anything else, "0" included,
+reads "unspecified" and sends none. Stock's Navigator::GetDoNotTrack never
+returns "0", so passing a configured "0" through let a page read a value no
+Firefox can produce.
 
     python browser/tests/playwright/patches/do-not-track.py
 """
@@ -18,7 +19,7 @@ from helpers import launch_kwargs  # noqa: E402
 URL = "https://do-not-track.test/"
 CASES = (
     (None, "unspecified", None),
-    ("0", "0", None),
+    ("0", "unspecified", None),
     ("1", "1", "1"),
     ("unspecified", "unspecified", None),
 )
