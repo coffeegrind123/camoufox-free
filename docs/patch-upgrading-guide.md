@@ -536,6 +536,7 @@ grep -r "class Navigator" . --include="*.h"
 - [ ] `make dir` applies the whole stack cleanly, with no fuzz
 - [ ] `make build`, then run the patch guards; `firefox-version-pin` checks that the build and every identity are the new Firefox
 - [ ] Run `stock-gpu-parity` on Linux, Windows and macOS ([Browser-Owned GPU Values](#browser-owned-gpu-values))
+- [ ] `tls-client-hello-parity` and `http2-frames-parity` pass: the ClientHello a server fingerprints (JA3/JA4) and the HTTP/2 SETTINGS, WINDOW_UPDATE and PRIORITY frames are the new stock Firefox's, so a Firefox upgrade that changes them moves Camoufox with it
 
 ---
 
