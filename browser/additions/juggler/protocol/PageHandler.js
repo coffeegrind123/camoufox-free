@@ -703,8 +703,21 @@ export class PageHandler {
   }
 
   async ['Page.dispatchKeyEvent'](params) {
-    this._holdKey(params);
-    return await this._dispatchKeyEvent(params);
+    const held = this._holdKey(params);
+    let result;
+    try {
+      result = await this._dispatchKeyEvent(params);
+    } catch (e) {
+      if (held && this._heldKey === held)
+        this._heldKey = null;
+      throw e;
+    }
+    // The client cannot release the key before this returns, so the repeat
+    // delay starts once the page has handled the press, not when the command
+    // came: a press on a page busy in its keydown never repeats.
+    if (held)
+      this._repeatKey(params, held);
+    return result;
   }
 
   async _dispatchKeyEvent({type, keyCode, code, key, repeat, location, text}, held = null) {
@@ -1300,17 +1313,25 @@ export class PageHandler {
 
   // Camoufox: the OS repeats the last key pressed while it is held, and a key
   // up or another key stops it; a modifier that does not repeat leaves it.
+  // _holdKey marks the key held when the command comes, so a release that
+  // overtakes the press still stops it; _repeatKey starts the repeats.
   _holdKey(params) {
     const {type, key, repeat} = params;
     if (type === 'keyup') {
       if (this._heldKey?.key === key)
         this._heldKey = null;
-      return;
+      return null;
     }
     const os = kOsInput[this._identityOS()];
     if ((repeat && this._heldKey?.key === key) || (kModifierKeys.has(key) && !os.modifiersRepeat))
+      return null;
+    return this._heldKey = { key };
+  }
+
+  _repeatKey(params, held) {
+    if (this._heldKey !== held)
       return;
-    const held = this._heldKey = { key };
+    const os = kOsInput[this._identityOS()];
     // The OS sends a repeat every repeatEveryMs from start, and Firefox skips
     // one sent while the page was still handling the last
     // (BrowserChild::SkipRepeatedKeyEvent). A busy or late page gets the next
