@@ -1,11 +1,16 @@
 diff --git a/dom/base/Navigator.cpp b/dom/base/Navigator.cpp
 --- a/dom/base/Navigator.cpp
 +++ b/dom/base/Navigator.cpp
-@@ -672,5 +677,11 @@ void Navigator::GetDoNotTrack(nsAString& aResult) {
-+  // Camoufox: keep the window value aligned with the explicitly configured
-+  // DNT signal, including "0", instead of collapsing it to the pref's unset state.
+@@ -672,5 +677,16 @@ void Navigator::GetDoNotTrack(nsAString& aResult) {
++  // Camoufox: the configured DNT signal, in the two values stock reports
++  // below: "1", or "unspecified" for anything else ("0" included), which no
++  // Firefox returns. nsHttpChannel::SetDoNotTrack sends the header for "1".
 +  if (auto value = MaskConfig::GetString("navigator.doNotTrack")) {
-+    aResult.Assign(NS_ConvertUTF8toUTF16(value.value()));
++    if (value.value() == "1") {
++      aResult.AssignLiteral("1");
++    } else {
++      aResult.AssignLiteral("unspecified");
++    }
 +    return;
 +  }
    if (StaticPrefs::privacy_donottrackheader_enabled()) {

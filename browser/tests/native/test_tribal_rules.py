@@ -747,6 +747,18 @@ def test_dnt_config_is_read_by_the_getter_and_wire_header():
     )
 
 
+def test_dnt_getter_reports_only_stock_firefox_values():
+    """Stock Navigator::GetDoNotTrack reports "1" or "unspecified", never "0"
+    or any other string: a configured value is mapped to one of the two, not
+    passed through, or a page reads a value no Firefox can report."""
+    patch = (BROWSER / "patches" / "privacy-signals-spoofing.patch").read_text(
+        encoding="utf-8"
+    )
+    getter = patch[patch.index("Navigator::GetDoNotTrack"):patch.index("nsHttpChannel.cpp")]
+    assert "aResult.Assign(NS_ConvertUTF8toUTF16(value.value()))" not in getter
+    assert 'if (value.value() == "1")' in getter
+
+
 def test_locale_override_reads_config_once_into_stable_storage():
     patch = (BROWSER / "patches" / "locale-spoofing.patch").read_text(encoding="utf-8")
     assert "static std::string locale;" not in patch
