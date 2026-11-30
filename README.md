@@ -41,6 +41,34 @@ appropriate.
   subdirectory, so its camoucore pin would resolve upstream's registry package
   outside CI. ([44ace60](https://github.com/coffeegrind123/camoufox-free/commit/44ace603f7d1eb65d08f5bcd40c652318557cd57), [f3f8384](https://github.com/coffeegrind123/camoufox-free/commit/f3f838449e2f6f2d60270bfa87760aa5992a93cb), [384f154](https://github.com/coffeegrind123/camoufox-free/commit/384f154cb65520663f802327fb30c4eda1222c5e))
 
+### Offered upstream, still open
+
+- **uBlock Origin starts warm on a fresh profile.** Every launch is a fresh
+  uBO install, which compiles all its lists for 10–25 s while its webRequest
+  listener answers nothing, so a page's own requests stalled 9–17 s whatever
+  `suspendUntilListsAreLoaded` says (upstream keeps that hold on too). The
+  release now carries the selfie its own browser compiled, and a first run
+  loads it as a long-used install does: ready in 2–4 s, no request held over
+  2 s. It is saved into the profile, so a kept profile's next launch starts warm
+  too. `suspendUntilListsAreLoaded` is also false in the bundled uBO's own
+  defaults (there is no `policies.json`). The selfie is offered upstream as
+  [#1159](https://github.com/daijro/camoufox/pull/1159), on upstream's own uBO defaults;
+  the `suspendUntilListsAreLoaded` change stays here.
+  ([dacdda3](https://github.com/coffeegrind123/camoufox-free/commit/dacdda34ead3e11cfc94a10c25a06e4ebf127859), guard
+  [ubo-seeded-start.py](browser/tests/playwright/patches/ubo-seeded-start.py),
+  [fetch-ubo.py](browser/scripts/fetch-ubo.py), [41a9903](https://github.com/coffeegrind123/camoufox-free/commit/41a9903048c011b9fc9aa38aa9786d72d922a94d), [2a48d607](https://github.com/coffeegrind123/camoufox-free/commit/2a48d6072738d8ac47d428e34bbac130ae0735e2))
+- **Network header fixes.** Accept-Language and per-scheme Accept-Encoding
+  stay coherent; DNT and context locale are stable across navigation. The
+  locale, Accept-Language and Accept-Encoding parts are offered upstream as
+  [#1158](https://github.com/daijro/camoufox/pull/1158); the DNT part stays here.
+  ([f5692e9](https://github.com/coffeegrind123/camoufox-free/commit/f5692e90c05ae1859cf15f3433209c05d473d163), [8f6c776](https://github.com/coffeegrind123/camoufox-free/commit/8f6c776c6c5e30d25888f37481e8c09d809560ed), [6c25aee](https://github.com/coffeegrind123/camoufox-free/commit/6c25aeeb2acbe354635ad24d25d7e23d7c7d0609))
+- **A failed-jobs rerun can turn the tests green.** `download-artifact` keeps
+  the same-named artifact with the highest id, which need not be the newest
+  attempt's, so the Summary could read a rerun job's earlier failure. Each
+  `results-*` artifact now names its attempt. Offered upstream as
+  [#1157](https://github.com/daijro/camoufox/pull/1157).
+  ([cc695e36](https://github.com/coffeegrind123/camoufox-free/commit/cc695e368b9e6aa39fa029bbab4470ea0fc34cb3))
+
 ### Other browser fixes
 
 - **Computing as another CPU takes about the host's time.** With
@@ -95,26 +123,16 @@ appropriate.
   Linux identity on a host that renders in software report `llvmpipe`. Not
   taken until the public detectors are compared on both.
   ([2a48d607](https://github.com/coffeegrind123/camoufox-free/commit/2a48d6072738d8ac47d428e34bbac130ae0735e2))
-- **uBlock Origin starts warm on a fresh profile.** Every launch is a fresh
-  uBO install, which compiles all its lists for 10–25 s while its webRequest
-  listener answers nothing, so a page's own requests stalled 9–17 s whatever
-  `suspendUntilListsAreLoaded` says (upstream keeps that hold on too). The
-  release now carries the selfie its own browser compiled, and a first run
-  loads it as a long-used install does: ready in 2–4 s, no request held over
-  2 s. It is saved into the profile, so a kept profile's next launch starts warm
-  too. `suspendUntilListsAreLoaded` is also false in the bundled uBO's own
-  defaults (there is no `policies.json`).
-  ([dacdda3](https://github.com/coffeegrind123/camoufox-free/commit/dacdda34ead3e11cfc94a10c25a06e4ebf127859), guard
-  [ubo-seeded-start.py](browser/tests/playwright/patches/ubo-seeded-start.py),
-  [fetch-ubo.py](browser/scripts/fetch-ubo.py), [41a9903](https://github.com/coffeegrind123/camoufox-free/commit/41a9903048c011b9fc9aa38aa9786d72d922a94d), [2a48d607](https://github.com/coffeegrind123/camoufox-free/commit/2a48d6072738d8ac47d428e34bbac130ae0735e2))
-- **Network header fixes.** Accept-Language and per-scheme Accept-Encoding
-  stay coherent; DNT and context locale are stable across navigation.
-  ([f5692e9](https://github.com/coffeegrind123/camoufox-free/commit/f5692e90c05ae1859cf15f3433209c05d473d163), [8f6c776](https://github.com/coffeegrind123/camoufox-free/commit/8f6c776c6c5e30d25888f37481e8c09d809560ed), [6c25aee](https://github.com/coffeegrind123/camoufox-free/commit/6c25aeeb2acbe354635ad24d25d7e23d7c7d0609))
 - **Per-context locale follows every scope.** A context's locale reaches
   `Intl`, `navigator.languages`, Accept-Language q-values, isolated worlds,
   dedicated/shared/service workers, AudioWorklets, requests without a browsing
   context, and built-in strings. Changing one context does not overwrite the
-  launch locale or another context. ([1bd1dc3](https://github.com/coffeegrind123/camoufox-free/commit/1bd1dc3c2d263bff41abcbb07d50f965129d3e5c), [a173ea1](https://github.com/coffeegrind123/camoufox-free/commit/a173ea1673b0f9af17ab645b337f687c1ea79c4f))
+  launch locale or another context. Ported from introvert's
+  [2829c78](https://github.com/introvert/camoufox/commit/2829c78ef4193887f98f7c969754d62a4bac109c),
+  [e27d15e](https://github.com/introvert/camoufox/commit/e27d15eec319ea1185f326f837aeba70949b5a99),
+  [9e3303c](https://github.com/introvert/camoufox/commit/9e3303c168aa3f5599f52f3252ac62951a8af471)
+  and [31e3da8](https://github.com/introvert/camoufox/commit/31e3da8ef448ed876b5161e6a6dfe9af370b82ce).
+  ([1bd1dc3](https://github.com/coffeegrind123/camoufox-free/commit/1bd1dc3c2d263bff41abcbb07d50f965129d3e5c), [a173ea1](https://github.com/coffeegrind123/camoufox-free/commit/a173ea1673b0f9af17ab645b337f687c1ea79c4f))
 - **A context lists and speaks with its own voices** (a Linux context its speech-dispatcher grid, inside any launch). A context's voices only
   filtered the voices the launch registered, so a de-DE context in an en-US
   Windows launch listed no German voice, where a German Windows lists its
@@ -301,11 +319,6 @@ out of scope for that repository.
 
 ### Build, releases and defaults
 
-- **A failed-jobs rerun can turn the tests green.** `download-artifact` keeps
-  the same-named artifact with the highest id, which need not be the newest
-  attempt's, so the Summary could read a rerun job's earlier failure. Each
-  `results-*` artifact now names its attempt.
-  ([cc695e36](https://github.com/coffeegrind123/camoufox-free/commit/cc695e368b9e6aa39fa029bbab4470ea0fc34cb3))
 - **uBlock Origin's selected filter lists are the ten in its bundle.** Upstream
   bundles uBO and stops it updating lists, but uBO still selected regional lists
   for the browser's locale on first run and downloaded them before pages
