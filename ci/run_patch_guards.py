@@ -173,6 +173,7 @@ GROUPS: Dict[str, Tuple[str, ...]] = {
         "video-frame-canvas-readback",
         "virtual-display-window-visible",
         "webgl-headless-parity",
+        "webauthn-claimed-os",
         "windows-crt-math",
         "windows-exe-manifest",
         "windows-keyboard",
