@@ -70,6 +70,7 @@ GROUPS: Dict[str, Tuple[str, ...]] = {
         "timezone-local-time",
         "timezone-stable",
         "touchscreen-digitizer",
+        "webgl-claimed-limits-enforced",
         "webgl-live-state",
         "webgl-renderer-pair",
         "webgl-spoofed-limit-cost",

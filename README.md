@@ -317,6 +317,15 @@ appropriate.
   (daijro/camoufox#1124).
   ([5cdd8c661](https://github.com/coffeegrind123/camoufox-free/commit/5cdd8c6614550ab71650201b2c5b16a7461b7604), guard
   [webauthn-claimed-os.py](browser/tests/playwright/patches/webauthn-claimed-os.py))
+- **A page cannot use more of WebGL than the identity claims.** Every WebGL
+  call was validated against the host's GL, so an identity claiming lower limits
+  than the host could allocate, link and draw past them. The claimed limits now
+  travel with the context's creation and the host enforces them, and
+  `WEBGL_provoking_vertex` works under a Windows or macOS identity. A listed
+  extension the host cannot back is refused instead of crashing the browser
+  (a Windows identity's `provokingVertexWEBGL()` on Linux closed it).
+  ([302cde2a0](https://github.com/coffeegrind123/camoufox-free/commit/302cde2a023137c55449c82d2008369c664be705), guard
+  [webgl-claimed-limits-enforced.py](browser/tests/playwright/patches/webgl-claimed-limits-enforced.py))
 
 ### Kept here after upstream declined
 
