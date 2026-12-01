@@ -1253,7 +1253,19 @@ export class PageHandler {
       return null;
     }
     const same = Math.floor(x) === Math.floor(last.x) && Math.floor(y) === Math.floor(last.y);
-    const points = dispatch.devicePointsIn(x, y).filter(p => !same || p.x !== last.at.x || p.y !== last.at.y);
+    let points = dispatch.devicePointsIn(x, y).filter(p => !same || p.x !== last.at.x || p.y !== last.at.y);
+    // A hand resting in the pixel moves by a device pixel, not across it. At
+    // 2.5 and above a CSS pixel is three device pixels wide, and a step to its
+    // far side put a press 2 device pixels from the last: outside Windows'
+    // double-click box (under SM_CXDOUBLECLK / 2), so in-place clicks counted
+    // 1, 2, 3, 4, 5, ... (6 of 8 runs at 2.5 and at 3, 2026-12-01).
+    if (same) {
+      const scale = this._pageTarget._window.devicePixelRatio;
+      const near = points.filter(p => Math.abs(p.x - last.at.x) * scale < 1.5 &&
+                                      Math.abs(p.y - last.at.y) * scale < 1.5);
+      if (near.length)
+        points = near;
+    }
     return points.length ? points[Math.floor(Math.random() * points.length)] : null;
   }
 

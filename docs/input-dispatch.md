@@ -212,8 +212,11 @@ movement.
 So under a Windows identity, `PageHandler._placeMove` puts each move on one of
 the device pixels inside the CSS pixel asked for
 (`MouseDispatch.devicePointsIn`). A move to the pixel the pointer is already
-in goes to another device pixel there, or is dropped when the pixel holds only
-one. A press or release in that pixel lands where the pointer is. The content
+in goes to another device pixel there, one device pixel from where it is, as a
+resting hand jitters, or is dropped when the pixel holds only one. A step
+across the pixel (2 device pixels at 2.5) would put a click in place outside
+Windows' double-click box, and its count would climb past 3
+(`driven-click-count.py` checks Windows at 2.5). A press or release in that pixel lands where the pointer is. The content
 area starts on the device pixel nearest its CSS origin, so the points are
 counted from there. At a fractional scale the content area ends inside its last
 CSS pixel, and a device pixel past that edge is chrome: a move there is never
