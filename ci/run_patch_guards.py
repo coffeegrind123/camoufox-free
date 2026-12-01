@@ -170,6 +170,7 @@ GROUPS: Dict[str, Tuple[str, ...]] = {
         "tls-client-hello-parity",
         "tracking-protection-lists",
         "viewport-no-rdm",
+        "video-frame-canvas-readback",
         "virtual-display-window-visible",
         "webgl-headless-parity",
         "windows-crt-math",

@@ -1,0 +1,273 @@
+diff --git a/dom/canvas/ImageBitmap.h b/dom/canvas/ImageBitmap.h
+--- a/dom/canvas/ImageBitmap.h
++++ b/dom/canvas/ImageBitmap.h
+@@ -62,6 +62,8 @@ struct ImageBitmapCloneData final {
+   gfx::IntRect mPictureRect;
+   gfxAlphaType mAlphaType;
+   bool mWriteOnly;
++  // Camoufox: see ImageBitmap::mCamouFromCanvas.
++  bool mCamouFromCanvas = false;
+ };
+ 
+ /*
+@@ -277,6 +279,13 @@ class ImageBitmap final : public nsISupports, public nsWrapperCache {
+    * in the spec.
+    */
+   bool mWriteOnly;
++
++  /*
++   * Camoufox: the pixels came from a canvas. Reading a canvas back gives the
++   * fingerprinting placeholder where its RFP targets are on, and a VideoFrame
++   * of this bitmap is such a read (VideoFrame.cpp).
++   */
++  bool mCamouFromCanvas = false;
+ };
+ 
+ size_t BindingJSObjectMallocBytes(ImageBitmap* aBitmap);
+diff --git a/dom/canvas/ImageBitmap.cpp b/dom/canvas/ImageBitmap.cpp
+--- a/dom/canvas/ImageBitmap.cpp
++++ b/dom/canvas/ImageBitmap.cpp
+@@ -976,6 +976,7 @@ UniquePtr<ImageBitmapCloneData> ImageBitmap::ToCloneData() const {
+   result->mAlphaType = mAlphaType;
+   result->mSurface = std::move(dataSurface);
+   result->mWriteOnly = mWriteOnly;
++  result->mCamouFromCanvas = mCamouFromCanvas;
+   return result;
+ }
+ 
+@@ -995,6 +996,7 @@ already_AddRefed<ImageBitmap> ImageBitmap::CreateFromCloneData(
+ 
+   RefPtr<ImageBitmap> ret = new ImageBitmap(
+       aGlobal, data, true, aData->mWriteOnly, aData->mAlphaType);
++  ret->mCamouFromCanvas = aData->mCamouFromCanvas;
+ 
+   ErrorResult rv;
+   ret->SetPictureRect(aData->mPictureRect, rv);
+@@ -1023,6 +1025,7 @@ already_AddRefed<ImageBitmap> ImageBitmap::CreateFromOffscreenCanvas(
+   RefPtr<layers::Image> data = CreateImageFromSurface(surface);
+ 
+   RefPtr<ImageBitmap> ret = new ImageBitmap(aGlobal, data, true, writeOnly);
++  ret->mCamouFromCanvas = true;
+ 
+   return ret.forget();
+ }
+@@ -1294,9 +1297,13 @@ already_AddRefed<ImageBitmap> ImageBitmap::CreateInternal(
+     mustCopy = true;
+   }
+ 
+-  return CreateImageBitmapInternal(aGlobal, surface, aCropRect, aOptions,
+-                                   writeOnly, needToReportMemoryAllocation,
+-                                   mustCopy, alphaType, aRv);
++  RefPtr<ImageBitmap> ret = CreateImageBitmapInternal(
++      aGlobal, surface, aCropRect, aOptions, writeOnly,
++      needToReportMemoryAllocation, mustCopy, alphaType, aRv);
++  if (ret) {
++    ret->mCamouFromCanvas = true;
++  }
++  return ret.forget();
+ }
+ 
+ /* static */
+@@ -1345,9 +1352,13 @@ already_AddRefed<ImageBitmap> ImageBitmap::CreateInternal(
+        aOffscreenCanvas.GetContextType() == CanvasContextType::WebGL2 ||
+        aOffscreenCanvas.GetContextType() == CanvasContextType::WebGPU);
+ 
+-  return CreateImageBitmapInternal(aGlobal, surface, aCropRect, aOptions,
+-                                   writeOnly, needToReportMemoryAllocation,
+-                                   mustCopy, alphaType, aRv);
++  RefPtr<ImageBitmap> ret = CreateImageBitmapInternal(
++      aGlobal, surface, aCropRect, aOptions, writeOnly,
++      needToReportMemoryAllocation, mustCopy, alphaType, aRv);
++  if (ret) {
++    ret->mCamouFromCanvas = true;
++  }
++  return ret.forget();
+ }
+ 
+ /* static */
+@@ -1456,9 +1467,13 @@ already_AddRefed<ImageBitmap> ImageBitmap::CreateInternal(
+ 
+   bool needToReportMemoryAllocation = false;
+ 
+-  return CreateImageBitmapInternal(aGlobal, surface, aCropRect, aOptions,
+-                                   writeOnly, needToReportMemoryAllocation,
+-                                   false, gfxAlphaType::Premult, aRv);
++  RefPtr<ImageBitmap> ret = CreateImageBitmapInternal(
++      aGlobal, surface, aCropRect, aOptions, writeOnly,
++      needToReportMemoryAllocation, false, gfxAlphaType::Premult, aRv);
++  if (ret) {
++    ret->mCamouFromCanvas = true;
++  }
++  return ret.forget();
+ }
+ 
+ /* static */
+@@ -1524,9 +1539,13 @@ already_AddRefed<ImageBitmap> ImageBitmap::CreateInternal(
+     }
+   }
+ 
+-  return CreateImageBitmapInternal(
++  RefPtr<ImageBitmap> ret = CreateImageBitmapInternal(
+       aGlobal, surface, Some(cropRect), aOptions, aImageBitmap.mWriteOnly,
+       needToReportMemoryAllocation, false, alphaType, aRv);
++  if (ret) {
++    ret->mCamouFromCanvas = aImageBitmap.mCamouFromCanvas;
++  }
++  return ret.forget();
+ }
+ 
+ /* static */
+@@ -1923,8 +1942,10 @@ JSObject* ImageBitmap::ReadStructuredClone(
+     }
+ #endif
+     RefPtr<layers::Image> img = CreateImageFromSurface(aClonedSurfaces[aIndex]);
++    // Camoufox: bit 1 carries mCamouFromCanvas (WriteStructuredClone).
+     RefPtr<ImageBitmap> imageBitmap =
+-        new ImageBitmap(aParent, img, true, !!writeOnly, alphaType);
++        new ImageBitmap(aParent, img, true, !!(writeOnly & 1), alphaType);
++    imageBitmap->mCamouFromCanvas = !!(writeOnly & 2);
+ 
+     ErrorResult error;
+     imageBitmap->SetPictureRect(
+@@ -1973,8 +1994,10 @@ void ImageBitmap::WriteStructuredClone(
+   if (NS_WARN_IF(!JS_WriteUint32Pair(aWriter, SCTAG_DOM_IMAGEBITMAP, index)) ||
+       NS_WARN_IF(!JS_WriteUint32Pair(aWriter, picRectX, picRectY)) ||
+       NS_WARN_IF(!JS_WriteUint32Pair(aWriter, picRectWidth, picRectHeight)) ||
+-      NS_WARN_IF(
+-          !JS_WriteUint32Pair(aWriter, alphaType, aImageBitmap->mWriteOnly))) {
++      NS_WARN_IF(!JS_WriteUint32Pair(
++          aWriter, alphaType,
++          uint32_t(aImageBitmap->mWriteOnly) |
++              (uint32_t(aImageBitmap->mCamouFromCanvas) << 1)))) {
+     return aRv.ThrowDataCloneError(
+         "Cannot clone ImageBitmap, failed to write params");
+   }
+diff --git a/dom/media/webcodecs/VideoFrame.cpp b/dom/media/webcodecs/VideoFrame.cpp
+--- a/dom/media/webcodecs/VideoFrame.cpp
++++ b/dom/media/webcodecs/VideoFrame.cpp
+@@ -22,6 +22,7 @@
+ #include "mozilla/dom/BufferSourceBinding.h"
+ #include "mozilla/dom/CanvasUtils.h"
+ #include "mozilla/dom/DOMRect.h"
++#include "mozilla/dom/GeneratePlaceholderCanvasData.h"
+ #include "mozilla/dom/HTMLCanvasElement.h"
+ #include "mozilla/dom/HTMLImageElement.h"
+ #include "mozilla/dom/HTMLVideoElement.h"
+@@ -38,7 +39,9 @@
+ #include "mozilla/gfx/Swizzle.h"
+ #include "mozilla/layers/LayersSurfaces.h"
+ #include "mozilla/webgpu/ExternalTexture.h"
++#include "nsIPermissionManager.h"
+ #include "nsIPrincipal.h"
++#include "nsRFPService.h"
+ #include "nsIURI.h"
+ #include "nsLayoutUtils.h"
+ 
+@@ -1548,6 +1551,57 @@ already_AddRefed<VideoFrame> VideoFrame::Constructor(
+   return r.unwrap();
+ }
+ 
++// Camoufox: a VideoFrame of a canvas is a canvas read like getImageData, and
++// Firefox did not treat it as one: where the canvas RFP targets give
++// getImageData the random placeholder, copyTo() of a VideoFrame of the same
++// canvas returned its real pixels (daijro/camoufox#1133; measured
++// 2026-12-01, a Windows identity with the canvas covered on a Linux host).
++// The frame is made of the placeholder instead, as a canvas's captureStream()
++// already is, so copyTo(), drawImage() and an encoder all see what the read
++// would.
++static already_AddRefed<gfx::DataSourceSurface> CamouPlaceholderSurface(
++    gfx::SourceSurface* aSurface) {
++  RefPtr<gfx::DataSourceSurface> data = aSurface->GetDataSurface();
++  if (!data) {
++    return nullptr;
++  }
++  RefPtr<gfx::DataSourceSurface> copy =
++      gfx::Factory::CreateDataSourceSurface(data->GetSize(), data->GetFormat());
++  if (!copy) {
++    return nullptr;
++  }
++  {
++    gfx::DataSourceSurface::ScopedMap write(copy,
++                                            gfx::DataSourceSurface::WRITE);
++    if (!write.IsMapped()) {
++      return nullptr;
++    }
++    GeneratePlaceholderCanvasData(write.GetStride() * copy->GetSize().height,
++                                  write.GetData());
++  }
++  return copy.forget();
++}
++
++// Camoufox: whether a read of a canvas's pixels gives the placeholder in this
++// global, for a bitmap whose canvas is gone. The same targets and permission
++// CanvasUtils::IsImageExtractionAllowed checks, without its console report and
++// prompt: the read is decided where the bitmap is made into a frame.
++static bool CamouCanvasReadIsPlaceholder(nsIGlobalObject* aGlobal) {
++  if (!aGlobal) {
++    return false;
++  }
++  if (!aGlobal->ShouldResistFingerprinting(
++          RFPTarget::CanvasImageExtractionPrompt) &&
++      !aGlobal->ShouldResistFingerprinting(
++          RFPTarget::CanvasExtractionBeforeUserInputIsBlocked) &&
++      !aGlobal->ShouldResistFingerprinting(
++          RFPTarget::CanvasExtractionFromThirdPartiesIsBlocked)) {
++    return false;
++  }
++  return CanvasUtils::GetCanvasExtractDataPermission(
++             aGlobal->PrincipalOrNull()) != nsIPermissionManager::ALLOW_ACTION;
++}
++
+ /* static */
+ already_AddRefed<VideoFrame> VideoFrame::Constructor(
+     const GlobalObject& aGlobal, HTMLCanvasElement& aCanvasElement,
+@@ -1590,6 +1644,16 @@ already_AddRefed<VideoFrame> VideoFrame::Constructor(
+     return nullptr;
+   }
+ 
++  if (CanvasUtils::ImageExtractionResult(&aCanvasElement, aGlobal.Context(),
++                                         global->PrincipalOrNull()) ==
++      CanvasUtils::ImageExtraction::Placeholder) {
++    surface = CamouPlaceholderSurface(surface);
++    if (NS_WARN_IF(!surface)) {
++      aRv.ThrowInvalidStateError("The canvas' surface acquisition failed");
++      return nullptr;
++    }
++  }
++
+   auto imageResult = CreateImageFromSourceSurface(surface);
+   if (imageResult.isErr()) {
+     auto err = imageResult.unwrapErr();
+@@ -1703,6 +1767,16 @@ already_AddRefed<VideoFrame> VideoFrame::Constructor(
+     return nullptr;
+   }
+ 
++  if (CanvasUtils::ImageExtractionResult(&aOffscreenCanvas, aGlobal.Context(),
++                                         global->PrincipalOrNull()) ==
++      CanvasUtils::ImageExtraction::Placeholder) {
++    surface = CamouPlaceholderSurface(surface);
++    if (NS_WARN_IF(!surface)) {
++      aRv.ThrowInvalidStateError("The canvas' surface acquisition failed");
++      return nullptr;
++    }
++  }
++
+   RefPtr<layers::SourceSurfaceImage> image =
+       new layers::SourceSurfaceImage(surface.get());
+   auto r = InitializeFrameWithResourceAndSize(global, aInit, image.forget());
+@@ -1744,6 +1818,15 @@ already_AddRefed<VideoFrame> VideoFrame::Constructor(
+     return nullptr;
+   }
+ 
++  if (data->mCamouFromCanvas && CamouCanvasReadIsPlaceholder(global)) {
++    data->mSurface = CamouPlaceholderSurface(data->mSurface);
++    if (NS_WARN_IF(!data->mSurface)) {
++      aRv.ThrowInvalidStateError(
++          "The ImageBitmap is closed or its surface acquisition failed");
++      return nullptr;
++    }
++  }
++
+   RefPtr<layers::SourceSurfaceImage> image =
+       new layers::SourceSurfaceImage(data->mSurface.get());
+   // TODO: Take care of data->mAlphaType
