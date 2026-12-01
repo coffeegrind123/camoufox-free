@@ -759,6 +759,18 @@ def test_dnt_getter_reports_only_stock_firefox_values():
     assert 'if (value.value() == "1")' in getter
 
 
+def test_a_configured_position_follows_the_permission_flow():
+    """geolocation:* changes what a position reports, never whether a page gets
+    one: an auto-allow in Geolocation::RegisterRequestWithPrompt answered pages
+    whose permission still read "prompt", which stock Firefox never does
+    (guard geolocation-permission.py)."""
+    patch = (BROWSER / "patches" / "geolocation-spoofing.patch").read_text(encoding="utf-8")
+    assert "DelayedTaskType::Allow" not in patch
+    assert "+  if (MaskConfig::GetDouble(\"geolocation:latitude\")" in patch.split("GetLocationOSPermission() {", 1)[1][:600], (
+        "the OS location setting is skipped for a configured position, nothing else"
+    )
+
+
 def test_locale_override_reads_config_once_into_stable_storage():
     patch = (BROWSER / "patches" / "locale-spoofing.patch").read_text(encoding="utf-8")
     assert "static std::string locale;" not in patch
