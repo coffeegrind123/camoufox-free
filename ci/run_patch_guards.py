@@ -163,6 +163,7 @@ GROUPS: Dict[str, Tuple[str, ...]] = {
         "screenshot-leaves-page",
         "search-service-init",
         "startup-size-hold-yields",
+        "startup-size-no-resize-churn",
         "stock-gpu-parity",
         "stock-parity-probes",
         "system-font-size-windows",
