@@ -289,6 +289,15 @@ appropriate.
   [4e1dde8](https://github.com/introvert/camoufox/commit/4e1dde86f5cfd8eb24afedef189ac976fed8df75).
   ([patch](browser/patches/zzz-context-locale.patch), guard
   [context-locale-follows.py](browser/tests/playwright/patches/context-locale-follows.py))
+- **A page cannot use more of WebGL than the identity claims.** Every WebGL
+  call was validated against the host's GL, so an identity claiming lower limits
+  than the host could allocate, link and draw past them. The claimed limits now
+  travel with the context's creation and the host enforces them, and
+  `WEBGL_provoking_vertex` works under a Windows or macOS identity. A listed
+  extension the host cannot back is refused instead of crashing the browser
+  (a Windows identity's `provokingVertexWEBGL()` on Linux closed it).
+  ([302cde2a0](https://github.com/coffeegrind123/camoufox-free/commit/302cde2a023137c55449c82d2008369c664be705), guard
+  [webgl-claimed-limits-enforced.py](browser/tests/playwright/patches/webgl-claimed-limits-enforced.py))
 
 ### Kept here after upstream declined
 
