@@ -39,7 +39,10 @@ PAGE = b"""<!doctype html><html><body style="margin:0;width:1200px;height:800px"
 SEEN = "() => JSON.parse(document.body.dataset.seen || '[]')"
 SWEEP = [(40 + i * 3, 40 + i) for i in range(120)]
 STILL = (300, 150)
-REPEATS = 20
+# About 0.57 of the moves reach the page (the rest coalesce), and 0.26 of the
+# mousemoves that do have no movement (2026-12-01, 39 runs at 2.5). At 20 moves
+# 3 of 39 runs saw none; 80 leaves about 45 mousemoves, under 1e-5 to see none.
+REPEATS = 80
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
