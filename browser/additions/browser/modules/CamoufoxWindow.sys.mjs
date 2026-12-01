@@ -202,16 +202,36 @@ function applyWindowSize(win) {
   const frame = claimedFrame();
   const contentWidth = innerWidth || (frame && outerWidth ? outerWidth - frame.left - frame.right : 0);
   const contentHeight = innerHeight || (frame && outerHeight ? outerHeight - frame.top - frame.bottom : 0);
+  // The misfit is in device pixels, and the window is sized in them. At a
+  // fractional scale a CSS pixel step moves the window by one device pixel or
+  // two, so the content area stepped over its size (607.2 and 608.8 CSS px at
+  // 1.25, never 608) and the hold resized back and forth for its 5 s: about
+  // 35 resize events a second on the page (2026-12-01, Windows identity,
+  // headless). A size between two device pixels (1265 CSS px is 1897.5 at
+  // 1.5) has no exact fit, so within half a device pixel is a fit.
+  const baseWindow = win.docShell.treeOwner.QueryInterface(Ci.nsIBaseWindow);
+  const deviceSize = () => {
+    const w = {}, h = {};
+    baseWindow.getSize(w, h);
+    return [w.value, h.value];
+  };
   const misfit = () => {
     const client = doc.documentElement.getBoundingClientRect();
     const start = stack.getBoundingClientRect();
+    const scale = win.devicePixelRatio;
+    // The content area is whole device pixels; rounding it to them drops the
+    // float noise in the rects (1265.59998 for 1265.6).
+    const device = (want, now) => {
+      const d = want * scale - Math.round(now * scale);
+      return Math.abs(d) <= 0.5 ? 0 : Math.round(d);
+    };
     return [
       contentWidth
-        ? Math.round(contentWidth + start.left - client.width)
-        : outerWidth ? outerWidth - win.outerWidth : 0,
+        ? device(contentWidth, client.width - start.left)
+        : outerWidth ? device(outerWidth, win.outerWidth) : 0,
       contentHeight
-        ? Math.round(contentHeight + start.top - newTabToolbar() - client.height)
-        : outerHeight ? outerHeight - win.outerHeight : 0,
+        ? device(contentHeight, client.height - start.top + newTabToolbar())
+        : outerHeight ? device(outerHeight, win.outerHeight) : 0,
     ];
   };
   // Hold that size through startup: mutter auto-maximizes a new window
@@ -269,7 +289,7 @@ function applyWindowSize(win) {
     }
     if (win.windowState === win.STATE_MAXIMIZED) {
       win.restore();
-    } else if (held && held[0] === win.outerWidth && held[1] === win.outerHeight &&
+    } else if (held && held[0] === deviceSize()[0] && held[1] === deviceSize()[1] &&
                !misfit().some(Boolean)) {
       // The window being at the held size is not enough: the toolbars can
       // reflow after it got there (84px to 72px tall, a few hundred ms in, on
@@ -279,12 +299,13 @@ function applyWindowSize(win) {
       return;
     }
     const [dw, dh] = misfit();
+    const [w, h] = deviceSize();
     if (dw || dh) {
-      win.resizeBy(dw, dh);
+      baseWindow.setSize(w + dw, h + dh, true);
     } else {
       unpin();
     }
-    held = [win.outerWidth + dw, win.outerHeight + dh];
+    held = [w + dw, h + dh];
   };
   win.addEventListener("sizemodechange", holdStartupSize);
   win.addEventListener("resize", holdStartupSize);

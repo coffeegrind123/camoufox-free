@@ -17,7 +17,10 @@ A driven press always reported the clickCount the client sent: 1 for every
 page.click(), however quick and wherever.
 
 The guard presses in place under each identity, then presses after a pause
-and after a move, and checks every count.
+and after a move, and checks every count. A Windows identity at display scale
+2.5 is pressed in place too: a CSS pixel there is three device pixels wide, and
+a driven pointer that stepped across it put presses 2 device pixels apart,
+outside Windows' double-click box (6 of 8 runs counted wrong, 2026-12-01).
 
     python browser/tests/playwright/patches/driven-click-count.py
 """
@@ -47,6 +50,10 @@ CLICK_MS = {"windows": 500, "macos": 500, "linux": 400}
 # Within this of the window, either answer passes: the page's stamps (on the
 # Windows tick) are not the times the browser counted from.
 EDGE_MS = 25
+# (identity, display scale or None for the drawn one, window). The pinned
+# scale needs a screen and window that fit it.
+ARMS = [("windows", None, None), ("macos", None, None), ("linux", None, None),
+        ("windows", 2.5, (700, 500))]
 
 
 def next_counts(os_name, count, soon):
@@ -85,10 +92,14 @@ def in_place_failures(os_name, presses):
     return bad
 
 
-def probe(binary, os_name):
+def probe(binary, os_name, scale=None, window=None):
     from camoufox.sync_api import Camoufox
 
-    with Camoufox(executable_path=str(binary), headless=False, os=os_name, i_know_what_im_doing=True) as browser:
+    pinned = {}
+    if scale:
+        pinned = {"config": {"window.devicePixelRatio": scale}, "window": window}
+    with Camoufox(executable_path=str(binary), headless=False, os=os_name, i_know_what_im_doing=True,
+                  **pinned) as browser:
         page = browser.new_page()
         page.set_content(PAGE)
         page.mouse.move(200, 200)
@@ -105,23 +116,26 @@ def probe(binary, os_name):
 
 def main() -> int:
     failures = []
-    with hidden_display("1920x1080"):
-        seen = {os_name: probe(resolve_binary(), os_name) for os_name in CLICK_MS}
-    for os_name in CLICK_MS:
-        presses = [(d, ts) for t, d, ts in seen[os_name] if t == "mousedown"]
+    seen = {}
+    for os_name, scale, window in ARMS:
+        with hidden_display("3840x2160" if scale else "1920x1080"):
+            seen[(os_name, scale)] = probe(resolve_binary(), os_name, scale, window)
+    for (os_name, scale), events in seen.items():
+        label = f"{os_name} at {scale}" if scale else os_name
+        presses = [(d, ts) for t, d, ts in events if t == "mousedown"]
         downs = [d for d, _ in presses]
         if len(downs) != PRESSES + 2:
-            failures.append(f"{os_name}: {len(downs)} presses reached the page, {PRESSES + 2} were sent")
+            failures.append(f"{label}: {len(downs)} presses reached the page, {PRESSES + 2} were sent")
             continue
         for bad in in_place_failures(os_name, presses[:PRESSES]):
-            failures.append(f"{os_name}: {bad} (counts {downs})")
+            failures.append(f"{label}: {bad} (counts {downs})")
         # After a 700 ms pause, and after a move away, a press starts again.
         if downs[PRESSES:] != [1, 1]:
-            failures.append(f"{os_name}: presses after a pause and after a move counted {downs[PRESSES:]}, the OS [1, 1]")
+            failures.append(f"{label}: presses after a pause and after a move counted {downs[PRESSES:]}, the OS [1, 1]")
         for kind in ("mouseup", "click"):
-            got = [d for t, d, _ in seen[os_name] if t == kind]
+            got = [d for t, d, _ in events if t == kind]
             if got != downs:
-                failures.append(f"{os_name}: {kind} detail {got}, its press counted {downs}")
+                failures.append(f"{label}: {kind} detail {got}, its press counted {downs}")
     for failure in failures:
         print(f"FAIL: {failure}")
     if failures:

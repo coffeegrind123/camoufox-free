@@ -170,16 +170,22 @@ export class MouseDispatch {
    */
   devicePointsIn(x, y) {
     const scale = this._win.devicePixelRatio;
-    const axis = (v, origin) => {
+    const axis = (v, origin, size) => {
       // The content area starts on the device pixel nearest its CSS origin.
       const start = Math.round(origin * scale);
-      const points = [];
+      // At a fractional scale the content's far edge falls inside its last CSS
+      // pixel, and a device pixel past it is chrome: a move there is never
+      // acked and the page sees nothing. Measured 2026-12-01, Windows identity
+      // at 1.25: up to 12 of 12 moves to the bottom row dropped. Such points
+      // take the last device pixel wholly inside the content.
+      const last = Math.floor((origin + size) * scale) - start - 1;
+      const points = new Set();
       for (let k = Math.ceil(Math.floor(v) * scale); k < (Math.floor(v) + 1) * scale; k++)
-        points.push((start + k) / scale - origin);
-      return points;
+        points.add(Math.min(k, last));
+      return [...points].map(k => (start + k) / scale - origin);
     };
-    const xs = axis(x, this._box.left);
-    return axis(y, this._box.top).flatMap(py => xs.map(px => ({x: px, y: py})));
+    const xs = axis(x, this._box.left, this._box.width);
+    return axis(y, this._box.top, this._box.height).flatMap(py => xs.map(px => ({x: px, y: py})));
   }
 
   /** Relative point -> absolute, snapped clear of both of the element's edges. */

@@ -212,10 +212,17 @@ movement.
 So under a Windows identity, `PageHandler._placeMove` puts each move on one of
 the device pixels inside the CSS pixel asked for
 (`MouseDispatch.devicePointsIn`). A move to the pixel the pointer is already
-in goes to another device pixel there, or is dropped when the pixel holds only
-one. A press or release in that pixel lands where the pointer is. The content
+in goes to another device pixel there, one device pixel from where it is, as a
+resting hand jitters, or is dropped when the pixel holds only one. A step
+across the pixel (2 device pixels at 2.5) would put a click in place outside
+Windows' double-click box, and its count would climb past 3
+(`driven-click-count.py` checks Windows at 2.5). A press or release in that pixel lands where the pointer is. The content
 area starts on the device pixel nearest its CSS origin, so the points are
-counted from there. A macOS identity sends every move, a repeat of the
+counted from there. At a fractional scale the content area ends inside its last
+CSS pixel, and a device pixel past that edge is chrome: a move there is never
+acked and the page sees nothing, so such a point takes the last device pixel
+wholly inside the content (`mouse-boundary-sweep.py` checks this at 1.25, 1.5
+and 1.75). A macOS identity sends every move, a repeat of the
 position included; a Linux identity drops a move to the pixel the pointer is on.
 Both keep the whole pixels Playwright sends.
 `browser/tests/playwright/patches/driven-move-device-pixels.py` checks the
