@@ -140,12 +140,15 @@ Intel 76.86%, AMD 17.61%, Apple 5.04%). The report has no per-OS split;
 Steam's survey puts AMD far higher, so the share is a choice, kept in
 `launcher-constants.json` as `x86IntelShare`.
 
-An ARM CPU the identity drew (every Apple-GPU Mac) does not get the pref
-for now: the ARM64 emulation below runs canvas composites 6-87x slower than
-native on x86-64, which a page can time, so it computes as the host until the
-emulation is fast. An ARM CPU named through `cpu` still gets 3, and
-`cpuIdentityArmWhenDrawn` in `launcher-constants.json` restores it for drawn
-ones.
+An ARM CPU the identity drew (every Apple-GPU Mac) gets 3 only from a build
+that says its ARM64 emulation is fast: `capabilities.json` beside the binary
+(Contents/Resources in a macOS bundle) holds `"armEmulation": "fast"`, and this
+fork's builds ship it since the emulation was made fast. On a build without it
+(upstream's, or this fork's from before) the emulation below runs canvas
+composites 6-87x slower than native on x86-64, which a page can time, so a
+drawn ARM CPU computes as the host there. An ARM CPU named through `cpu` always
+gets 3, and `cpuIdentityArmWhenDrawn` in `launcher-constants.json` forces it for
+drawn ones on any build.
 
 On an Apple M4, stock Firefox 159 gives other values than x86-64 for every
 Web Audio node, every canvas composite operation (source-over included, not
