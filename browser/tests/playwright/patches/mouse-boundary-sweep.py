@@ -36,7 +36,8 @@ Run against a specific build:
     CAMOUFOX_EXECUTABLE_PATH=/path/to/camoufox-bin python3 browser/tests/playwright/patches/mouse-boundary-sweep.py
 
 What PASS means: every ring coordinate, on every spoofed OS, humanized and not,
-was acked and seen by the page; and input is still live at the end of each run.
+and under a Windows identity at fractional display scales on every visit, was
+acked and seen by the page; and input is still live at the end of each run.
 """
 
 import asyncio
@@ -54,6 +55,15 @@ POINT_TIMEOUT_S = 25
 
 RECORDER = "window.__moves=0;addEventListener('mousemove',()=>window.__moves++)"
 
+# A Windows identity's driven pointer sits on a random device pixel inside the
+# CSS pixel asked for, and at a fractional scale the content ends inside its
+# last CSS pixel, so one visit to the bottom row can pass by chance. These runs
+# pin the scale and visit every point several times (2026-12-01, before the
+# fix: 5 to 12 of 12 moves to the bottom row dropped at 1.25, 1.5 and 1.75).
+FRACTIONAL_SCALES = [1.25, 1.5, 1.75]
+FRACTIONAL_WINDOW = (1275, 700)
+FRACTIONAL_VISITS = 6
+
 
 def _ring(w, h):
     xs = [0, 1, w // 2, w - 2, w - 1]
@@ -61,10 +71,14 @@ def _ring(w, h):
     return [(x, y) for y in ys for x in xs]
 
 
-async def _sweep(spoofed_os, humanize) -> list:
+async def _sweep(spoofed_os, humanize, scale=None, visits=1) -> list:
     """Returns the coordinates that did not reach the renderer."""
     undelivered = []
-    async with AsyncCamoufox(**launch_kwargs(os=spoofed_os, humanize=humanize)) as browser:
+    pinned = {}
+    if scale:
+        pinned = {"window": FRACTIONAL_WINDOW, "config": {"window.devicePixelRatio": scale},
+                  "i_know_what_im_doing": True}
+    async with AsyncCamoufox(**launch_kwargs(os=spoofed_os, humanize=humanize, **pinned)) as browser:
         page = await browser.new_page()
         await page.set_content('<body style="margin:0;height:1600px"></body>')
         await page.evaluate(RECORDER)
@@ -72,10 +86,10 @@ async def _sweep(spoofed_os, humanize) -> list:
         w, h = vp["w"], vp["h"]
         home = (int(w * INTERIOR[0]), int(h * INTERIOR[1]))
         points = _ring(w, h)
-        print(f"  [{spoofed_os}, humanize={humanize}] {w}x{h}: "
-              f"{len(points)} ring points", flush=True)
+        print(f"  [{spoofed_os}, humanize={humanize}, scale={scale or 'drawn'}] {w}x{h}: "
+              f"{len(points)} ring points x {visits}", flush=True)
 
-        for x, y in points:
+        for x, y in [p for p in points for _ in range(visits)]:
             await asyncio.wait_for(page.mouse.move(*home), timeout=POINT_TIMEOUT_S)
             before = await page.evaluate("window.__moves")
             try:
@@ -86,7 +100,7 @@ async def _sweep(spoofed_os, humanize) -> list:
                 return undelivered
             after = await asyncio.wait_for(
                 page.evaluate("window.__moves"), timeout=POINT_TIMEOUT_S)
-            if after == before:
+            if after == before and (x, y) not in [u[0] for u in undelivered]:
                 undelivered.append(((x, y), "dispatched, but the page saw no mousemove"))
 
         # Prove the chain is not poisoned rather than trusting the absence of a
@@ -102,14 +116,15 @@ async def _sweep(spoofed_os, humanize) -> list:
 async def main() -> int:
     print("\n=== viewport boundary sweep ===")
     failures = []
-    for spoofed_os in SPOOFED_OSES:
-        for humanize in (False, True):
-            bad = await _sweep(spoofed_os, humanize)
-            for point, why in bad:
-                failures.append((spoofed_os, humanize, point, why))
-                print(f"    FAIL {point}  {why}", flush=True)
-            if not bad:
-                print("    ok", flush=True)
+    runs = [(spoofed_os, humanize, None, 1) for spoofed_os in SPOOFED_OSES for humanize in (False, True)]
+    runs += [("windows", False, scale, FRACTIONAL_VISITS) for scale in FRACTIONAL_SCALES]
+    for spoofed_os, humanize, scale, visits in runs:
+        bad = await _sweep(spoofed_os, humanize, scale, visits)
+        for point, why in bad:
+            failures.append((spoofed_os, humanize, point, why))
+            print(f"    FAIL {point}  {why}", flush=True)
+        if not bad:
+            print("    ok", flush=True)
 
     if failures:
         print(f"\n  {len(failures)} coordinate(s) did not reach the renderer.\n"

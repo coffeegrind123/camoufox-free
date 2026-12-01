@@ -1,0 +1,152 @@
+diff --git a/dom/webauthn/moz.build b/dom/webauthn/moz.build
+--- a/dom/webauthn/moz.build
++++ b/dom/webauthn/moz.build
+@@ -97,6 +97,9 @@ if CONFIG["OS_TARGET"] == "WINNT":
+         "WinWebAuthnService.cpp",
+     ]
+ 
++# Camoufox: MaskConfig.hpp, for the claimed OS's capabilities.
++LOCAL_INCLUDES += ["/camoucfg"]
++
+ MOCHITEST_MANIFESTS += ["tests/mochitest.toml"]
+ BROWSER_CHROME_MANIFESTS += [
+     "tests/browser/browser.toml",
+diff --git a/dom/webauthn/PublicKeyCredential.cpp b/dom/webauthn/PublicKeyCredential.cpp
+--- a/dom/webauthn/PublicKeyCredential.cpp
++++ b/dom/webauthn/PublicKeyCredential.cpp
+@@ -14,6 +14,8 @@
+ #include "mozilla/dom/Promise.h"
+ #include "mozilla/dom/WebAuthenticationBinding.h"
+ #include "mozilla/dom/WebAuthnHandler.h"
++#include "mozilla/dom/NavigatorManager.h"
++#include "MaskConfig.hpp"
+ #include "nsCycleCollectionParticipant.h"
+ 
+ #ifdef MOZ_WIDGET_ANDROID
+@@ -144,6 +146,56 @@ already_AddRefed<Promise> PublicKeyCredential::GetClientCapabilities(
+   //
+   Record<nsString, bool> capabilities;
+ 
++  // Camoufox: stock picks the platform-dependent values below at compile
++  // time, so a Linux build answered as Linux under a Windows or macOS
++  // identity: hybridTransport, passkeyPlatformAuthenticator,
++  // userVerifyingPlatformAuthenticator and extension:largeBlob false where
++  // stock Windows and macOS say true (daijro/camoufox#1124). They follow the
++  // OS the context claims, as its navigator.platform does.
++#if defined(XP_MACOSX)
++  bool claimsMac = true;
++#else
++  bool claimsMac = false;
++#endif
++#if defined(XP_WIN)
++  bool claimsWin = true;
++#else
++  bool claimsWin = false;
++#endif
++#if !defined(MOZ_WIDGET_ANDROID)
++  {
++    nsCOMPtr<nsIGlobalObject> global =
++        do_QueryInterface(aGlobal.GetAsSupports());
++    nsIPrincipal* principal = global ? global->PrincipalOrNull() : nullptr;
++    switch (NavigatorManager::GetSpoofedOS(
++        RoverfoxStorageManager::UserContextId(principal))) {
++      case MaskConfig::SpoofedOS::Windows:
++        claimsMac = false;
++        claimsWin = true;
++        break;
++      case MaskConfig::SpoofedOS::MacOS:
++        claimsMac = true;
++        claimsWin = false;
++        break;
++      case MaskConfig::SpoofedOS::Linux:
++        claimsMac = false;
++        claimsWin = false;
++        break;
++      default:
++        break;
++    }
++  }
++#endif
++#if defined(MOZ_WIDGET_ANDROID)
++  const bool isAndroid = true;
++#else
++  const bool isAndroid = false;
++#endif
++  // The credential protection extensions: true except on macOS and Android.
++  const bool credProtect = !(claimsMac || isAndroid);
++  // The platform authenticator and its transports: macOS, Windows, Android.
++  const bool platformAuthenticator = claimsMac || claimsWin || isAndroid;
++
+   auto entry = capabilities.Entries().AppendElement();
+   entry->mKey = u"conditionalCreate"_ns;
+   entry->mValue = false;
+@@ -176,19 +228,11 @@ already_AddRefed<Promise> PublicKeyCredential::GetClientCapabilities(
+ 
+   entry = capabilities.Entries().AppendElement();
+   entry->mKey = u"extension:credentialProtectionPolicy"_ns;
+-#if defined(XP_MACOSX) || defined(MOZ_WIDGET_ANDROID)
+-  entry->mValue = false;
+-#else
+-  entry->mValue = true;
+-#endif
++  entry->mValue = credProtect;
+ 
+   entry = capabilities.Entries().AppendElement();
+   entry->mKey = u"extension:enforceCredentialProtectionPolicy"_ns;
+-#if defined(XP_MACOSX) || defined(MOZ_WIDGET_ANDROID)
+-  entry->mValue = false;
+-#else
+-  entry->mValue = true;
+-#endif
++  entry->mValue = credProtect;
+ 
+   // Bug 1844448: support the credBlob extension.
+   // entry = capabilities.Entries().AppendElement();
+@@ -201,11 +245,7 @@ already_AddRefed<Promise> PublicKeyCredential::GetClientCapabilities(
+ 
+   entry = capabilities.Entries().AppendElement();
+   entry->mKey = u"extension:largeBlob"_ns;
+-#if defined(XP_MACOSX) || defined(XP_WIN) || defined(MOZ_WIDGET_ANDROID)
+-  entry->mValue = true;
+-#else
+-  entry->mValue = false;
+-#endif
++  entry->mValue = platformAuthenticator;
+ 
+   entry = capabilities.Entries().AppendElement();
+   entry->mKey = u"extension:minPinLength"_ns;
+@@ -217,19 +257,11 @@ already_AddRefed<Promise> PublicKeyCredential::GetClientCapabilities(
+ 
+   entry = capabilities.Entries().AppendElement();
+   entry->mKey = u"hybridTransport"_ns;
+-#if defined(XP_MACOSX) || defined(XP_WIN) || defined(MOZ_WIDGET_ANDROID)
+-  entry->mValue = true;
+-#else
+-  entry->mValue = false;
+-#endif
++  entry->mValue = platformAuthenticator;
+ 
+   entry = capabilities.Entries().AppendElement();
+   entry->mKey = u"passkeyPlatformAuthenticator"_ns;
+-#if defined(XP_MACOSX) || defined(XP_WIN) || defined(MOZ_WIDGET_ANDROID)
+-  entry->mValue = true;
+-#else
+-  entry->mValue = false;
+-#endif
++  entry->mValue = platformAuthenticator;
+ 
+   entry = capabilities.Entries().AppendElement();
+   entry->mKey = u"relatedOrigins"_ns;
+@@ -249,11 +281,7 @@ already_AddRefed<Promise> PublicKeyCredential::GetClientCapabilities(
+ 
+   entry = capabilities.Entries().AppendElement();
+   entry->mKey = u"userVerifyingPlatformAuthenticator"_ns;
+-#if defined(XP_MACOSX) || defined(XP_WIN) || defined(MOZ_WIDGET_ANDROID)
+-  entry->mValue = true;
+-#else
+-  entry->mValue = false;
+-#endif
++  entry->mValue = platformAuthenticator;
+ 
+   promise->MaybeResolve(capabilities);
+   return promise.forget();

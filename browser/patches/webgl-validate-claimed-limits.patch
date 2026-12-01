@@ -1,0 +1,478 @@
+diff --git a/dom/canvas/ClientWebGLContext.cpp b/dom/canvas/ClientWebGLContext.cpp
+index ae381a3..091631d 100644
+--- a/dom/canvas/ClientWebGLContext.cpp
++++ b/dom/canvas/ClientWebGLContext.cpp
+@@ -5,6 +5,7 @@
+ #include "ClientWebGLContext.h"
+ #include "MaskConfig.hpp"
+ #include "WebGLParamsManager.h"
++#include "mozilla/dom/NavigatorManager.h"
+ #include "mozilla/StaticMutex.h"
+ #include "mozilla/dom/WorkerPrivate.h"
+ #include "nsPIDOMWindow.h"
+@@ -863,6 +864,90 @@ const MaskConfig::WebGLTables* ClientWebGLContext::CamouWebGLTables() const {
+   return mCamouWebGLTables.get();
+ }
+ 
++webgl::ClaimedLimits ClientWebGLContext::CamouClaimedLimits() const {
++  // The identity's limits for this context (CamouWebGLTables: its own GPU's,
++  // else the launch's), for the host to enforce. A limit the tables lack, or
++  // one this context type does not have, stays 0: the host keeps its own.
++  webgl::ClaimedLimits claimed;
++  const MaskConfig::WebGLTables* tables = CamouWebGLTables();
++  const auto number = [&](GLenum pname) -> std::optional<double> {
++    const auto value = MaskConfig::GLParam(pname, mIsWebGL2, tables);
++    if (!value) return std::nullopt;
++    if (std::holds_alternative<int64_t>(*value)) {
++      return double(std::get<int64_t>(*value));
++    }
++    if (std::holds_alternative<double>(*value)) {
++      return std::get<double>(*value);
++    }
++    return std::nullopt;
++  };
++  const auto count = [&](GLenum pname) -> uint32_t {
++    const auto value = number(pname);
++    if (!value || !(*value >= 1)) return 0;
++    return uint32_t(std::min(*value, double(UINT32_MAX)));
++  };
++  const auto pair = [&](GLenum pname) -> std::optional<std::array<float, 2>> {
++    const auto* value = MaskConfig::FindGLParam(pname, mIsWebGL2, tables);
++    if (!value || !value->is_array() || value->size() != 2 ||
++        !(*value)[0].is_number() || !(*value)[1].is_number()) {
++      return std::nullopt;
++    }
++    return std::array<float, 2>{(*value)[0].get<float>(),
++                                (*value)[1].get<float>()};
++  };
++
++  claimed.maxTex2dSize = count(LOCAL_GL_MAX_TEXTURE_SIZE);
++  claimed.maxTexCubeSize = count(LOCAL_GL_MAX_CUBE_MAP_TEXTURE_SIZE);
++  claimed.maxRenderbufferSize = count(LOCAL_GL_MAX_RENDERBUFFER_SIZE);
++  if (const auto dims = pair(LOCAL_GL_MAX_VIEWPORT_DIMS)) {
++    const float dim = std::min((*dims)[0], (*dims)[1]);
++    claimed.maxViewportDim = dim >= 1 ? uint32_t(dim) : 0;
++  }
++  claimed.maxVertexAttribs = count(LOCAL_GL_MAX_VERTEX_ATTRIBS);
++  claimed.maxCombinedTexUnits =
++      count(LOCAL_GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS);
++  claimed.maxFragmentTexUnits = count(LOCAL_GL_MAX_TEXTURE_IMAGE_UNITS);
++  claimed.maxVertexTexUnits = count(LOCAL_GL_MAX_VERTEX_TEXTURE_IMAGE_UNITS);
++  claimed.maxVertexUniformVectors = count(LOCAL_GL_MAX_VERTEX_UNIFORM_VECTORS);
++  claimed.maxFragmentUniformVectors =
++      count(LOCAL_GL_MAX_FRAGMENT_UNIFORM_VECTORS);
++  claimed.maxVaryingVectors = count(LOCAL_GL_MAX_VARYING_VECTORS);
++  if (const auto points = pair(LOCAL_GL_ALIASED_POINT_SIZE_RANGE)) {
++    claimed.pointSizeRange = *points;
++  }
++  if (const auto lines = pair(LOCAL_GL_ALIASED_LINE_WIDTH_RANGE)) {
++    claimed.lineWidthRange = *lines;
++  }
++  // WebGL 1 answers it once WEBGL_draw_buffers is enabled, which the host's
++  // limit already covers; the claim applies either way.
++  claimed.maxColorDrawBuffers = count(LOCAL_GL_MAX_DRAW_BUFFERS);
++  if (mIsWebGL2) {
++    claimed.maxVertexOutputVectors =
++        count(LOCAL_GL_MAX_VERTEX_OUTPUT_COMPONENTS) / 4;
++    claimed.maxFragmentInputVectors =
++        count(LOCAL_GL_MAX_FRAGMENT_INPUT_COMPONENTS) / 4;
++    claimed.maxTex3dSize = count(LOCAL_GL_MAX_3D_TEXTURE_SIZE);
++    claimed.maxTexArrayLayers = count(LOCAL_GL_MAX_ARRAY_TEXTURE_LAYERS);
++    claimed.maxUniformBufferBindings =
++        count(LOCAL_GL_MAX_UNIFORM_BUFFER_BINDINGS);
++    claimed.uniformBufferOffsetAlignment =
++        count(LOCAL_GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT);
++    claimed.maxSamples = count(LOCAL_GL_MAX_SAMPLES);
++    claimed.maxVertexUniformBlocks = count(LOCAL_GL_MAX_VERTEX_UNIFORM_BLOCKS);
++    claimed.maxFragmentUniformBlocks =
++        count(LOCAL_GL_MAX_FRAGMENT_UNIFORM_BLOCKS);
++    const auto maxOffset = number(LOCAL_GL_MAX_PROGRAM_TEXEL_OFFSET);
++    const auto minOffset = number(LOCAL_GL_MIN_PROGRAM_TEXEL_OFFSET);
++    if (maxOffset && minOffset && *maxOffset >= 0 && *minOffset <= 0) {
++      claimed.maxProgramTexelOffset = uint32_t(*maxOffset);
++      claimed.minProgramTexelOffset = int32_t(*minOffset);
++    }
++  }
++  claimed.claimedOs = uint8_t(
++      dom::NavigatorManager::GetSpoofedOS(GetUserContextId()));
++  return claimed;
++}
++
+ void ClientWebGLContext::GetContextAttributes(
+     dom::Nullable<dom::WebGLContextAttributes>& retval) {
+   retval.SetNull();
+@@ -984,6 +1069,7 @@ bool ClientWebGLContext::CreateHostContext(const uvec2& requestedSize) {
+         .principalKey = principalKey,
+         .size = requestedSize,
+         .options = options,
++        .claimed = CamouClaimedLimits(),
+     };
+ 
+     // -
+diff --git a/dom/canvas/ClientWebGLContext.h b/dom/canvas/ClientWebGLContext.h
+index 913a092..19ebd0d 100644
+--- a/dom/canvas/ClientWebGLContext.h
++++ b/dom/canvas/ClientWebGLContext.h
+@@ -1098,6 +1098,9 @@ class ClientWebGLContext final : public nsICanvasRenderingContextInternal,
+   // The tables setWebGLConfig gave this context's browsing context, or null
+   // for the launch's (CAMOU_CONFIG).
+   const MaskConfig::WebGLTables* CamouWebGLTables() const;
++  // The identity's limits, sent with the context's creation so the host
++  // enforces them (webgl::ClaimedLimits).
++  webgl::ClaimedLimits CamouClaimedLimits() const;
+   // Kept once found: a browsing context's tables are set once, before its
+   // pages run.
+   mutable std::shared_ptr<const MaskConfig::WebGLTables> mCamouWebGLTables;
+diff --git a/dom/canvas/WebGL2Context.cpp b/dom/canvas/WebGL2Context.cpp
+index ee7c284..ec36196 100644
+--- a/dom/canvas/WebGL2Context.cpp
++++ b/dom/canvas/WebGL2Context.cpp
+@@ -4,6 +4,8 @@
+ 
+ #include "WebGL2Context.h"
+ 
++#include <algorithm>
++
+ #include "GLContext.h"
+ #include "WebGLBuffer.h"
+ #include "WebGLFormats.h"
+@@ -121,6 +123,23 @@ bool WebGLContext::InitWebGL2(FailureReason* const out_failReason) {
+   mGLMaxFragmentUniformBlocks =
+       gl->GetIntAs<uint32_t>(LOCAL_GL_MAX_FRAGMENT_UNIFORM_BLOCKS);
+ 
++  // Camoufox: these are read after ApplyClaimedLimits ran, so the claim is
++  // applied here (the shader translator enforces all four).
++  if (mClaimed.maxVertexUniformBlocks) {
++    mGLMaxVertexUniformBlocks =
++        std::min(mGLMaxVertexUniformBlocks, mClaimed.maxVertexUniformBlocks);
++  }
++  if (mClaimed.maxFragmentUniformBlocks) {
++    mGLMaxFragmentUniformBlocks = std::min(mGLMaxFragmentUniformBlocks,
++                                           mClaimed.maxFragmentUniformBlocks);
++  }
++  if (mClaimed.maxProgramTexelOffset || mClaimed.minProgramTexelOffset) {
++    mGLMaxProgramTexelOffset =
++        std::min(mGLMaxProgramTexelOffset, mClaimed.maxProgramTexelOffset);
++    mGLMinProgramTexelOffset = uint32_t(std::max(
++        int32_t(mGLMinProgramTexelOffset), mClaimed.minProgramTexelOffset));
++  }
++
+   mIndexedUniformBufferBindings.resize(mLimits->maxUniformBufferBindings);
+ 
+   mDefaultTransformFeedback = new WebGLTransformFeedback(this, 0);
+diff --git a/dom/canvas/WebGL2ContextRenderbuffers.cpp b/dom/canvas/WebGL2ContextRenderbuffers.cpp
+index 93f5527..aa59c00 100644
+--- a/dom/canvas/WebGL2ContextRenderbuffers.cpp
++++ b/dom/canvas/WebGL2ContextRenderbuffers.cpp
+@@ -64,6 +64,13 @@ Maybe<std::vector<int32_t>> WebGL2Context::GetInternalformatParameter(
+     gl->fGetInternalformativ(LOCAL_GL_RENDERBUFFER, internalformat,
+                              LOCAL_GL_SAMPLES, ret.size(), ret.data());
+   }
++  // Camoufox: the counts renderbufferStorageMultisample accepts, which stop
++  // at the identity's MAX_SAMPLES (WebGLRenderbuffer::RenderbufferStorage).
++  if (const uint32_t claimed = mClaimed.maxSamples) {
++    std::erase_if(ret, [&](const int32_t count) {
++      return count < 0 || uint32_t(count) > claimed;
++    });
++  }
+ 
+   return Some(ret);
+ }
+diff --git a/dom/canvas/WebGLContext.cpp b/dom/canvas/WebGLContext.cpp
+index ee2efa6..901d4d4 100644
+--- a/dom/canvas/WebGLContext.cpp
++++ b/dom/canvas/WebGLContext.cpp
+@@ -141,6 +141,7 @@ WebGLContext::WebGLContext(HostWebGLContext* host,
+       mResistFingerprinting(desc.resistFingerprinting),
+       mOptions(desc.options),
+       mPrincipalKey(desc.principalKey),
++      mClaimed(desc.claimed),
+       mContextLossHandler(this),
+       mRequestedSize(desc.size) {
+   if (host) {
+diff --git a/dom/canvas/WebGLContext.h b/dom/canvas/WebGLContext.h
+index c05f835..8b447dd 100644
+--- a/dom/canvas/WebGLContext.h
++++ b/dom/canvas/WebGLContext.h
+@@ -288,6 +288,8 @@ class WebGLContext : public VRefCounted, public SupportsWeakPtr {
+   const bool mResistFingerprinting;
+   WebGLContextOptions mOptions;
+   const uint32_t mPrincipalKey;
++  // Camoufox: the limits the context's identity claims (webgl::ClaimedLimits).
++  const webgl::ClaimedLimits mClaimed;
+   Maybe<webgl::Limits> mLimits;
+   webgl::EnumMask<layers::SurfaceDescriptor::Type> mUploadableSdTypes;
+   const uint32_t mMaxVertIdsPerDraw =
+@@ -1051,6 +1053,8 @@ class WebGLContext : public VRefCounted, public SupportsWeakPtr {
+   // -------------------------------------------------------------------------
+   // Validation functions (implemented in WebGLContextValidate.cpp)
+   bool InitAndValidateGL(FailureReason* const out_failReason);
++  // Camoufox: clamp the host's limits to the identity's (mClaimed).
++  void ApplyClaimedLimits(webgl::Limits* limits);
+ 
+   bool ValidateBlendEquationEnum(GLenum cap, const char* info);
+   bool ValidateBlendFuncEnumsCompatibility(GLenum sfactor, GLenum dfactor,
+diff --git a/dom/canvas/WebGLContextExtensions.cpp b/dom/canvas/WebGLContextExtensions.cpp
+index d289617..f66a8cf 100644
+--- a/dom/canvas/WebGLContextExtensions.cpp
++++ b/dom/canvas/WebGLContextExtensions.cpp
+@@ -7,6 +7,7 @@
+ #include "WebGLContext.h"
+ #include "WebGLContextUtils.h"
+ #include "WebGLExtensions.h"
++#include "MaskConfig.hpp"
+ #include "mozilla/EnumeratedRange.h"
+ #include "mozilla/StaticPrefs_webgl.h"
+ #include "mozilla/dom/BindingDeclarations.h"
+@@ -124,6 +125,13 @@ RefPtr<ClientWebGLExtensionBase> ClientWebGLContext::GetExtension(
+   if (!mNotLost) return nullptr;
+ 
+   if (!IsSupported(ext, callerType)) return nullptr;
++  // Camoufox: IsSupported answers from the identity's list, but the host
++  // enables only what its GL backs (WebGLContext::RequestExtension), and its
++  // entry points release-assert the extension is enabled: on a Linux host a
++  // Windows identity's provokingVertexWEBGL() took the whole browser down.
++  // An extension the host cannot back is refused here instead. The launcher
++  // draws identities whose extensions the host has, and warns when none fit.
++  if (!Limits().supportedExtensions[ext]) return nullptr;
+ 
+   auto& extSlot = mNotLost->extensions[UnderlyingValue(ext)];
+   if (!extSlot) [[unlikely]] {
+@@ -394,6 +402,14 @@ bool WebGLContext::IsExtensionSupported(WebGLExtensionID ext) const {
+         // Better on Metal, so probably Mac in general.
+         return true;
+       }
++      // Camoufox: stock exposes it on Windows (ANGLE) and macOS, so an
++      // identity claiming either has it wherever the GL can provide it: every
++      // recorded Windows and macOS device lists it. The GL does the work, so
++      // it behaves as it does there.
++      if (mClaimed.claimedOs == uint8_t(MaskConfig::SpoofedOS::Windows) ||
++          mClaimed.claimedOs == uint8_t(MaskConfig::SpoofedOS::MacOS)) {
++        return true;
++      }
+       return false;  // Probably not better for Win+GL, Linux, or Android.
+ 
+     case WebGLExtensionID::Max:
+diff --git a/dom/canvas/WebGLContextGL.cpp b/dom/canvas/WebGLContextGL.cpp
+index 2f5cd91..e0484c7 100644
+--- a/dom/canvas/WebGLContextGL.cpp
++++ b/dom/canvas/WebGLContextGL.cpp
+@@ -1555,6 +1555,11 @@ void WebGLContext::LineWidth(GLfloat width) {
+   if (gl->IsCoreProfile() && width > 1.0) {
+     width = 1.0;
+   }
++  // Camoufox: drawn no wider than the identity's ALIASED_LINE_WIDTH_RANGE
++  // (ApplyClaimedLimits narrowed it); the driver clamps only to its own.
++  if (mClaimed.lineWidthRange[1] > 0) {
++    width = std::min(width, mLimits->lineWidthRange[1]);
++  }
+ 
+   gl->fLineWidth(width);
+ }
+diff --git a/dom/canvas/WebGLContextValidate.cpp b/dom/canvas/WebGLContextValidate.cpp
+index 2d8a66a..0a6e6c1 100644
+--- a/dom/canvas/WebGLContextValidate.cpp
++++ b/dom/canvas/WebGLContextValidate.cpp
+@@ -261,6 +261,59 @@ static webgl::Limits MakeLimits(const WebGLContext& webgl) {
+   return limits;
+ }
+ 
++// Camoufox: what the context's identity claims becomes what the host
++// enforces, as the resistFingerprinting branch above does with fixed values.
++// Each limit is lowered to the claim; one the host cannot reach stays the
++// host's (the launcher draws devices the host honours). An alignment is
++// raised instead: a buffer bound at a multiple of the claimed alignment must
++// also be a multiple of the host's, and both are powers of two.
++void WebGLContext::ApplyClaimedLimits(webgl::Limits* const limits) {
++  const auto& claim = mClaimed;
++  const auto lower = [](uint32_t* const host, const uint32_t claimed) {
++    if (claimed && claimed < *host) *host = claimed;
++  };
++  const auto narrow = [](std::array<float, 2>* const host,
++                         const std::array<float, 2>& claimed) {
++    if (!(claimed[1] > 0) || claimed[0] > claimed[1]) return;
++    const float lo = std::max((*host)[0], claimed[0]);
++    const float hi = std::min((*host)[1], claimed[1]);
++    if (lo <= hi) *host = {lo, hi};
++  };
++
++  lower(&limits->maxTex2dSize, claim.maxTex2dSize);
++  lower(&limits->maxTexCubeSize, claim.maxTexCubeSize);
++  lower(&limits->maxViewportDim, claim.maxViewportDim);
++  lower(&limits->maxVertexAttribs, claim.maxVertexAttribs);
++  lower(&limits->maxTexUnits, claim.maxCombinedTexUnits);
++  lower(&limits->maxTex3dSize, claim.maxTex3dSize);
++  lower(&limits->maxTexArrayLayers, claim.maxTexArrayLayers);
++  lower(&limits->maxUniformBufferBindings, claim.maxUniformBufferBindings);
++  lower(&limits->maxColorDrawBuffers, claim.maxColorDrawBuffers);
++  narrow(&limits->pointSizeRange, claim.pointSizeRange);
++  narrow(&limits->lineWidthRange, claim.lineWidthRange);
++
++  const uint32_t alignment = claim.uniformBufferOffsetAlignment;
++  if (alignment > limits->uniformBufferOffsetAlignment &&
++      (alignment & (alignment - 1)) == 0) {
++    limits->uniformBufferOffsetAlignment = alignment;
++  }
++
++  lower(&mGLMaxRenderbufferSize, claim.maxRenderbufferSize);
++  lower(&mGLMaxFragmentTextureImageUnits, claim.maxFragmentTexUnits);
++  lower(&mGLMaxVertexTextureImageUnits, claim.maxVertexTexUnits);
++  lower(&mGLMaxVertexUniformVectors, claim.maxVertexUniformVectors);
++  lower(&mGLMaxFragmentUniformVectors, claim.maxFragmentUniformVectors);
++  // The shader translator takes varyings from these (WebGLShaderValidator):
++  // WebGL 2 claims them as output/input components, WebGL 1 as vectors.
++  if (IsWebGL2()) {
++    lower(&mGLMaxVertexOutputVectors, claim.maxVertexOutputVectors);
++    lower(&mGLMaxFragmentInputVectors, claim.maxFragmentInputVectors);
++  } else {
++    lower(&mGLMaxVertexOutputVectors, claim.maxVaryingVectors);
++    lower(&mGLMaxFragmentInputVectors, claim.maxVaryingVectors);
++  }
++}
++
+ bool WebGLContext::InitAndValidateGL(FailureReason* const out_failReason) {
+   MOZ_RELEASE_ASSERT(gl, "GFX: GL not initialized");
+ 
+@@ -475,6 +528,8 @@ bool WebGLContext::InitAndValidateGL(FailureReason* const out_failReason) {
+     }
+   }
+ 
++  ApplyClaimedLimits(&limits);
++
+   mLimits = Some(limits);
+ 
+   ////////////////
+diff --git a/dom/canvas/WebGLIpdl.h b/dom/canvas/WebGLIpdl.h
+index 828873c..efbe689 100644
+--- a/dom/canvas/WebGLIpdl.h
++++ b/dom/canvas/WebGLIpdl.h
+@@ -238,6 +238,10 @@ struct ParamTraits<mozilla::webgl::OptionalRenderableFormatBits> final
+ // -
+ // ParamTraits_TiedFields
+ 
++template <>
++struct ParamTraits<mozilla::webgl::ClaimedLimits> final
++    : public ParamTraits_TiedFields<mozilla::webgl::ClaimedLimits> {};
++
+ template <>
+ struct ParamTraits<mozilla::webgl::InitContextDesc> final
+     : public ParamTraits_TiedFields<mozilla::webgl::InitContextDesc> {};
+diff --git a/dom/canvas/WebGLRenderbuffer.cpp b/dom/canvas/WebGLRenderbuffer.cpp
+index 3f7d3e9..f038279 100644
+--- a/dom/canvas/WebGLRenderbuffer.cpp
++++ b/dom/canvas/WebGLRenderbuffer.cpp
+@@ -166,7 +166,11 @@ void WebGLRenderbuffer::RenderbufferStorage(uint32_t samples,
+     return;
+   }
+ 
+-  const auto maxSamples = usage->MaxSamples(*mContext->gl);
++  auto maxSamples = usage->MaxSamples(*mContext->gl);
++  // Camoufox: no more samples than the identity's MAX_SAMPLES.
++  if (mContext->mClaimed.maxSamples) {
++    maxSamples = std::min(maxSamples, mContext->mClaimed.maxSamples);
++  }
+   if (samples > maxSamples) {
+     mContext->ErrorInvalidOperation("`samples` is out of the valid range.");
+     return;
+diff --git a/dom/canvas/WebGLShaderValidator.cpp b/dom/canvas/WebGLShaderValidator.cpp
+index dca28d7..49249c2 100644
+--- a/dom/canvas/WebGLShaderValidator.cpp
++++ b/dom/canvas/WebGLShaderValidator.cpp
+@@ -147,6 +147,11 @@ std::unique_ptr<webgl::ShaderValidator> WebGLContext::CreateShaderValidator(
+   }
+ 
+   resources.MaxDrawBuffers = MaxValidDrawBuffers();
++  // Camoufox: points are drawn no larger than the identity's
++  // ALIASED_POINT_SIZE_RANGE (ApplyClaimedLimits narrowed it); the driver
++  // clamps only to its own. Below the claim nothing changes.
++  resources.MinPointSize = limits.pointSizeRange[0];
++  resources.MaxPointSize = limits.pointSizeRange[1];
+ 
+   if (IsExtensionEnabled(WebGLExtensionID::EXT_frag_depth))
+     resources.EXT_frag_depth = 1;
+@@ -242,6 +247,9 @@ std::unique_ptr<webgl::ShaderValidator> WebGLContext::CreateShaderValidator(
+   if (IsWebGL2()) {
+     compileOptions.validatePerStageMaxUniformBlocks = true;
+   }
++  if (mClaimed.pointSizeRange[1] > 0) {
++    compileOptions.clampPointSize = true;
++  }
+ 
+   auto ret = webgl::ShaderValidator::Create(shaderType, spec, outputLanguage,
+                                             resources, compileOptions);
+diff --git a/dom/canvas/WebGLTypes.h b/dom/canvas/WebGLTypes.h
+index 8fe59e0..e49208d 100644
+--- a/dom/canvas/WebGLTypes.h
++++ b/dom/canvas/WebGLTypes.h
+@@ -626,6 +626,58 @@ inline bool ReadContextLossReason(const uint8_t val,
+ 
+ // -
+ 
++// Camoufox: the limits the context's identity claims, so the host enforces
++// them. The getters already answer from the identity's tables, but every call
++// was validated against the host's GL: a page could allocate, link or draw
++// past a claimed limit the host exceeds (a claimed 1024 vertex uniform vectors
++// linked 1025). The host clamps each limit it tracks to min(host, claim) (an
++// alignment to max), as its resistFingerprinting branch does with fixed
++// values. 0 (or an empty range) is no claim: the host's value stands.
++struct ClaimedLimits final {
++  uint32_t maxTex2dSize = 0;
++  uint32_t maxTexCubeSize = 0;
++  uint32_t maxRenderbufferSize = 0;
++  uint32_t maxViewportDim = 0;
++  uint32_t maxVertexAttribs = 0;
++  uint32_t maxCombinedTexUnits = 0;
++  uint32_t maxFragmentTexUnits = 0;
++  uint32_t maxVertexTexUnits = 0;
++  uint32_t maxVertexUniformVectors = 0;
++  uint32_t maxFragmentUniformVectors = 0;
++  uint32_t maxVaryingVectors = 0;
++  uint32_t maxVertexOutputVectors = 0;
++  uint32_t maxFragmentInputVectors = 0;
++  uint32_t maxTex3dSize = 0;
++  uint32_t maxTexArrayLayers = 0;
++  uint32_t maxUniformBufferBindings = 0;
++  uint32_t uniformBufferOffsetAlignment = 0;
++  uint32_t maxColorDrawBuffers = 0;
++  uint32_t maxSamples = 0;
++  uint32_t maxVertexUniformBlocks = 0;
++  uint32_t maxFragmentUniformBlocks = 0;
++  uint32_t maxProgramTexelOffset = 0;
++  int32_t minProgramTexelOffset = 0;
++  std::array<float, 2> pointSizeRange = {{0, 0}};
++  std::array<float, 2> lineWidthRange = {{0, 0}};
++  // MaskConfig::SpoofedOS of the context's identity (None: not claimed).
++  uint8_t claimedOs = 0;
++  std::array<uint8_t, 3> _padding = {};
++
++  auto MutTiedFields() {
++    return std::tie(maxTex2dSize, maxTexCubeSize, maxRenderbufferSize,
++                    maxViewportDim, maxVertexAttribs, maxCombinedTexUnits,
++                    maxFragmentTexUnits, maxVertexTexUnits,
++                    maxVertexUniformVectors, maxFragmentUniformVectors,
++                    maxVaryingVectors, maxVertexOutputVectors,
++                    maxFragmentInputVectors, maxTex3dSize, maxTexArrayLayers,
++                    maxUniformBufferBindings, uniformBufferOffsetAlignment,
++                    maxColorDrawBuffers, maxSamples, maxVertexUniformBlocks,
++                    maxFragmentUniformBlocks, maxProgramTexelOffset,
++                    minProgramTexelOffset, pointSizeRange, lineWidthRange,
++                    claimedOs, _padding);
++  }
++};
++
+ struct InitContextDesc final {
+   bool isWebgl2 = false;
+   bool resistFingerprinting = false;
+@@ -633,10 +685,11 @@ struct InitContextDesc final {
+   uint32_t principalKey = 0;
+   uvec2 size = {};
+   WebGLContextOptions options;
++  ClaimedLimits claimed;
+ 
+   auto MutTiedFields() {
+     return std::tie(isWebgl2, resistFingerprinting, _padding, principalKey,
+-                    size, options);
++                    size, options, claimed);
+   }
+ };
+ 

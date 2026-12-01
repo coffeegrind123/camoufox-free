@@ -289,6 +289,43 @@ appropriate.
   [4e1dde8](https://github.com/introvert/camoufox/commit/4e1dde86f5cfd8eb24afedef189ac976fed8df75).
   ([patch](browser/patches/zzz-context-locale.patch), guard
   [context-locale-follows.py](browser/tests/playwright/patches/context-locale-follows.py))
+- **No resize events at startup at a fractional scale.** The startup size hold
+  measured in CSS pixels and overshot at 125%, so a headless Windows identity
+  fired about 170 resize events in its first seconds and ended a pixel off;
+  stock fires none. It now sizes in device pixels.
+  ([de3889631](https://github.com/coffeegrind123/camoufox-free/commit/de38896312167968b216da0f8d95290721b8d768), guard
+  [startup-size-no-resize-churn.py](browser/tests/playwright/patches/startup-size-no-resize-churn.py))
+- **Bottom-row moves reach the page at a fractional scale.** A move could land on
+  the device row past the content's edge, on chrome, and the page never saw it
+  (up to 12 of 12 at 125%). Moves now stay inside the content.
+  ([905c36b59](https://github.com/coffeegrind123/camoufox-free/commit/905c36b59e13ac6fc8f877e7967b248fa98689e2), guard
+  [mouse-boundary-sweep.py](browser/tests/playwright/patches/mouse-boundary-sweep.py))
+- **Clicks in place count as Windows counts them at high scale.** At 250% and
+  300% a click in place hopped 2 device pixels, outside Windows' double-click
+  box, so repeated clicks counted 1, 2, 3, 4 instead of 1, 2, 3, 2, 3. An
+  in-place step now moves one device pixel.
+  ([b2f73bc06](https://github.com/coffeegrind123/camoufox-free/commit/b2f73bc06cda263a7359c69272d7097660d81135), guard
+  [driven-click-count.py](browser/tests/playwright/patches/driven-click-count.py))
+- **A covered canvas's VideoFrame is the placeholder.** With the canvas cover on,
+  `VideoFrame.copyTo()` of a canvas, OffscreenCanvas or ImageBitmap returned the
+  real pixels while `getImageData` gave the placeholder (daijro/camoufox#1133).
+  ([780373c72](https://github.com/coffeegrind123/camoufox-free/commit/780373c72f811cdbb15590faaa05769386d4149d), guard
+  [video-frame-canvas-readback.py](browser/tests/playwright/patches/video-frame-canvas-readback.py))
+- **WebAuthn client capabilities follow the claimed OS.**
+  `PublicKeyCredential.getClientCapabilities()` answered from the build's
+  platform: 4 values wrong under a Windows identity, 6 under macOS
+  (daijro/camoufox#1124).
+  ([5cdd8c661](https://github.com/coffeegrind123/camoufox-free/commit/5cdd8c6614550ab71650201b2c5b16a7461b7604), guard
+  [webauthn-claimed-os.py](browser/tests/playwright/patches/webauthn-claimed-os.py))
+- **A page cannot use more of WebGL than the identity claims.** Every WebGL
+  call was validated against the host's GL, so an identity claiming lower limits
+  than the host could allocate, link and draw past them. The claimed limits now
+  travel with the context's creation and the host enforces them, and
+  `WEBGL_provoking_vertex` works under a Windows or macOS identity. A listed
+  extension the host cannot back is refused instead of crashing the browser
+  (a Windows identity's `provokingVertexWEBGL()` on Linux closed it).
+  ([302cde2a0](https://github.com/coffeegrind123/camoufox-free/commit/302cde2a023137c55449c82d2008369c664be705), guard
+  [webgl-claimed-limits-enforced.py](browser/tests/playwright/patches/webgl-claimed-limits-enforced.py))
 - **Ubuntu 24.04 identities have Bitstream Charter and Courier 10 Pitch.** A
   24.04 desktop installs `xfonts-scalable`, whose Type 1 faces no Linux identity
   had. The fork's `font-bundle-cf1` adds them (upstream's v1 otherwise), and the
