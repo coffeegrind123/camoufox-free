@@ -375,6 +375,12 @@ out of scope for that repository.
 
 ### Build, releases and defaults
 
+- **The build says its ARM64 emulation is fast.** It ships `capabilities.json`
+  beside `properties.json` with `"armEmulation": "fast"`, so the launcher
+  emulates a drawn ARM CPU (every Apple-GPU Mac) on this build and computes as
+  the host on one where the emulation is still slow enough to time.
+  ([1d9224c](https://github.com/coffeegrind123/camoufox-free/commit/1d9224c086b25afae12a6a8ea3660c25cc57e7d4))
+
 - **uBlock Origin's selected filter lists are the ten in its bundle.** Upstream
   bundles uBO and stops it updating lists, but uBO still selected regional lists
   for the browser's locale on first run and downloaded them before pages
