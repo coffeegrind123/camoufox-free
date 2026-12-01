@@ -81,7 +81,9 @@ def check(os_name: str, binary) -> list:
     from camoucore._warnings import LeakWarning
     from camoufox.sync_api import Camoufox
 
-    with Camoufox(os=os_name, headless=True, executable_path=str(binary),
+    # A window that holds VIEWPORT: a drawn one can be narrower, and the launcher
+    # then caps the context's viewport to it, which is not what this measures.
+    with Camoufox(os=os_name, headless=True, executable_path=str(binary), window=(1280, 800),
                   firefox_user_prefs={"ui.useOverlayScrollbars": 0},
                   i_know_what_im_doing=True) as browser:
         control = measure(browser.new_page(no_viewport=True))
