@@ -326,6 +326,15 @@ appropriate.
   (a Windows identity's `provokingVertexWEBGL()` on Linux closed it).
   ([302cde2a0](https://github.com/coffeegrind123/camoufox-free/commit/302cde2a023137c55449c82d2008369c664be705), guard
   [webgl-claimed-limits-enforced.py](browser/tests/playwright/patches/webgl-claimed-limits-enforced.py))
+- **WebGL answers as the claimed device where a page reads no pixel.** A
+  claim above the host's limit stayed the host's: every Windows identity on
+  llvmpipe refused 8 multisample samples. Sample counts (the format list, the
+  rounding a request gets, the largest accepted) now answer as the claimed
+  device, measured on stock Windows Firefox, and links are held to the claimed
+  transform-feedback and uniform-block limits. A Windows identity also refuses
+  to capture an array varying, as ANGLE does, with ANGLE's log text.
+  ([e0d630b56](https://github.com/coffeegrind123/camoufox-free/commit/e0d630b56f62a5c941c0b4b20c7b5a7f4a16b35d), guard
+  [webgl-emulated-limits.py](browser/tests/playwright/patches/webgl-emulated-limits.py))
 
 ### Kept here after upstream declined
 
