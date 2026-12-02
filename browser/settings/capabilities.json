@@ -1,3 +1,4 @@
 {
-  "armEmulation": "fast"
+  "armEmulation": "fast",
+  "webglEmulatedLimits": ["MAX_SAMPLES"]
 }

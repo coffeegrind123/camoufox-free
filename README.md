@@ -332,6 +332,17 @@ appropriate.
   `ubuntu2404` base claims them; 26.04 does not install the package. They leave
   again with Firefox 161, which drops Type 1 (daijro/camoufox#1148).
   ([1b2d88c0f](https://github.com/coffeegrind123/camoufox-free/commit/1b2d88c0f0a63aeb46f142bbe54469904840207e))
+- **WebGL answers as the claimed device where a page reads no pixel.** A
+  claim above the host's limit stayed the host's: every Windows identity on
+  llvmpipe refused 8 multisample samples. Sample counts (the format list, the
+  rounding a request gets, the largest accepted) now answer as the claimed
+  device, measured on stock Windows Firefox, and links are held to the claimed
+  transform-feedback and uniform-block limits. A Windows identity also refuses
+  to capture an array varying, as ANGLE does, with ANGLE's log text. The
+  build lists `MAX_SAMPLES` under `webglEmulatedLimits` in `capabilities.json`,
+  so the launcher stops refusing devices whose sample count is above the host's.
+  ([e0d630b56](https://github.com/coffeegrind123/camoufox-free/commit/e0d630b56f62a5c941c0b4b20c7b5a7f4a16b35d), guard
+  [webgl-emulated-limits.py](browser/tests/playwright/patches/webgl-emulated-limits.py))
 
 ### Kept here after upstream declined
 
