@@ -60,7 +60,9 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _CHECKOUT = camoucore_package_dir(required=False)
 PACKAGE = str(_CHECKOUT or package_dir())
 OSDIRS = {'win': 'windows', 'mac': 'macos', 'lin': 'linux'}
-FONT_EXT = ('.ttf', '.otf', '.ttc', '.dfont')
+# .pfb: Type 1, which Firefox reads up to 160 (Ubuntu 24.04's xfonts-scalable
+# faces are Type 1 only). Drop it at the move to Firefox 161 (docs/FONTS.md).
+FONT_EXT = ('.ttf', '.otf', '.ttc', '.dfont', '.pfb')
 
 # Mirrors the <match target="scan"> block in bundle/fontconfig/windows/fonts.conf.
 SCAN_FAMILIES = {

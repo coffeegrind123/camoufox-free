@@ -326,6 +326,12 @@ appropriate.
   (a Windows identity's `provokingVertexWEBGL()` on Linux closed it).
   ([302cde2a0](https://github.com/coffeegrind123/camoufox-free/commit/302cde2a023137c55449c82d2008369c664be705), guard
   [webgl-claimed-limits-enforced.py](browser/tests/playwright/patches/webgl-claimed-limits-enforced.py))
+- **Ubuntu 24.04 identities have Bitstream Charter and Courier 10 Pitch.** A
+  24.04 desktop installs `xfonts-scalable`, whose Type 1 faces no Linux identity
+  had. The fork's `font-bundle-cf1` adds them (upstream's v1 otherwise), and the
+  `ubuntu2404` base claims them; 26.04 does not install the package. They leave
+  again with Firefox 161, which drops Type 1 (daijro/camoufox#1148).
+  ([1b2d88c0f](https://github.com/coffeegrind123/camoufox-free/commit/1b2d88c0f0a63aeb46f142bbe54469904840207e))
 
 ### Kept here after upstream declined
 
