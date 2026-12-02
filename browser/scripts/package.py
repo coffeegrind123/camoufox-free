@@ -131,7 +131,7 @@ def unreadable_entries(zip_path):
     return out
 
 
-def add_includes_to_package(package_file, includes, fonts, new_file, target, version, src_dir):
+def add_includes_to_package(package_file, includes, fonts, new_file, target, version, src_dir, arch=None):
     with tempfile.TemporaryDirectory() as temp_dir:
         # Extract package
         run(join(['7z', 'x', package_file, f'-o{temp_dir}']), exit_on_fail=False)
@@ -148,6 +148,7 @@ def add_includes_to_package(package_file, includes, fonts, new_file, target, ver
                 target=target,
                 version=version,
                 src_dir=src_dir,
+                arch=arch,
             )
 
         if target == 'macos':
@@ -233,6 +234,12 @@ def add_includes_to_package(package_file, includes, fonts, new_file, target, ver
         # binary: the pin in data/ubo.json, or the release's in CAMOUFOX_UBO.
         run(join([sys.executable, os.path.join('scripts', 'fetch-ubo.py'), 'stage', target_dir]))
 
+        # A Linux x86_64 browser ships its own llvmpipe under mesa/, which the
+        # launcher loads where the host renders WebGL in software
+        # (capabilities.json "softwareGl", scripts/fetch-mesa.py).
+        if target == 'linux' and arch == 'x86_64':
+            run(join([sys.executable, os.path.join('scripts', 'fetch-mesa.py'), 'stage', target_dir]))
+
         # Remove unneeded paths
         for path in UNNEEDED_PATHS:
             if os.path.isdir(os.path.join(target_dir, path)):
@@ -316,6 +323,7 @@ def main():
         target=args.os,
         version=args.version,
         src_dir=os.path.abspath(src_dir),
+        arch=args.arch,
     )
 
     print(f"Packaging complete for {args.os}")
