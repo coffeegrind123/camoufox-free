@@ -75,6 +75,17 @@ jobs:
           find dist/mesa -name '*.so*' -type f -exec strip --strip-unneeded {} +
           # Each library finds its siblings beside itself.
           find dist/mesa -name '*.so*' -type f -exec patchelf --set-rpath '$ORIGIN:$ORIGIN/..' {} +
+          # One real file per name the loader opens, no symlinks: the browser
+          # is packaged as a zip, whose tools copy a symlink's target anyway.
+          # Linking against these is not a use, so the development names
+          # (libEGL.so) and the full-version originals (libEGL.so.1.0.0)
+          # behind each soname (libEGL.so.1) go.
+          find dist/mesa -type l | while read -r link; do
+            target=$(readlink -f "$link"); rm "$link"; cp -p "$target" "$link"
+          done
+          find dist/mesa/lib -maxdepth 1 -type f \( -name 'lib*.so' ! -name 'libgallium-*' \) -delete
+          find dist/mesa/lib -maxdepth 1 -type f -name 'lib*.so.*.*.*' -delete
+          for so in libEGL.so.1 libGL.so.1 libGLESv2.so.2; do test -f "dist/mesa/lib/$so"; done
           echo "${MESA_VERSION}" > dist/mesa/VERSION
           find dist/mesa -type f -o -type l | sort
           du -sh dist/mesa
