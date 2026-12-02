@@ -1,0 +1,342 @@
+diff --git a/dom/canvas/ClientWebGLContext.cpp b/dom/canvas/ClientWebGLContext.cpp
+index 091631d..ea4b456 100644
+--- a/dom/canvas/ClientWebGLContext.cpp
++++ b/dom/canvas/ClientWebGLContext.cpp
+@@ -936,6 +936,13 @@ webgl::ClaimedLimits ClientWebGLContext::CamouClaimedLimits() const {
+     claimed.maxVertexUniformBlocks = count(LOCAL_GL_MAX_VERTEX_UNIFORM_BLOCKS);
+     claimed.maxFragmentUniformBlocks =
+         count(LOCAL_GL_MAX_FRAGMENT_UNIFORM_BLOCKS);
++    claimed.maxCombinedUniformBlocks =
++        count(LOCAL_GL_MAX_COMBINED_UNIFORM_BLOCKS);
++    claimed.maxUniformBlockSize = count(LOCAL_GL_MAX_UNIFORM_BLOCK_SIZE);
++    claimed.maxTfInterleavedComponents =
++        count(LOCAL_GL_MAX_TRANSFORM_FEEDBACK_INTERLEAVED_COMPONENTS);
++    claimed.maxTfSeparateComponents =
++        count(LOCAL_GL_MAX_TRANSFORM_FEEDBACK_SEPARATE_COMPONENTS);
+     const auto maxOffset = number(LOCAL_GL_MAX_PROGRAM_TEXEL_OFFSET);
+     const auto minOffset = number(LOCAL_GL_MIN_PROGRAM_TEXEL_OFFSET);
+     if (maxOffset && minOffset && *maxOffset >= 0 && *minOffset <= 0) {
+diff --git a/dom/canvas/WebGL2ContextRenderbuffers.cpp b/dom/canvas/WebGL2ContextRenderbuffers.cpp
+index aa59c00..7bd7f8d 100644
+--- a/dom/canvas/WebGL2ContextRenderbuffers.cpp
++++ b/dom/canvas/WebGL2ContextRenderbuffers.cpp
+@@ -71,6 +71,15 @@ Maybe<std::vector<int32_t>> WebGL2Context::GetInternalformatParameter(
+       return count < 0 || uint32_t(count) > claimed;
+     });
+   }
++  // Camoufox: the claimed device's list (EmulatedMaxSamples), for every
++  // format the host lists any count for, integer ones included: stock
++  // Firefox 159 on Windows answered [8, 4, 2, 1] for all 22 formats measured.
++  if (const uint32_t emulated = EmulatedMaxSamples(); emulated && sampleCount) {
++    ret.clear();
++    for (uint32_t count = emulated; count; count >>= 1) {
++      ret.push_back(int32_t(count));
++    }
++  }
+ 
+   return Some(ret);
+ }
+diff --git a/dom/canvas/WebGLContext.h b/dom/canvas/WebGLContext.h
+index 8b447dd..934d9a4 100644
+--- a/dom/canvas/WebGLContext.h
++++ b/dom/canvas/WebGLContext.h
+@@ -1055,6 +1055,9 @@ class WebGLContext : public VRefCounted, public SupportsWeakPtr {
+   bool InitAndValidateGL(FailureReason* const out_failReason);
+   // Camoufox: clamp the host's limits to the identity's (mClaimed).
+   void ApplyClaimedLimits(webgl::Limits* limits);
++  // Camoufox: the identity's MAX_SAMPLES when the host's multisample model
++  // differs from the claimed device's, else 0 (WebGLContextValidate.cpp).
++  uint32_t EmulatedMaxSamples() const;
+ 
+   bool ValidateBlendEquationEnum(GLenum cap, const char* info);
+   bool ValidateBlendFuncEnumsCompatibility(GLenum sfactor, GLenum dfactor,
+diff --git a/dom/canvas/WebGLContextState.cpp b/dom/canvas/WebGLContextState.cpp
+index d5af369..4b3ff9b 100644
+--- a/dom/canvas/WebGLContextState.cpp
++++ b/dom/canvas/WebGLContextState.cpp
+@@ -273,6 +273,17 @@ Maybe<double> WebGLContext::GetParameter(const GLenum pname) {
+ 
+         if (!fb->IsCheckFramebufferStatusComplete()) return Some(0);
+ 
++        // Camoufox: what the claimed device allocated for the attachments'
++        // request (EmulatedMaxSamples); a complete framebuffer's attachments
++        // all requested the same count.
++        if (EmulatedMaxSamples()) {
++          for (const auto& attach : fb->Attachments()) {
++            if (const auto* const imageInfo = attach->GetImageInfo()) {
++              return Some(webgl::ClaimedSampleCount(imageInfo->mSamples));
++            }
++          }
++        }
++
+         DoBindFB(fb, LOCAL_GL_FRAMEBUFFER);
+         return Some(gl->GetIntAs<uint32_t>(LOCAL_GL_SAMPLES));
+       }();
+diff --git a/dom/canvas/WebGLContextValidate.cpp b/dom/canvas/WebGLContextValidate.cpp
+index 0a6e6c1..1471184 100644
+--- a/dom/canvas/WebGLContextValidate.cpp
++++ b/dom/canvas/WebGLContextValidate.cpp
+@@ -19,6 +19,7 @@
+ #include "WebGLTexture.h"
+ #include "WebGLValidateStrings.h"
+ #include "WebGLVertexArray.h"
++#include "MaskConfig.hpp"
+ #include "gfxEnv.h"
+ #include "jsfriendapi.h"
+ #include "mozilla/Preferences.h"
+@@ -314,6 +315,30 @@ void WebGLContext::ApplyClaimedLimits(webgl::Limits* const limits) {
+   }
+ }
+ 
++// Camoufox: a page reads a device's multisample model without its pixels:
++// the counts getInternalformatParameter(SAMPLES) lists, the count a request
++// allocates (RENDERBUFFER_SAMPLES, getParameter(SAMPLES)), and the largest it
++// accepts. Where the host's model is not the claimed device's, the claimed
++// one is answered and the host allocates what it can (min(request, host's)):
++//  - the claim exceeds the host's MAX_SAMPLES (llvmpipe has 4, a recorded
++//    Windows or Mac GPU 8 or 16): renderbufferStorageMultisample(8) failed;
++//  - a Windows identity: ANGLE on D3D11 lists the powers of two from
++//    MAX_SAMPLES down to 1 and rounds a request up to one, measured on stock
++//    Firefox 159 (llvmpipe lists only 4 and allocates 4 for 1, 2 and 3).
++// The counts are the claimed device's, the pixels the host's: a page that
++// reads the pixels sees the canvas cover a cross-OS identity carries.
++// Framebuffer completeness already compares the requested counts
++// (WebGLFramebuffer::AllImageSamplesMatch), as the claimed device does.
++uint32_t WebGLContext::EmulatedMaxSamples() const {
++  const uint32_t claimed = mClaimed.maxSamples;
++  if (!claimed || (claimed & (claimed - 1))) return 0;
++  if (mClaimed.claimedOs == uint8_t(MaskConfig::SpoofedOS::Windows) ||
++      claimed > gl->MaxSamples()) {
++    return claimed;
++  }
++  return 0;
++}
++
+ bool WebGLContext::InitAndValidateGL(FailureReason* const out_failReason) {
+   MOZ_RELEASE_ASSERT(gl, "GFX: GL not initialized");
+ 
+diff --git a/dom/canvas/WebGLProgram.cpp b/dom/canvas/WebGLProgram.cpp
+index 39a2030..107d962 100644
+--- a/dom/canvas/WebGLProgram.cpp
++++ b/dom/canvas/WebGLProgram.cpp
+@@ -13,6 +13,7 @@
+ #include "WebGLTransformFeedback.h"
+ #include "WebGLValidateStrings.h"
+ #include "WebGLVertexArray.h"
++#include "MaskConfig.hpp"
+ #include "mozilla/CheckedInt.h"
+ #include "mozilla/RefPtr.h"
+ #include "mozilla/dom/WebGL2RenderingContextBinding.h"
+@@ -1076,6 +1077,11 @@ bool WebGLProgram::ValidateAfterTentativeLink(
+     }
+   }
+ 
++  // Camoufox: the limits the context's identity claims (webgl::ClaimedLimits).
++  const auto& claimed = mContext->mClaimed;
++  const bool claimsAngle =
++      claimed.claimedOs == uint8_t(MaskConfig::SpoofedOS::Windows);
++
+   // Forbid too many components for specified buffer mode
+   const auto& activeTfVaryings = linkInfo->active.activeTfVaryings;
+   // The driver reported different varyings than requested, which might occur
+@@ -1103,13 +1109,48 @@ bool WebGLProgram::ValidateAfterTentativeLink(
+         MOZ_CRASH("`bufferMode`");
+     }
+ 
++    // Camoufox: the identity's limit where it is below the driver's: a page
++    // capturing more components than the claimed device takes failed to
++    // link there and linked here. A claim above the driver's cannot be
++    // reached: the driver refuses the link first.
++    const bool separate =
++        linkInfo->transformFeedbackBufferMode == LOCAL_GL_SEPARATE_ATTRIBS;
++    const uint32_t claimedComponents =
++        separate ? claimed.maxTfSeparateComponents
++                 : claimed.maxTfInterleavedComponents;
++    if (claimedComponents && claimedComponents < maxComponentsPerIndex) {
++      maxComponentsPerIndex = claimedComponents;
++    }
++
++    // Camoufox: ANGLE, which every Windows Firefox links through, refuses to
++    // capture an array, or an element of one, in a WebGL 2 context
++    // (ProgramExecutable::linkValidateTransformFeedback, ES 3.0); a host
++    // driver captures it. The vertex shader's own declaration says which
++    // varyings are arrays, a one-element one included.
++    const auto capturesArray = [&](const std::string& requested) {
++      if (requested.find('[') != std::string::npos) return true;
++      if (!mVertShader) return false;
++      for (const auto& varying : mVertShader->CompileResults()->mVaryings) {
++        if (varying.name == requested) return varying.isArray();
++      }
++      return false;
++    };
++
+     std::vector<size_t> componentsPerVert;
+-    for (const auto& cur : activeTfVaryings) {
++    for (size_t i = 0; i < activeTfVaryings.size(); i++) {
++      const auto& cur = activeTfVaryings[i];
++      // ANGLE names a varying as the page requested it.
++      const auto& requested = mNextLink_TransformFeedbackVaryings[i];
+       if (componentsPerVert.empty() ||
+           linkInfo->transformFeedbackBufferMode == LOCAL_GL_SEPARATE_ATTRIBS) {
+         componentsPerVert.push_back(0);
+       }
+ 
++      if (claimsAngle && capturesArray(requested)) {
++        *out_linkLog = "Capture of arrays is undefined and not supported.\n";
++        return false;
++      }
++
+       size_t varyingComponents = ElemTypeComponents(cur.elemType);
+       MOZ_ASSERT(varyingComponents);
+       varyingComponents *= cur.elemCount;
+@@ -1118,6 +1159,23 @@ bool WebGLProgram::ValidateAfterTentativeLink(
+       totalComponentsForIndex += varyingComponents;
+ 
+       if (totalComponentsForIndex > maxComponentsPerIndex) {
++        // Camoufox: a Windows identity's link fails with ANGLE's log.
++        if (claimsAngle) {
++          *out_linkLog =
++              separate
++                  ? nsPrintfCString(
++                        "Transform feedback varying %s components (%zu)"
++                        " exceed the maximum separate components (%u).\n",
++                        requested.c_str(), totalComponentsForIndex,
++                        maxComponentsPerIndex)
++                        .get()
++                  : nsPrintfCString(
++                        "Transform feedback varying total components (%zu)"
++                        " exceed the maximum interleaved components (%u).\n",
++                        totalComponentsForIndex, maxComponentsPerIndex)
++                        .get();
++          return false;
++        }
+         *out_linkLog = nsPrintfCString(
+                            "Transform feedback varying \"%s\""
+                            " pushed `componentsForIndex` over the"
+@@ -1131,6 +1189,39 @@ bool WebGLProgram::ValidateAfterTentativeLink(
+     linkInfo->componentsPerTFVert = std::move(componentsPerVert);
+   }
+ 
++  // Camoufox: the identity's uniform block limits the shader translator does
++  // not apply. Per-stage counts it does (ApplyClaimedLimits); the combined
++  // count, where a block used by both stages counts twice, and a block's size
++  // the driver checks against its own, which can exceed the claim: recorded
++  // Windows devices claim 22 combined beside 12 + 11 per stage.
++  {
++    uint32_t combinedBlocks = 0;
++    for (const auto& block : linkInfo->active.activeUniformBlocks) {
++      combinedBlocks += uint32_t(block.referencedByVertexShader) +
++                        uint32_t(block.referencedByFragmentShader);
++      if (claimed.maxUniformBlockSize &&
++          block.dataSize > claimed.maxUniformBlockSize) {
++        *out_linkLog = nsPrintfCString(
++                           "Uniform block \"%s\" (%u bytes) exceeds"
++                           " MAX_UNIFORM_BLOCK_SIZE (%u).",
++                           block.name.c_str(), block.dataSize,
++                           claimed.maxUniformBlockSize)
++                           .get();
++        return false;
++      }
++    }
++    if (claimed.maxCombinedUniformBlocks &&
++        combinedBlocks > claimed.maxCombinedUniformBlocks) {
++      *out_linkLog =
++          nsPrintfCString(
++              "The sum of the number of active uniform blocks exceeds"
++              " MAX_COMBINED_UNIFORM_BLOCKS (%u).%s",
++              claimed.maxCombinedUniformBlocks, claimsAngle ? "\n" : "")
++              .get();
++      return false;
++    }
++  }
++
+   return true;
+ }
+ 
+diff --git a/dom/canvas/WebGLRenderbuffer.cpp b/dom/canvas/WebGLRenderbuffer.cpp
+index f038279..839cf1d 100644
+--- a/dom/canvas/WebGLRenderbuffer.cpp
++++ b/dom/canvas/WebGLRenderbuffer.cpp
+@@ -166,9 +166,15 @@ void WebGLRenderbuffer::RenderbufferStorage(uint32_t samples,
+     return;
+   }
+ 
+-  auto maxSamples = usage->MaxSamples(*mContext->gl);
+-  // Camoufox: no more samples than the identity's MAX_SAMPLES.
+-  if (mContext->mClaimed.maxSamples) {
++  const auto hostMaxSamples = usage->MaxSamples(*mContext->gl);
++  auto maxSamples = hostMaxSamples;
++  // Camoufox: no more samples than the identity's MAX_SAMPLES; where the
++  // claimed device's model is answered (EmulatedMaxSamples), exactly as many
++  // as it takes, for a format the host can multisample at all.
++  const uint32_t emulatedMaxSamples = mContext->EmulatedMaxSamples();
++  if (emulatedMaxSamples && hostMaxSamples) {
++    maxSamples = emulatedMaxSamples;
++  } else if (mContext->mClaimed.maxSamples) {
+     maxSamples = std::min(maxSamples, mContext->mClaimed.maxSamples);
+   }
+   if (samples > maxSamples) {
+@@ -178,7 +184,9 @@ void WebGLRenderbuffer::RenderbufferStorage(uint32_t samples,
+ 
+   // Validation complete.
+ 
+-  const GLenum error = DoRenderbufferStorage(samples, usage, width, height);
++  // mImageInfo keeps the request: completeness compares requested counts.
++  const GLenum error = DoRenderbufferStorage(
++      std::min(samples, hostMaxSamples), usage, width, height);
+   if (error) {
+     mContext->GenerateWarning("Unexpected error %s", EnumString(error).c_str());
+     Truncate();
+@@ -226,6 +234,11 @@ GLint WebGLRenderbuffer::GetRenderbufferParameter(RBParam pname) const {
+       return 8;
+ 
+     case LOCAL_GL_RENDERBUFFER_SAMPLES:
++      // Camoufox: what the claimed device allocated for the request.
++      if (mContext->EmulatedMaxSamples() && mImageInfo.mFormat) {
++        return GLint(webgl::ClaimedSampleCount(mImageInfo.mSamples));
++      }
++      [[fallthrough]];
+     case LOCAL_GL_RENDERBUFFER_WIDTH:
+     case LOCAL_GL_RENDERBUFFER_HEIGHT:
+     case LOCAL_GL_RENDERBUFFER_RED_SIZE:
+diff --git a/dom/canvas/WebGLTypes.h b/dom/canvas/WebGLTypes.h
+index e49208d..744c29d 100644
+--- a/dom/canvas/WebGLTypes.h
++++ b/dom/canvas/WebGLTypes.h
+@@ -657,6 +657,10 @@ struct ClaimedLimits final {
+   uint32_t maxFragmentUniformBlocks = 0;
+   uint32_t maxProgramTexelOffset = 0;
+   int32_t minProgramTexelOffset = 0;
++  uint32_t maxTfInterleavedComponents = 0;
++  uint32_t maxTfSeparateComponents = 0;
++  uint32_t maxCombinedUniformBlocks = 0;
++  uint32_t maxUniformBlockSize = 0;
+   std::array<float, 2> pointSizeRange = {{0, 0}};
+   std::array<float, 2> lineWidthRange = {{0, 0}};
+   // MaskConfig::SpoofedOS of the context's identity (None: not claimed).
+@@ -673,11 +677,24 @@ struct ClaimedLimits final {
+                     maxUniformBufferBindings, uniformBufferOffsetAlignment,
+                     maxColorDrawBuffers, maxSamples, maxVertexUniformBlocks,
+                     maxFragmentUniformBlocks, maxProgramTexelOffset,
+-                    minProgramTexelOffset, pointSizeRange, lineWidthRange,
++                    minProgramTexelOffset, maxTfInterleavedComponents,
++                    maxTfSeparateComponents, maxCombinedUniformBlocks,
++                    maxUniformBlockSize, pointSizeRange, lineWidthRange,
+                     claimedOs, _padding);
+   }
+ };
+ 
++// Camoufox: the sample count a claimed device allocates for a request, where
++// the host's multisample model differs from it (WebGLContext::
++// EmulatedMaxSamples): the next power of two. Measured on stock Firefox 159
++// on Windows (ANGLE, D3D11): 3 -> 4, 5..8 -> 8, and RENDERBUFFER_SAMPLES and
++// getParameter(SAMPLES) report it.
++inline uint32_t ClaimedSampleCount(const uint32_t requested) {
++  uint32_t count = requested ? 1 : 0;
++  while (count && count < requested) count <<= 1;
++  return count;
++}
++
+ struct InitContextDesc final {
+   bool isWebgl2 = false;
+   bool resistFingerprinting = false;
