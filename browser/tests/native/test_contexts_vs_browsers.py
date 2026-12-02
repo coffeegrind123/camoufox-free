@@ -106,8 +106,11 @@ async def test_injected_contexts_each_get_their_own_fingerprint(binary):
     from camoufox.async_api import AsyncCamoufox, AsyncNewContext
 
     # Contexts on another OS need the canvas covered (cross-os-canvas-is-the-rfp-placeholder).
+    # An x86 launch: a drawn Apple Silicon one computes as ARM, and camoucore
+    # refuses a Linux context on it (no recorded ARM Linux GPU), so an
+    # unpinned draw failed this test whenever it drew an M-series Mac.
     async with AsyncCamoufox(executable_path=str(binary), headless=True, canvas_noise=True,
-                             i_know_what_im_doing=True) as browser:
+                             cpu={"arch": "x86"}, i_know_what_im_doing=True) as browser:
         ctx_a = await AsyncNewContext(browser, os="macos")
         ctx_b = await AsyncNewContext(browser, os="linux")
         _, page_a = await open_page(browser, ctx_a)

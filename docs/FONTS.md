@@ -203,7 +203,13 @@ plus independent per-unit draws. Not a uniform percentage of a pool.
    |----|---------------------------|
    | Windows | `win11` 1.00 / 125 |
    | macOS | `sonoma` 0.20 / 499 · `tahoe26` 0.65 / 364 · `macos27` 0.15 / 361 |
-   | Linux | `ubuntu2404` 0.45 / 257 · `ubuntu2604` 0.55 / 266 |
+   | Linux | `ubuntu2404` 0.45 / 259 · `ubuntu2604` 0.55 / 266 |
+
+   `ubuntu2404` includes Bitstream Charter and Courier 10 Pitch: Ubuntu 24.04's
+   desktop installs `xfonts-scalable` (through `xorg`), whose eight Type 1 faces
+   are bundled in `L`. 26.04 no longer installs it. Firefox 161 stops reading
+   Type 1 fonts, so at the move to 161 both names leave the base and
+   `gen-fonts-json.py` stops scanning `.pfb` (daijro/camoufox#1148).
 
    Windows 10 was dropped entirely. macOS 27 differs from 26.6.2 by only three
    families and is identified by the *absence* of `Noto Sans Brahmi` /

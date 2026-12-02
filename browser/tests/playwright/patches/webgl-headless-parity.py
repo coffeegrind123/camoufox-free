@@ -206,8 +206,13 @@ def _launch_kwargs(headless: Any) -> Dict[str, Any]:
     }
     # canvas_noise=False: the pinned GPU is not the host's, which turns on random
     # readback, and this guard reads back pixels to check that WebGL renders.
+    # i_know_what_im_doing: the launcher refuses a GPU named on the host's OS
+    # whose limits the host cannot honour (camoucore#12), and a runner's
+    # llvmpipe honours no GTX 980. This guard checks that the spoofed tables
+    # reach a headless page, which holds whatever the host can allocate.
     return dict(headless=headless, os="linux", webgl_config=(VENDOR, RENDERER),
-                canvas_noise=False, env=env, executable_path=str(resolve_binary()))
+                canvas_noise=False, i_know_what_im_doing=True, env=env,
+                executable_path=str(resolve_binary()))
 
 
 def _check(results: Dict[str, Any], label: str, got: Any, expected: Any) -> None:
