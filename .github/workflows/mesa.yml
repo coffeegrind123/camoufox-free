@@ -78,6 +78,11 @@ jobs:
           echo "${MESA_VERSION}" > dist/mesa/VERSION
           find dist/mesa -type f -o -type l | sort
           du -sh dist/mesa
+          # Reproducible, and symlinks kept (an artifact zip copies each one).
+          tar --sort=name --mtime='2026-01-01 00:00Z' --owner=0 --group=0 --numeric-owner \
+            -C dist -cJf "mesa-llvmpipe-${MESA_VERSION}.tar.xz" mesa
+          sha256sum "mesa-llvmpipe-${MESA_VERSION}.tar.xz" | tee "mesa-llvmpipe-${MESA_VERSION}.tar.xz.sha256"
+          stat -c '%s %n' "mesa-llvmpipe-${MESA_VERSION}.tar.xz"
           for f in dist/mesa/lib/*.so*; do echo "== $f"; ldd "$f" | grep -v -E 'linux-vdso|libc\.so|libm\.so|libpthread|libdl|librt|ld-linux' || true; done
 
       - name: Smoke test
@@ -91,5 +96,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: camoufox-mesa-llvmpipe
-          path: dist/mesa
+          path: |
+            mesa-llvmpipe-*.tar.xz
+            mesa-llvmpipe-*.tar.xz.sha256
           retention-days: 30
