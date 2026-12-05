@@ -381,6 +381,11 @@ out of scope for that repository.
   fallback draws follows it (Leelawadee UI, Gadugi). ([7c8e6a9](https://github.com/coffeegrind123/camoufox-free/commit/7c8e6a9d8b3312846c26fe8e31984c10a1d3d6c6))
 - **DirectWrite line metrics** for a Windows identity (`fonts:metrics`), so
   line boxes match Windows instead of FreeType. ([c8cd204](https://github.com/coffeegrind123/camoufox-free/commit/c8cd20423c9640bbb381fc33a293c33ccbbddadf), [6023d01](https://github.com/coffeegrind123/camoufox-free/commit/6023d01bd194ad38e1fae7a3660c0c02d5c200fa))
+  Glyph advances and boxes too: each glyph measures by its design advance and
+  outline box, unsnapped, as DirectWrite measures it, so `measureText()` reads
+  as on stock Windows (FreeType's pixel-snapped boxes showed through the canvas
+  cover). ([97466e8](https://github.com/coffeegrind123/camoufox-free/commit/97466e8e8eb99c88dbfb15ff59314454ace05784), guard
+  [measure-text-as-windows.py](browser/tests/playwright/patches/measure-text-as-windows.py))
 - **macOS UCS4 cmaps** are read for a macOS identity, so Geneva, Apple Symbols
   and Heiti render instead of sitting unused in the font list. ([82092da](https://github.com/coffeegrind123/camoufox-free/commit/82092dac9937b7d87fd62cd64c84a4197f32ee0b))
 - **Codecs:** `canPlayType()` and `mediaCapabilities.decodingInfo()` both
