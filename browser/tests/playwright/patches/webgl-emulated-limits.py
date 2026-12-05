@@ -40,6 +40,10 @@ MAX_VERTEX_UNIFORM_BLOCKS = "35371"
 MAX_FRAGMENT_UNIFORM_BLOCKS = "35373"
 MAX_TF_SEPARATE_COMPONENTS = "35968"
 
+# ANGLE names a varying by the name Firefox's translator gave it, as stock
+# Windows prints it: "v" hashes to this.
+MAPPED_V = "webgl_cc4b575f1e53d03d"
+
 INVALID_OPERATION = 0x0502
 FRAMEBUFFER_COMPLETE = 0x8CD5
 FRAMEBUFFER_INCOMPLETE_MULTISAMPLE = 0x8D56
@@ -190,7 +194,7 @@ def main() -> int:
     check(failures, f"a {separate}-component separate varying links", got["tfAtClaim"]["linked"], True)
     check(failures, f"a {separate + 1}-component separate varying does not link", got["tfPastClaim"]["linked"], False)
     check(failures, "its log is ANGLE's", got["tfPastClaim"]["log"],
-          f"Transform feedback varying v components ({separate + 1}) exceed the maximum separate components"
+          f"Transform feedback varying {MAPPED_V} components ({separate + 1}) exceed the maximum separate components"
           f" ({separate}).\n")
     check(failures, "capturing a one-element array does not link", got["tfArray"]["linked"], False)
     check(failures, "its log is ANGLE's", got["tfArray"]["log"], "Capture of arrays is undefined and not supported.\n")
