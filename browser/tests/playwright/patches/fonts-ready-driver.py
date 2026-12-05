@@ -58,9 +58,15 @@ FONT_DELAY_S = 1.0
 SLOW_FONT_PAGE = b"""<style>@font-face { font-family: Slow; src: url(/slow.ttf); }
 p { font-family: Slow; }</style><p>text</p>
 <script>
-  document.fonts.addEventListener('loadingerror', () => {
-    document.body.dataset.done = String(performance.now());
-  });
+  // Every FontFaceSet event with its time, so a failure says how the load ended.
+  const log = [];
+  for (const type of ['loading', 'loadingdone', 'loadingerror']) {
+    document.fonts.addEventListener(type, (e) => {
+      log.push([type, Math.round(performance.now()), e.fontfaces.map((f) => f.status)]);
+      document.body.dataset.log = JSON.stringify(log);
+      if (type === 'loadingerror') document.body.dataset.done = String(performance.now());
+    });
+  }
 </script>"""
 
 
@@ -94,6 +100,17 @@ async def driver_ready_while_loading(browser) -> tuple:
         except asyncio.TimeoutError:
             return None, None
         done_at = await page.evaluate("document.body.dataset.done")
+        if not done_at:
+            # Diagnostics only: the check below still needs loadingerror to have
+            # fired before ready settled. Say whether it came late or never.
+            try:
+                await page.wait_for_function("document.body.dataset.done !== undefined", timeout=5000)
+            except Exception:
+                pass
+            late = await page.evaluate("""() => ({done: document.body.dataset.done || null,
+              events: document.body.dataset.log || '[]', status: document.fonts.status,
+              faces: [...document.fonts].map((f) => [f.family, f.status])})""")
+            print(f"  diagnostics: ready settled at {ready_at}; afterwards {late}")
         return ready_at, float(done_at) if done_at else None
     finally:
         server.shutdown()
