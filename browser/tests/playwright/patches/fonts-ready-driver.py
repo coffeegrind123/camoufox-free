@@ -23,6 +23,7 @@ What PASS means:
 
 import asyncio
 import http.server
+import json
 import sys
 import threading
 import time
@@ -95,14 +96,17 @@ async def driver_ready_while_loading(browser) -> tuple:
         await page.goto(f"http://127.0.0.1:{server.server_address[1]}/", wait_until="commit")
         await page.wait_for_function("document.fonts.status === 'loading'")
         try:
-            ready_at = await asyncio.wait_for(
-                page.evaluate("document.fonts.ready.then(() => performance.now())"), FONT_DELAY_S + 10)
+            # What the page has seen at the moment the driver's ready settles,
+            # read inside its callback: an order, not a comparison of two
+            # performance.now() readings, which Firefox clamps to 1 ms with
+            # jitter (CI once read (1124, 1125) for one task).
+            settled = await asyncio.wait_for(page.evaluate("""document.fonts.ready.then(() => ({
+              at: performance.now(), done: document.body.dataset.done || null,
+              events: document.body.dataset.log || '[]'}))"""), FONT_DELAY_S + 10)
         except asyncio.TimeoutError:
             return None, None
-        done_at = await page.evaluate("document.body.dataset.done")
-        if not done_at:
-            # Diagnostics only: the check below still needs loadingerror to have
-            # fired before ready settled. Say whether it came late or never.
+        if "loadingdone" not in settled["events"]:
+            # Diagnostics: did the load's end come late, or never?
             try:
                 await page.wait_for_function("document.body.dataset.done !== undefined", timeout=5000)
             except Exception:
@@ -110,8 +114,14 @@ async def driver_ready_while_loading(browser) -> tuple:
             late = await page.evaluate("""() => ({done: document.body.dataset.done || null,
               events: document.body.dataset.log || '[]', status: document.fonts.status,
               faces: [...document.fonts].map((f) => [f.family, f.status])})""")
-            print(f"  diagnostics: ready settled at {ready_at}; afterwards {late}")
-        return ready_at, float(done_at) if done_at else None
+            print(f"  diagnostics: ready settled {settled}; afterwards {late}")
+        # Stock Firefox 159 (Linux and Windows, measured 2026-12-05) settles
+        # ready after loadingdone and before loadingerror (FontFaceSet::
+        # MaybeResolve resolves ready, dispatches loadingdone, whose listener's
+        # microtask checkpoint runs ready's callbacks, then loadingerror). So the
+        # load has finished once loadingdone has fired; loadingerror comes after.
+        seen = [event[0] for event in json.loads(settled["events"])]
+        return settled["at"], seen
     finally:
         server.shutdown()
 
@@ -137,8 +147,8 @@ async def main() -> int:
         ("the page's own ready resolves to the set", own == "true", own),
         ("the trap fires for the page's own ready", "[object FontFaceSet]" in after_own, after_own),
         ("the driver's ready settles while a web font loads", ready_at is not None, ready_at),
-        ("and not before the font's load has finished",
-         ready_at is not None and done_at is not None and ready_at >= done_at, (ready_at, done_at)),
+        ("and not before the font's load has finished (loadingdone fired, as stock)",
+         ready_at is not None and done_at is not None and "loadingdone" in done_at, (ready_at, done_at)),
     ]
     passed = True
     for label, ok, got in checks:
