@@ -72,6 +72,7 @@ GROUPS: Dict[str, Tuple[str, ...]] = {
         "touchscreen-digitizer",
         "webgl-claimed-limits-enforced",
         "webgl-emulated-limits",
+        "webgl-links-as-angle",
         "webgl-live-state",
         "webgl-renderer-pair",
         "webgl-spoofed-limit-cost",
