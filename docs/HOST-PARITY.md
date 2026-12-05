@@ -218,3 +218,30 @@ What this does not cover:
 - WebGL. Shaders run on the host's GPU or llvmpipe; an ARM identity on Linux
   claims llvmpipe, since no Linux ARM GPU is recorded yet.
 - hardwareConcurrency and other CPU-shaped values do not yet follow the vendor.
+
+## WebGL on a software host: the bundled llvmpipe
+
+A host without a GPU renders WebGL with Mesa's llvmpipe, which captures at
+most 64 interleaved transform feedback components (`lp_screen.c`: 16 outputs
+of 4). Recorded Windows devices capture 120 and Linux ones up to 128, so a
+program those devices link failed to link on such a host. The limit is
+measured by capture, not only by `getParameter`: a claim the host cannot
+honour is a link error a page sees.
+
+The Linux x86_64 build ships its own llvmpipe that takes 128
+(`PIPE_MAX_SO_OUTPUTS`, gallium's own ceiling), built from Mesa 26.3.1 with
+one patch (`browser/mesa/llvmpipe-xfb-components.patch`) by
+`.github/workflows/mesa.yml` and published as the release asset
+`mesa-llvmpipe-26.3.1-cf1`. The package stages it as `mesa/`, and
+`capabilities.json` says where (`softwareGl`). The launcher points
+`LD_LIBRARY_PATH` and `LIBGL_DRIVERS_PATH` at it only when the host's own
+WebGL is llvmpipe, before its probes, so a host with a GPU renders as before.
+
+Measured against stock Firefox 159 on Windows (`tfcap.html`, every captured
+component checked by value): 120 and 128 interleaved components, mixed types,
+paused and resumed sessions, instanced draws and primitive-written query
+counts all match, where the system llvmpipe refused everything past 64.
+Guard: `webgl-transform-feedback-capacity.py`.
+
+Not covered: Linux aarch64 builds, where Firefox uses GLES and no bundle is
+shipped, and hosts with a GPU, whose own limits still apply.
