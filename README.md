@@ -343,6 +343,15 @@ appropriate.
   so the launcher stops refusing devices whose sample count is above the host's.
   ([e0d630b56](https://github.com/coffeegrind123/camoufox-free/commit/e0d630b56f62a5c941c0b4b20c7b5a7f4a16b35d), guard
   [webgl-emulated-limits.py](browser/tests/playwright/patches/webgl-emulated-limits.py))
+- **A Windows identity's failed links read as ANGLE's.** Every Windows
+  Firefox links WebGL through ANGLE, which refuses some programs in its own
+  words; on another host the driver's words (Mesa's) reached
+  `getProgramInfoLog()`. ANGLE's link checks now run first for a Windows
+  identity, in its order and text: 40 programs log as on stock Windows. The
+  sampler limit per stage holds for every identity (17 linked under a claim of
+  16), a Linux one refused in Mesa's words.
+  ([1e15a7656](https://github.com/coffeegrind123/camoufox-free/commit/1e15a7656c539212db47fee330136f35994405ab), guard
+  [webgl-links-as-angle.py](browser/tests/playwright/patches/webgl-links-as-angle.py))
 
 ### Kept here after upstream declined
 

@@ -1,0 +1,1066 @@
+diff --git a/dom/canvas/WebGLProgram.cpp b/dom/canvas/WebGLProgram.cpp
+index 107d962..77fbf1a 100644
+--- a/dom/canvas/WebGLProgram.cpp
++++ b/dom/canvas/WebGLProgram.cpp
+@@ -4,6 +4,10 @@
+ 
+ #include "WebGLProgram.h"
+ 
++#include <algorithm>
++#include <iterator>
++#include <set>
++
+ #include "GLContext.h"
+ #include "WebGLBuffer.h"
+ #include "WebGLContext.h"
+@@ -14,6 +18,9 @@
+ #include "WebGLValidateStrings.h"
+ #include "WebGLVertexArray.h"
+ #include "MaskConfig.hpp"
++// Camoufox: ANGLE's own std140/std430 encoder, built on every OS as part of
++// the shader translator (translator_gn), for ValidateLinkAsAngle.
++#include "../../third_party/angle/src/compiler/translator/blocklayout.h"
+ #include "mozilla/CheckedInt.h"
+ #include "mozilla/RefPtr.h"
+ #include "mozilla/dom/WebGL2RenderingContextBinding.h"
+@@ -825,6 +832,881 @@ void WebGLProgram::UniformBlockBinding(GLuint uniformBlockIndex,
+   uniformBlock.binding = &indexedBinding;
+ }
+ 
++// Camoufox: what ANGLE's front end checks when it links, for a Windows
++// identity. Every Windows Firefox links through ANGLE, which refuses some
++// programs with its own log before the driver sees them; on another host
++// the driver links them, or refuses them with its own log (Mesa's "error:
++// ..."), and a page reading getProgramInfoLog() learns the host. Measured on
++// stock Firefox 159 on Windows and on llvmpipe (camoufox context
++// partc-2026-12-02, linklog.html): the checks Firefox runs itself first
++// (CanLinkTo, the translator) read the same on both; these did not.
++//
++// Ported from ANGLE as Firefox 159 ships it (third_party/angle/src/libANGLE:
++// Program::linkAttributes, UniformLinker::flattenUniformsAndCheckCaps,
++// ValidateInterfaceBlocks, ValidateInstancelessGraphicsInterfaceBlocksPerShader,
++// LinkValidateProgramGlobalNames, ProgramExecutable::
++// linkValidateTransformFeedback), in ANGLE's order and with its text. ANGLE
++// sees the shaders Firefox's translator wrote, so it names variables by
++// their mapped (hashed) names, and each log line ends in a newline.
++struct AngleLinkCaps final {
++  uint32_t maxVertexAttribs = 0;
++  uint32_t maxVertexTextureUnits = 0;
++  uint32_t maxFragmentTextureUnits = 0;
++  uint32_t maxUniformBlockSize = 0;
++  uint32_t maxCombinedUniformBlocks = 0;
++  uint32_t maxTfInterleavedComponents = 0;
++  uint32_t maxTfSeparateComponents = 0;
++  uint32_t maxVaryingVectors = 0;
++};
++
++static uint32_t AttribRegisters(const GLenum type) {
++  switch (type) {
++    case LOCAL_GL_FLOAT_MAT2:
++    case LOCAL_GL_FLOAT_MAT2x3:
++    case LOCAL_GL_FLOAT_MAT2x4:
++      return 2;
++    case LOCAL_GL_FLOAT_MAT3:
++    case LOCAL_GL_FLOAT_MAT3x2:
++    case LOCAL_GL_FLOAT_MAT3x4:
++      return 3;
++    case LOCAL_GL_FLOAT_MAT4:
++    case LOCAL_GL_FLOAT_MAT4x2:
++    case LOCAL_GL_FLOAT_MAT4x3:
++      return 4;
++    default:
++      return 1;
++  }
++}
++
++static uint64_t ArrayElements(const sh::ShaderVariable& var) {
++  uint64_t count = 1;
++  for (const auto size : var.arraySizes) {
++    count *= size;
++  }
++  return count;
++}
++
++// Samplers in a uniform, one per array element, structs included.
++static uint64_t SamplerCount(const sh::ShaderVariable& var) {
++  uint64_t inner = 0;
++  if (SamplerBaseType(var.type)) {
++    inner = 1;
++  } else {
++    for (const auto& field : var.fields) {
++      inner += SamplerCount(field);
++    }
++  }
++  return inner * ArrayElements(var);
++}
++
++static size_t AngleBlockSize(const sh::InterfaceBlock& block) {
++  sh::Std140BlockEncoder std140;
++  sh::Std430BlockEncoder std430;
++  sh::BlockLayoutEncoder* const encoder =
++      block.layout == sh::BLOCKLAYOUT_STD430
++          ? static_cast<sh::BlockLayoutEncoder*>(&std430)
++          : static_cast<sh::BlockLayoutEncoder*>(&std140);
++  sh::BlockEncoderVisitor visitor("", "", encoder);
++  sh::TraverseShaderVariables(block.fields, false, &visitor);
++  return encoder->getCurrentOffset();
++}
++
++// A vertex output a transform feedback name captures, as ANGLE finds it
++// (FindOutputVaryingOrField) among the mapped names; null when none.
++static const sh::ShaderVariable* AngleTfVarying(
++    const std::vector<sh::Varying>& outputs, const std::string& name) {
++  for (const auto& varying : outputs) {
++    if (varying.mappedName == name) return &varying;
++    const auto dot = name.find('.');
++    if (varying.fields.empty() || dot == std::string::npos ||
++        name.substr(0, dot) != varying.mappedName) {
++      continue;
++    }
++    const auto fieldName = name.substr(dot + 1);
++    for (const auto& field : varying.fields) {
++      if (field.mappedName == fieldName) return &field;
++    }
++  }
++  return nullptr;
++}
++
++// MSVC STL's std::sort (stl/inc/algorithm, __msvc_heap_algorithms.hpp), which
++// ANGLE sorts varyings with on Windows. It is not stable, and which varying
++// a packing failure names depends on how it orders equal ones, so the order
++// is MSVC's, not this build's library's.
++namespace msvc_sort {
++constexpr ptrdiff_t kInsertionSortMax = 32;
++
++template <typename It, typename Pred>
++void InsertionSort(const It first, const It last, Pred pred) {
++  if (first == last) return;
++  for (It mid = first; ++mid != last;) {
++    It hole = mid;
++    auto val = std::move(*mid);
++    if (pred(val, *first)) {
++      std::move_backward(first, mid, ++hole);
++      *first = std::move(val);
++    } else {
++      for (It prev = hole; pred(val, *--prev); hole = prev) {
++        *hole = std::move(*prev);
++      }
++      *hole = std::move(val);
++    }
++  }
++}
++
++template <typename It, typename Pred>
++void Med3(It first, It mid, It last, Pred pred) {
++  if (pred(*mid, *first)) std::swap(*mid, *first);
++  if (pred(*last, *mid)) {
++    std::swap(*last, *mid);
++    if (pred(*mid, *first)) std::swap(*mid, *first);
++  }
++}
++
++template <typename It, typename Pred>
++void GuessMedian(It first, It mid, It last, Pred pred) {
++  const ptrdiff_t count = last - first;
++  if (40 < count) {
++    const ptrdiff_t step = (count + 1) >> 3;
++    const ptrdiff_t twoStep = step << 1;
++    Med3(first, first + step, first + twoStep, pred);
++    Med3(mid - step, mid, mid + step, pred);
++    Med3(last - twoStep, last - step, last, pred);
++    Med3(first + step, mid, last - step, pred);
++  } else {
++    Med3(first, mid, last, pred);
++  }
++}
++
++template <typename It, typename Pred>
++std::pair<It, It> PartitionByPivot(It first, It pfirst, It last, Pred pred) {
++  It plast = std::next(pfirst);
++  while (first < pfirst && !pred(*std::prev(pfirst), *pfirst) &&
++         !pred(*pfirst, *std::prev(pfirst))) {
++    --pfirst;
++  }
++  while (plast < last && !pred(*plast, *pfirst) && !pred(*pfirst, *plast)) {
++    ++plast;
++  }
++  It gfirst = plast;
++  It glast = pfirst;
++  for (;;) {
++    for (; gfirst < last; ++gfirst) {
++      if (pred(*pfirst, *gfirst)) {
++        continue;
++      } else if (pred(*gfirst, *pfirst)) {
++        break;
++      } else if (plast != gfirst) {
++        std::swap(*plast, *gfirst);
++        ++plast;
++      } else {
++        ++plast;
++      }
++    }
++    for (; first < glast; --glast) {
++      const It glastPrev = std::prev(glast);
++      if (pred(*glastPrev, *pfirst)) {
++        continue;
++      } else if (pred(*pfirst, *glastPrev)) {
++        break;
++      } else if (--pfirst != glastPrev) {
++        std::swap(*pfirst, *glastPrev);
++      }
++    }
++    if (glast == first && gfirst == last) {
++      return {pfirst, plast};
++    }
++    if (glast == first) {
++      if (plast != gfirst) std::swap(*pfirst, *plast);
++      ++plast;
++      std::swap(*pfirst, *gfirst);
++      ++pfirst;
++      ++gfirst;
++    } else if (gfirst == last) {
++      if (--glast != --pfirst) std::swap(*glast, *pfirst);
++      std::swap(*pfirst, *--plast);
++    } else {
++      std::swap(*gfirst, *--glast);
++      ++gfirst;
++    }
++  }
++}
++
++template <typename It, typename T, typename Pred>
++void PushHeapByIndex(It first, ptrdiff_t hole, ptrdiff_t top, T&& val, Pred pred) {
++  for (ptrdiff_t idx = (hole - 1) >> 1; top < hole && pred(*(first + idx), val);
++       idx = (hole - 1) >> 1) {
++    *(first + hole) = std::move(*(first + idx));
++    hole = idx;
++  }
++  *(first + hole) = std::forward<T>(val);
++}
++
++template <typename It, typename T, typename Pred>
++void PopHeapHoleByIndex(It first, ptrdiff_t hole, ptrdiff_t bottom, T&& val, Pred pred) {
++  const ptrdiff_t top = hole;
++  ptrdiff_t idx = hole;
++  const ptrdiff_t maxNonLeaf = (bottom - 1) >> 1;
++  while (idx < maxNonLeaf) {
++    idx = 2 * idx + 2;
++    if (pred(*(first + idx), *(first + (idx - 1)))) --idx;
++    *(first + hole) = std::move(*(first + idx));
++    hole = idx;
++  }
++  if (idx == maxNonLeaf && bottom % 2 == 0) {
++    *(first + hole) = std::move(*(first + (bottom - 1)));
++    hole = bottom - 1;
++  }
++  PushHeapByIndex(first, hole, top, std::forward<T>(val), pred);
++}
++
++template <typename It, typename Pred>
++void PopHeap(It first, It last, Pred pred) {
++  if (2 <= last - first) {
++    --last;
++    auto val = std::move(*last);
++    *last = std::move(*first);
++    PopHeapHoleByIndex(first, 0, last - first, std::move(val), pred);
++  }
++}
++
++template <typename It, typename Pred>
++void MakeHeap(It first, It last, Pred pred) {
++  const ptrdiff_t bottom = last - first;
++  for (ptrdiff_t hole = bottom >> 1; hole > 0;) {
++    --hole;
++    auto val = std::move(*(first + hole));
++    PopHeapHoleByIndex(first, hole, bottom, std::move(val), pred);
++  }
++}
++
++template <typename It, typename Pred>
++void SortUnchecked(It first, It last, ptrdiff_t ideal, Pred pred) {
++  for (;;) {
++    if (last - first <= kInsertionSortMax) {
++      InsertionSort(first, last, pred);
++      return;
++    }
++    if (ideal <= 0) {
++      MakeHeap(first, last, pred);
++      for (; last - first >= 2; --last) PopHeap(first, last, pred);
++      return;
++    }
++    const It mid = first + ((last - first) >> 1);
++    GuessMedian(first, mid, std::prev(last), pred);
++    const auto parts = PartitionByPivot(first, mid, last, pred);
++    ideal = (ideal >> 1) + (ideal >> 2);
++    if (parts.first - first < last - parts.second) {
++      SortUnchecked(first, parts.first, ideal, pred);
++      first = parts.second;
++    } else {
++      SortUnchecked(parts.second, last, ideal, pred);
++      last = parts.first;
++    }
++  }
++}
++
++template <typename It, typename Pred>
++void Sort(It first, It last, Pred pred) {
++  SortUnchecked(first, last, last - first, pred);
++}
++}  // namespace msvc_sort
++
++// ANGLE's packing order for a varying's type (gl::VariableSortOrder).
++static int AngleVaryingSortOrder(const GLenum type) {
++  switch (type) {
++    case LOCAL_GL_FLOAT_MAT4:
++    case LOCAL_GL_FLOAT_MAT2x4:
++    case LOCAL_GL_FLOAT_MAT3x4:
++    case LOCAL_GL_FLOAT_MAT4x2:
++    case LOCAL_GL_FLOAT_MAT4x3:
++      return 0;
++    case LOCAL_GL_FLOAT_MAT2:
++      return 1;
++    case LOCAL_GL_FLOAT_VEC4:
++    case LOCAL_GL_INT_VEC4:
++    case LOCAL_GL_BOOL_VEC4:
++    case LOCAL_GL_UNSIGNED_INT_VEC4:
++      return 2;
++    case LOCAL_GL_FLOAT_MAT3:
++    case LOCAL_GL_FLOAT_MAT2x3:
++    case LOCAL_GL_FLOAT_MAT3x2:
++      return 3;
++    case LOCAL_GL_FLOAT_VEC3:
++    case LOCAL_GL_INT_VEC3:
++    case LOCAL_GL_BOOL_VEC3:
++    case LOCAL_GL_UNSIGNED_INT_VEC3:
++      return 4;
++    case LOCAL_GL_FLOAT_VEC2:
++    case LOCAL_GL_INT_VEC2:
++    case LOCAL_GL_BOOL_VEC2:
++    case LOCAL_GL_UNSIGNED_INT_VEC2:
++      return 5;
++    case LOCAL_GL_FLOAT:
++    case LOCAL_GL_INT:
++    case LOCAL_GL_BOOL:
++    case LOCAL_GL_UNSIGNED_INT:
++      return 6;
++    default:
++      return 7;
++  }
++}
++
++// gl::CompareShaderVar: true if x packs before y.
++static bool AngleCompareShaderVar(const sh::ShaderVariable& x,
++                                  const sh::ShaderVariable& y) {
++  if (x.type == y.type) {
++    return x.getArraySizeProduct() > y.getArraySizeProduct();
++  }
++  if (x.type == LOCAL_GL_NONE) return false;
++  if (y.type == LOCAL_GL_NONE) return true;
++  return AngleVaryingSortOrder(x.type) < AngleVaryingSortOrder(y.type);
++}
++
++// Rows and columns a varying takes in the packing grid: a matCxR packs as C
++// rows of R (ANGLE packs the transposed type), anything else one row.
++static std::pair<uint32_t, uint32_t> AnglePackShape(const GLenum type) {
++  switch (type) {
++    case LOCAL_GL_FLOAT_MAT2: return {2, 2};
++    case LOCAL_GL_FLOAT_MAT3: return {3, 3};
++    case LOCAL_GL_FLOAT_MAT4: return {4, 4};
++    case LOCAL_GL_FLOAT_MAT2x3: return {2, 3};
++    case LOCAL_GL_FLOAT_MAT2x4: return {2, 4};
++    case LOCAL_GL_FLOAT_MAT3x2: return {3, 2};
++    case LOCAL_GL_FLOAT_MAT3x4: return {3, 4};
++    case LOCAL_GL_FLOAT_MAT4x2: return {4, 2};
++    case LOCAL_GL_FLOAT_MAT4x3: return {4, 3};
++    default: return {1, ElemTypeComponents(type)};
++  }
++}
++
++constexpr uint32_t kAngleInvalidIndex = UINT32_MAX;
++
++// gl::PackedVarying, for a vertex and a fragment shader.
++struct AnglePackedVarying final {
++  const sh::ShaderVariable* front = nullptr;  // the vertex shader's output
++  const sh::ShaderVariable* back = nullptr;   // the fragment shader's input
++  std::string frontParent;
++  std::string backParent;
++  uint32_t arrayIndex = kAngleInvalidIndex;
++  bool isTransformFeedback = false;
++  uint32_t fieldIndex = 0;
++  uint32_t secondaryFieldIndex = 0;
++
++  const sh::ShaderVariable& Var() const { return front ? *front : *back; }
++  bool IsStructField() const {
++    return front ? !frontParent.empty() : !backParent.empty();
++  }
++  bool IsTfArrayElement() const {
++    return isTransformFeedback && arrayIndex != kAngleInvalidIndex;
++  }
++  const std::string& ParentName() const { return front ? frontParent : backParent; }
++  uint32_t ElementCount() const {
++    const auto& sizes = front ? front->arraySizes : back->arraySizes;
++    return sizes.empty() ? 1u : sizes.back();
++  }
++  std::string FullName(const bool frontStage) const {
++    std::string name;
++    if (IsStructField()) name += (frontStage ? frontParent : backParent) + ".";
++    name += (frontStage ? front : back)->mappedName;
++    if (arrayIndex != kAngleInvalidIndex) name += "[" + std::to_string(arrayIndex) + "]";
++    return name;
++  }
++};
++
++// gl::ComparePackedVarying.
++static bool AngleComparePackedVarying(const AnglePackedVarying& x,
++                                      const AnglePackedVarying& y) {
++  sh::ShaderVariable vx, vy;
++  const sh::ShaderVariable* px = &x.Var();
++  const sh::ShaderVariable* py = &y.Var();
++  if (x.IsTfArrayElement()) {
++    vx = *px;
++    vx.arraySizes.clear();
++    px = &vx;
++  }
++  if (y.IsTfArrayElement()) {
++    vy = *py;
++    vy.arraySizes.clear();
++    py = &vy;
++  }
++  if (x.IsStructField() != y.IsStructField()) return x.IsStructField();
++  if (x.IsStructField() && x.ParentName() != y.ParentName()) {
++    return x.ParentName() < y.ParentName();
++  }
++  if (!x.IsTfArrayElement() && !y.IsTfArrayElement() && x.arrayIndex != y.arrayIndex) {
++    return x.arrayIndex < y.arrayIndex;
++  }
++  if (x.fieldIndex != y.fieldIndex) return x.fieldIndex < y.fieldIndex;
++  if (x.secondaryFieldIndex != y.secondaryFieldIndex) {
++    return x.secondaryFieldIndex < y.secondaryFieldIndex;
++  }
++  return AngleCompareShaderVar(*px, *py);
++}
++
++// gl::VaryingPacking::collectAndPackUserVaryings for a vertex and a
++// fragment shader, in WebGL's relaxed mode (measured: Windows Firefox packs
++// a mat2 in two columns). Returns the name of the varying that does not
++// fit, or nothing.
++static Maybe<std::string> AnglePackVaryings(
++    const std::vector<sh::ShaderVariable>& vertexOutputs,
++    std::vector<sh::ShaderVariable> fragmentInputs,
++    const std::vector<std::string>& tfNames, const uint32_t maxVaryingVectors) {
++  // ANGLE sorts a fragment shader's inputs when it compiles it.
++  msvc_sort::Sort(fragmentInputs.begin(), fragmentInputs.end(), AngleCompareShaderVar);
++
++  struct Ref {
++    const sh::ShaderVariable* front = nullptr;
++    const sh::ShaderVariable* back = nullptr;
++  };
++  std::vector<Ref> merged;
++  for (const auto& out : vertexOutputs) merged.push_back({&out, nullptr});
++  for (const auto& in : fragmentInputs) {
++    bool found = false;
++    for (auto& ref : merged) {
++      if (!ref.front) continue;
++      const bool match =
++          (in.location != -1 && in.location == ref.front->location) ||
++          (in.mappedName == ref.front->mappedName && in.location == ref.front->location);
++      if (match) {
++        ref.back = &in;
++        found = true;
++        break;
++      }
++    }
++    if (!found) merged.push_back({nullptr, &in});
++  }
++
++  std::vector<AnglePackedVarying> packed;
++  std::set<std::string> frontNames, backNames;
++  const auto collectUser = [&](const Ref& ref) {
++    AnglePackedVarying varying;
++    varying.front = ref.front;
++    varying.back = ref.back;
++    packed.push_back(varying);
++    if (ref.front && !ref.front->isBuiltIn()) frontNames.insert(varying.FullName(true));
++    if (ref.back && !ref.back->isBuiltIn()) backNames.insert(varying.FullName(false));
++  };
++  const auto collectField = [&](const Ref& ref, uint32_t arrayIndex, uint32_t fieldIndex,
++                                uint32_t secondaryFieldIndex) {
++    AnglePackedVarying varying;
++    const sh::ShaderVariable* frontField =
++        ref.front ? &ref.front->fields[fieldIndex] : nullptr;
++    const sh::ShaderVariable* backField = ref.back ? &ref.back->fields[fieldIndex] : nullptr;
++    if (secondaryFieldIndex != kAngleInvalidIndex) {
++      frontField = frontField ? &frontField->fields[secondaryFieldIndex] : nullptr;
++      backField = backField ? &backField->fields[secondaryFieldIndex] : nullptr;
++    }
++    varying.front = frontField;
++    varying.back = backField;
++    if (ref.front) varying.frontParent = ref.front->mappedName;
++    if (ref.back) varying.backParent = ref.back->mappedName;
++    varying.arrayIndex = arrayIndex;
++    varying.fieldIndex = fieldIndex;
++    varying.secondaryFieldIndex =
++        secondaryFieldIndex == kAngleInvalidIndex ? 0 : secondaryFieldIndex;
++    packed.push_back(varying);
++    if (ref.front) frontNames.insert(varying.FullName(true));
++    if (ref.back) backNames.insert(varying.FullName(false));
++  };
++
++  for (const auto& ref : merged) {
++    const auto* const input = ref.front;
++    const auto* const output = ref.back;
++    const bool activeBuiltIn = (input && input->isBuiltIn() && input->active) ||
++                               (output && output->isBuiltIn() && output->active);
++    const bool matched = input && output && output->staticUse;
++    if (matched || activeBuiltIn) {
++      const auto& varying = output ? *output : *input;
++      if (varying.name != "gl_Position") {
++        if (!varying.isStruct()) {
++          collectUser(ref);
++          continue;
++        }
++        const auto& arraySizes = (input ? input : output)->arraySizes;
++        const uint32_t arraySize = arraySizes.empty() ? 1 : arraySizes[0];
++        for (uint32_t arrayIndex = 0; arrayIndex < arraySize; ++arrayIndex) {
++          const uint32_t effective = arraySizes.empty() ? kAngleInvalidIndex : arrayIndex;
++          for (uint32_t field = 0; field < varying.fields.size(); ++field) {
++            const auto& fieldVarying = varying.fields[field];
++            if (fieldVarying.name == "gl_Position") continue;
++            if (!fieldVarying.isStruct()) {
++              collectField(ref, effective, field, kAngleInvalidIndex);
++              continue;
++            }
++            const uint32_t repeats =
++                fieldVarying.isArray() ? fieldVarying.arraySizes[0] : 1;
++            for (uint32_t r = 0; r < repeats; ++r) {
++              for (uint32_t nested = 0; nested < fieldVarying.fields.size(); ++nested) {
++                collectField(ref, effective, field, nested);
++              }
++            }
++          }
++        }
++        if (input) frontNames.insert(input->mappedName);
++        if (output) backNames.insert(output->mappedName);
++        continue;
++      }
++    }
++    if (!input) continue;
++    // Captured varyings are packed even when the fragment shader does not
++    // read them (collectTFVarying; arrays were refused before this).
++    for (const auto& tfName : tfNames) {
++      if (frontNames.count(tfName)) continue;
++      if (input->isStruct()) {
++        const sh::ShaderVariable* field = nullptr;
++        uint32_t fieldIndex = 0;
++        const auto dot = tfName.find('.');
++        if (dot != std::string::npos && tfName.substr(0, dot) == input->mappedName) {
++          for (uint32_t i = 0; i < input->fields.size(); ++i) {
++            if (input->fields[i].mappedName == tfName.substr(dot + 1)) {
++              field = &input->fields[i];
++              fieldIndex = i;
++              break;
++            }
++          }
++        }
++        if (!field) continue;
++        AnglePackedVarying varying;
++        varying.front = field;
++        varying.frontParent = input->mappedName;
++        varying.fieldIndex = fieldIndex;
++        packed.push_back(varying);
++        frontNames.insert(tfName);
++        frontNames.insert(input->mappedName);
++      } else if (tfName == input->mappedName && tfName.compare(0, 3, "gl_") != 0) {
++        AnglePackedVarying varying;
++        varying.front = input;
++        varying.isTransformFeedback = true;
++        packed.push_back(varying);
++        frontNames.insert(tfName);
++      }
++    }
++  }
++
++  msvc_sort::Sort(packed.begin(), packed.end(), AngleComparePackedVarying);
++
++  // VaryingPacking::packVaryingIntoRegisterMap, ANGLE_RELAXED.
++  std::vector<std::array<bool, 4>> grid(maxVaryingVectors, {false, false, false, false});
++  const auto rangeFree = [&](uint32_t row, uint32_t column, uint32_t rows, uint32_t columns) {
++    for (uint32_t r = 0; r < rows; ++r) {
++      for (uint32_t c = 0; c < columns; ++c) {
++        if (grid[row + r][column + c]) return false;
++      }
++    }
++    return true;
++  };
++  const auto fill = [&](uint32_t row, uint32_t column, uint32_t rows, uint32_t columns) {
++    for (uint32_t r = 0; r < rows; ++r) {
++      for (uint32_t c = 0; c < columns; ++c) grid[row + r][column + c] = true;
++    }
++  };
++  for (const auto& varying : packed) {
++    const auto [shapeRows, columns] = AnglePackShape(varying.Var().type);
++    const uint32_t rows =
++        shapeRows * (varying.IsTfArrayElement() ? 1 : varying.ElementCount());
++    bool placed = false;
++    if (rows <= maxVaryingVectors && columns >= 2 && columns <= 4) {
++      for (uint32_t row = 0; row <= maxVaryingVectors - rows && !placed; ++row) {
++        if (rangeFree(row, 0, rows, columns)) {
++          fill(row, 0, rows, columns);
++          placed = true;
++        }
++      }
++      if (!placed && columns == 2) {
++        for (uint32_t r = maxVaryingVectors - rows + 1; r-- >= 1 && !placed;) {
++          if (rangeFree(r, 2, rows, 2)) {
++            fill(r, 2, rows, 2);
++            placed = true;
++          }
++        }
++      }
++    } else if (rows <= maxVaryingVectors && columns == 1) {
++      std::array<uint32_t, 4> contiguous = {}, best = {}, total = {};
++      for (uint32_t row = 0; row < maxVaryingVectors; ++row) {
++        for (uint32_t c = 0; c < 4; ++c) {
++          if (grid[row][c]) {
++            contiguous[c] = 0;
++          } else {
++            contiguous[c]++;
++            total[c]++;
++            best[c] = std::max(best[c], contiguous[c]);
++          }
++        }
++      }
++      uint32_t bestColumn = 0;
++      for (uint32_t c = 1; c < 4; ++c) {
++        if (best[c] >= rows && (best[bestColumn] < rows || total[c] < total[bestColumn])) {
++          bestColumn = c;
++        }
++      }
++      if (best[bestColumn] >= rows) {
++        for (uint32_t row = 0; row + rows <= maxVaryingVectors && !placed; ++row) {
++          if (rangeFree(row, bestColumn, rows, 1)) {
++            fill(row, bestColumn, rows, 1);
++            placed = true;
++          }
++        }
++      }
++    }
++    if (!placed) {
++      return Some(varying.FullName(varying.front != nullptr));
++    }
++  }
++  return Nothing();
++}
++
++static bool ValidateLinkAsAngle(
++    const webgl::ShaderValidatorResults& vert,
++    const webgl::ShaderValidatorResults& frag,
++    const std::map<std::string, GLuint>& boundAttribLocs,
++    const std::vector<std::string>& tfNames, const GLenum tfBufferMode,
++    const AngleLinkCaps& caps, std::string* const out_log) {
++  // Attributes (Program::linkAttributes): GLSL ES 3.00 checks every declared
++  // one, 1.00 the active ones. A bound or layout location is placed first;
++  // the rest take the first free run of registers.
++  {
++    const bool allDeclared = vert.mShaderVersion >= 300;
++    const uint32_t maxAttribs = caps.maxVertexAttribs;
++    std::vector<const sh::ShaderVariable*> usedAt(maxAttribs, nullptr);
++    std::vector<std::pair<const sh::ShaderVariable*, int>> placed;
++    for (const auto& attrib : vert.mAttributes) {
++      if (!allDeclared && !attrib.active) continue;
++      int location = attrib.location;
++      if (location == -1) {
++        const auto itr = boundAttribLocs.find(attrib.name);
++        if (itr != boundAttribLocs.end()) location = int(itr->second);
++      }
++      placed.push_back({&attrib, location});
++      if (location < 0) continue;
++
++      const uint32_t regs = AttribRegisters(attrib.type);
++      if (uint64_t(regs) + uint32_t(location) > maxAttribs) {
++        *out_log = "Attribute (" + attrib.mappedName + ") at location " +
++                   std::to_string(location) + " is too big to fit\n";
++        return false;
++      }
++      for (uint32_t reg = 0; reg < regs; reg++) {
++        const uint32_t regLocation = uint32_t(location) + reg;
++        if (const auto* const linked = usedAt[regLocation]) {
++          *out_log = "Attribute '" + attrib.mappedName +
++                     "' aliases attribute '" + linked->mappedName +
++                     "' at location " + std::to_string(regLocation) + "\n";
++          return false;
++        }
++        usedAt[regLocation] = &attrib;
++      }
++    }
++    for (const auto& [attrib, location] : placed) {
++      if (location != -1 || attrib->isBuiltIn()) continue;
++      const uint32_t regs = AttribRegisters(attrib->type);
++      bool fits = false;
++      for (uint32_t first = 0; first + regs <= maxAttribs && !fits; first++) {
++        fits = true;
++        for (uint32_t reg = 0; reg < regs; reg++) {
++          fits &= !usedAt[first + reg];
++        }
++        if (!fits) continue;
++        for (uint32_t reg = 0; reg < regs; reg++) {
++          usedAt[first + reg] = attrib;
++        }
++      }
++      if (!fits) {
++        *out_log = "Too many attributes (" + attrib->mappedName + ")\n";
++        return false;
++      }
++    }
++  }
++
++  // Samplers per stage (UniformLinker::flattenUniformsAndCheckCapsForShader).
++  // ANGLE has no combined texture unit check at link.
++  const auto checkSamplers = [&](const webgl::ShaderValidatorResults& shader,
++                                 const char* const stage, const char* const limitName,
++                                 const uint32_t limit) {
++    uint64_t samplers = 0;
++    for (const auto& uniform : shader.mUniforms) {
++      if (uniform.active) samplers += SamplerCount(uniform);
++    }
++    if (samplers <= limit) return true;
++    *out_log = std::string(stage) + " shader texture image units count exceeds " +
++               limitName + "(" + std::to_string(limit) + ")\n";
++    return false;
++  };
++  if (!checkSamplers(vert, "VERTEX", "MAX_VERTEX_TEXTURE_IMAGE_UNITS",
++                     caps.maxVertexTextureUnits) ||
++      !checkSamplers(frag, "FRAGMENT", "MAX_TEXTURE_IMAGE_UNITS",
++                     caps.maxFragmentTextureUnits)) {
++    return false;
++  }
++
++  // Uniform blocks (ValidateInterfaceBlocks, then the combined count, then
++  // ValidateInstancelessGraphicsInterfaceBlocksPerShader). Per-stage counts
++  // the translator already refused.
++  const std::array<std::pair<const webgl::ShaderValidatorResults*, const char*>, 2>
++      stages = {{{&vert, "VERTEX"}, {&frag, "FRAGMENT"}}};
++  uint64_t combinedBlocks = 0;
++  for (const auto& [shader, stage] : stages) {
++    for (const auto& block : shader->mInterfaceBlocks) {
++      if (block.blockType != sh::BlockType::kBlockUniform || !block.active) {
++        continue;
++      }
++      combinedBlocks += std::max(block.arraySize, 1u);
++      if (caps.maxUniformBlockSize &&
++          AngleBlockSize(block) > caps.maxUniformBlockSize) {
++        *out_log = "Size of uniform block " + block.mappedName + " in " +
++                   stage + " shader exceeds GL_MAX_UNIFORM_BLOCK_SIZE (" +
++                   std::to_string(caps.maxUniformBlockSize) + ")\n";
++        return false;
++      }
++    }
++  }
++  if (caps.maxCombinedUniformBlocks &&
++      combinedBlocks > caps.maxCombinedUniformBlocks) {
++    *out_log =
++        "The sum of the number of active uniform blocks exceeds "
++        "MAX_COMBINED_UNIFORM_BLOCKS (" +
++        std::to_string(caps.maxCombinedUniformBlocks) + ").\n";
++    return false;
++  }
++  {
++    // ANGLE names the later block first, beside the earlier block's stage.
++    std::map<std::string, std::pair<const char*, const sh::InterfaceBlock*>>
++        instanceless;
++    for (const auto& [shader, stage] : stages) {
++      for (const auto& block : shader->mInterfaceBlocks) {
++        if (block.blockType != sh::BlockType::kBlockUniform ||
++            !block.instanceName.empty()) {
++          continue;
++        }
++        for (const auto& field : block.fields) {
++          const auto itr = instanceless.find(field.mappedName);
++          if (itr == instanceless.end()) {
++            instanceless[field.mappedName] = {stage, &block};
++            continue;
++          }
++          const auto& [earlierStage, earlier] = itr->second;
++          if (block.mappedName != earlier->mappedName) {
++            *out_log = "Ambiguous field '" + field.mappedName + "' in blocks '" +
++                       block.mappedName + "' (" + earlierStage +
++                       " shader) and '" + earlier->mappedName + "' (" + stage +
++                       " shader) which don't have instance names.\n";
++            return false;
++          }
++        }
++      }
++    }
++  }
++
++  // Names (LinkValidateProgramGlobalNames): a default-block uniform and an
++  // instanceless block's field may not share a name across the program.
++  {
++    std::set<std::string> uniforms;
++    std::map<std::string, std::vector<std::pair<const sh::InterfaceBlock*,
++                                                const sh::ShaderVariable*>>>
++        blockFields;
++    for (const auto& [shader, stage] : stages) {
++      for (const auto& uniform : shader->mUniforms) {
++        uniforms.insert(uniform.mappedName);
++      }
++      for (const auto& block : shader->mInterfaceBlocks) {
++        if (block.blockType != sh::BlockType::kBlockUniform ||
++            !block.instanceName.empty()) {
++          continue;
++        }
++        for (const auto& field : block.fields) {
++          auto& seen = blockFields[field.mappedName];
++          for (const auto& [otherBlock, otherField] : seen) {
++            if (block.isSameInterfaceBlockAtLinkTime(*otherBlock)) continue;
++            if (field.type == otherField->type &&
++                field.precision == otherField->precision) {
++              *out_log =
++                  "Name conflicts between uniform block field names: " +
++                  field.mappedName + "\n";
++              return false;
++            }
++          }
++          seen.push_back({&block, &field});
++        }
++      }
++    }
++    for (const auto& entry : blockFields) {
++      if (uniforms.count(entry.first)) {
++        *out_log = "Name conflicts between a uniform and a uniform block field: " +
++                   entry.first + "\n";
++        return false;
++      }
++    }
++  }
++
++  // Transform feedback (ProgramExecutable::linkValidateTransformFeedback,
++  // ES 3.0), on the names Firefox passes the driver; then the varyings are
++  // packed (ProgramExecutable::linkMergedVaryings).
++  {
++    std::set<std::string> unique;
++    for (const auto& name : tfNames) {
++      if (name.find('[') != std::string::npos) {
++        *out_log = "Capture of array elements is undefined and not supported.\n";
++        return false;
++      }
++      if (!unique.insert(name).second) {
++        *out_log =
++            "Two transform feedback varyings specify the same output "
++            "variable (" +
++            name + ").\n";
++        return false;
++      }
++    }
++  }
++  const bool separate = tfBufferMode == LOCAL_GL_SEPARATE_ATTRIBS;
++  uint64_t totalComponents = 0;
++  for (const auto& name : tfNames) {
++    const auto* const var = AngleTfVarying(vert.mVaryings, name);
++    if (!var) {
++      // A built-in the translator does not list is the driver's to judge.
++      if (name.rfind("gl_", 0) == 0) continue;
++      *out_log = "Transform feedback varying " + name +
++                 " does not exist in the vertex shader.\n";
++      return false;
++    }
++    if (var->isStruct()) {
++      *out_log = "Struct cannot be captured directly (" + name + ").\n";
++      return false;
++    }
++    if (var->isArray()) {
++      *out_log = "Capture of arrays is undefined and not supported.\n";
++      return false;
++    }
++    const uint64_t components = ElemTypeComponents(var->type);
++    if (separate && caps.maxTfSeparateComponents &&
++        components > caps.maxTfSeparateComponents) {
++      *out_log = "Transform feedback varying " + name + " components (" +
++                 std::to_string(components) +
++                 ") exceed the maximum separate components (" +
++                 std::to_string(caps.maxTfSeparateComponents) + ").\n";
++      return false;
++    }
++    totalComponents += components;
++    if (!separate && caps.maxTfInterleavedComponents &&
++        totalComponents > caps.maxTfInterleavedComponents) {
++      *out_log = "Transform feedback varying total components (" +
++                 std::to_string(totalComponents) +
++                 ") exceed the maximum interleaved components (" +
++                 std::to_string(caps.maxTfInterleavedComponents) + ").\n";
++      return false;
++    }
++  }
++
++  if (caps.maxVaryingVectors) {
++    if (const auto unpacked = AnglePackVaryings(vert.mVaryings, frag.mVaryings, tfNames,
++                                                caps.maxVaryingVectors)) {
++      *out_log = "Could not pack varying " + *unpacked + "\n";
++      return false;
++    }
++  }
++  return true;
++}
++
+ bool WebGLProgram::ValidateForLink() {
+   const auto AppendCompileLog = [&](const WebGLShader* const shader) {
+     if (!shader) {
+@@ -855,6 +1737,74 @@ bool WebGLProgram::ValidateForLink() {
+     return false;
+   }
+ 
++  // Camoufox: a Windows identity's link is refused, and logged, as ANGLE
++  // refuses it, before the host's driver (or the Mesa check below) sees it.
++  const auto& claimed = mContext->mClaimed;
++  if (claimed.claimedOs == uint8_t(MaskConfig::SpoofedOS::Windows)) {
++    gl::GLContext* const hostGl = mContext->gl;
++    const auto driverLimit = [&](const GLenum pname) {
++      GLuint value = 0;
++      hostGl->GetUIntegerv(pname, &value);
++      return value;
++    };
++    AngleLinkCaps caps;
++    caps.maxVertexAttribs = mContext->Limits().maxVertexAttribs;
++    caps.maxVertexTextureUnits = mContext->mGLMaxVertexTextureImageUnits;
++    caps.maxFragmentTextureUnits = mContext->mGLMaxFragmentTextureImageUnits;
++    caps.maxVaryingVectors = claimed.maxVaryingVectors
++                                 ? claimed.maxVaryingVectors
++                                 : driverLimit(LOCAL_GL_MAX_VARYING_VECTORS);
++    std::vector<std::string> tfNames;
++    if (mContext->IsWebGL2()) {
++      caps.maxUniformBlockSize = claimed.maxUniformBlockSize;
++      caps.maxCombinedUniformBlocks = claimed.maxCombinedUniformBlocks;
++      caps.maxTfInterleavedComponents =
++          claimed.maxTfInterleavedComponents
++              ? claimed.maxTfInterleavedComponents
++              : driverLimit(LOCAL_GL_MAX_TRANSFORM_FEEDBACK_INTERLEAVED_COMPONENTS);
++      caps.maxTfSeparateComponents =
++          claimed.maxTfSeparateComponents
++              ? claimed.maxTfSeparateComponents
++              : driverLimit(LOCAL_GL_MAX_TRANSFORM_FEEDBACK_SEPARATE_COMPONENTS);
++      mVertShader->MapTransformFeedbackVaryings(
++          mNextLink_TransformFeedbackVaryings, &tfNames);
++    }
++    std::string angleLog;
++    if (!ValidateLinkAsAngle(vertInfo, fragInfo, mNextLink_BoundAttribLocs,
++                             tfNames, mNextLink_TransformFeedbackBufferMode,
++                             caps, &angleLog)) {
++      mLinkLog = std::move(angleLog);
++      return false;
++    }
++  } else if (claimed.claimedOs) {
++    // Camoufox: samplers per stage, which the translator does not count and
++    // the host's driver refuses only past its own limit (llvmpipe takes 32;
++    // recorded devices claim 16). A Linux identity is refused in Mesa's
++    // linker's words, which every Mesa driver shares; macOS's are unmeasured.
++    const bool claimsMesa =
++        claimed.claimedOs == uint8_t(MaskConfig::SpoofedOS::Linux);
++    const auto checkSamplers = [&](const webgl::ShaderValidatorResults& shader,
++                                   const char* const stage,
++                                   const uint32_t limit) {
++      uint64_t samplers = 0;
++      for (const auto& uniform : shader.mUniforms) {
++        if (uniform.active) samplers += SamplerCount(uniform);
++      }
++      if (samplers <= limit) return true;
++      mLinkLog = claimsMesa ? std::string("error: Too many ") + stage +
++                                  " shader texture samplers\n"
++                            : std::string("Too many ") + stage +
++                                  " shader texture samplers.";
++      return false;
++    };
++    if (!checkSamplers(vertInfo, "vertex",
++                       mContext->mGLMaxVertexTextureImageUnits) ||
++        !checkSamplers(fragInfo, "fragment",
++                       mContext->mGLMaxFragmentTextureImageUnits)) {
++      return false;
++    }
++  }
++
+   const auto& gl = mContext->gl;
+ 
+   if (gl->WorkAroundDriverBugs() && mContext->mIsMesa) {
+@@ -1078,9 +2028,9 @@ bool WebGLProgram::ValidateAfterTentativeLink(
+   }
+ 
+   // Camoufox: the limits the context's identity claims (webgl::ClaimedLimits).
++  // A Windows identity's program met them before the driver linked
++  // (ValidateLinkAsAngle); these hold every other identity to them.
+   const auto& claimed = mContext->mClaimed;
+-  const bool claimsAngle =
+-      claimed.claimedOs == uint8_t(MaskConfig::SpoofedOS::Windows);
+ 
+   // Forbid too many components for specified buffer mode
+   const auto& activeTfVaryings = linkInfo->active.activeTfVaryings;
+@@ -1122,35 +2072,13 @@ bool WebGLProgram::ValidateAfterTentativeLink(
+       maxComponentsPerIndex = claimedComponents;
+     }
+ 
+-    // Camoufox: ANGLE, which every Windows Firefox links through, refuses to
+-    // capture an array, or an element of one, in a WebGL 2 context
+-    // (ProgramExecutable::linkValidateTransformFeedback, ES 3.0); a host
+-    // driver captures it. The vertex shader's own declaration says which
+-    // varyings are arrays, a one-element one included.
+-    const auto capturesArray = [&](const std::string& requested) {
+-      if (requested.find('[') != std::string::npos) return true;
+-      if (!mVertShader) return false;
+-      for (const auto& varying : mVertShader->CompileResults()->mVaryings) {
+-        if (varying.name == requested) return varying.isArray();
+-      }
+-      return false;
+-    };
+-
+     std::vector<size_t> componentsPerVert;
+-    for (size_t i = 0; i < activeTfVaryings.size(); i++) {
+-      const auto& cur = activeTfVaryings[i];
+-      // ANGLE names a varying as the page requested it.
+-      const auto& requested = mNextLink_TransformFeedbackVaryings[i];
++    for (const auto& cur : activeTfVaryings) {
+       if (componentsPerVert.empty() ||
+           linkInfo->transformFeedbackBufferMode == LOCAL_GL_SEPARATE_ATTRIBS) {
+         componentsPerVert.push_back(0);
+       }
+ 
+-      if (claimsAngle && capturesArray(requested)) {
+-        *out_linkLog = "Capture of arrays is undefined and not supported.\n";
+-        return false;
+-      }
+-
+       size_t varyingComponents = ElemTypeComponents(cur.elemType);
+       MOZ_ASSERT(varyingComponents);
+       varyingComponents *= cur.elemCount;
+@@ -1159,23 +2087,6 @@ bool WebGLProgram::ValidateAfterTentativeLink(
+       totalComponentsForIndex += varyingComponents;
+ 
+       if (totalComponentsForIndex > maxComponentsPerIndex) {
+-        // Camoufox: a Windows identity's link fails with ANGLE's log.
+-        if (claimsAngle) {
+-          *out_linkLog =
+-              separate
+-                  ? nsPrintfCString(
+-                        "Transform feedback varying %s components (%zu)"
+-                        " exceed the maximum separate components (%u).\n",
+-                        requested.c_str(), totalComponentsForIndex,
+-                        maxComponentsPerIndex)
+-                        .get()
+-                  : nsPrintfCString(
+-                        "Transform feedback varying total components (%zu)"
+-                        " exceed the maximum interleaved components (%u).\n",
+-                        totalComponentsForIndex, maxComponentsPerIndex)
+-                        .get();
+-          return false;
+-        }
+         *out_linkLog = nsPrintfCString(
+                            "Transform feedback varying \"%s\""
+                            " pushed `componentsForIndex` over the"
+@@ -1215,8 +2126,8 @@ bool WebGLProgram::ValidateAfterTentativeLink(
+       *out_linkLog =
+           nsPrintfCString(
+               "The sum of the number of active uniform blocks exceeds"
+-              " MAX_COMBINED_UNIFORM_BLOCKS (%u).%s",
+-              claimed.maxCombinedUniformBlocks, claimsAngle ? "\n" : "")
++              " MAX_COMBINED_UNIFORM_BLOCKS (%u).",
++              claimed.maxCombinedUniformBlocks)
+               .get();
+       return false;
+     }
