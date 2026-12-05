@@ -349,9 +349,21 @@ appropriate.
   `getProgramInfoLog()`. ANGLE's link checks now run first for a Windows
   identity, in its order and text: 40 programs log as on stock Windows. The
   sampler limit per stage holds for every identity (17 linked under a claim of
-  16), a Linux one refused in Mesa's words.
-  ([1e15a7656](https://github.com/coffeegrind123/camoufox-free/commit/1e15a7656c539212db47fee330136f35994405ab), guard
+  16), a Linux one refused in Mesa's words. Varyings are packed as ANGLE packs
+  them, so a program that fits the host's rows but not Windows' 30 is refused
+  with ANGLE's message, naming the varying ANGLE's sort names.
+  ([1e15a7656](https://github.com/coffeegrind123/camoufox-free/commit/1e15a7656c539212db47fee330136f35994405ab), [cedc1ab49](https://github.com/coffeegrind123/camoufox-free/commit/cedc1ab4931ef63fb0929987d01cc5e7dc0f7236), guard
   [webgl-links-as-angle.py](browser/tests/playwright/patches/webgl-links-as-angle.py))
+- **WebGL captures as much transform feedback as the claimed device.** Mesa's
+  llvmpipe takes 64 interleaved components; recorded Windows devices capture
+  120 and Linux ones up to 128, so on a host rendering WebGL in software their
+  programs failed to link. The Linux x86_64 build ships a llvmpipe built to
+  take 128 (release asset `mesa-llvmpipe-26.3.1-cf2`, Mesa 26.3.1 with one
+  patch), and the launcher loads it only where the host renders in software.
+  Captured values match stock Windows Firefox component for component.
+  ([fec1827b4](https://github.com/coffeegrind123/camoufox-free/commit/fec1827b44cbcf22305e3c05e467d435d44975da), [bec6a1514](https://github.com/coffeegrind123/camoufox-free/commit/bec6a15146a4b75a8274796baf4b8d842b227a71), [d600da5e7](https://github.com/coffeegrind123/camoufox-free/commit/d600da5e7c655f7a5a324515d8d658d4e3da0c15), [ad9978dcc](https://github.com/coffeegrind123/camoufox-free/commit/ad9978dcc8c51ecbc72fece3de153485eca3b8c1), [afa6c52e7](https://github.com/coffeegrind123/camoufox-free/commit/afa6c52e7e3275e24b3095fb3c65183dc4c521b6), guard
+  [webgl-transform-feedback-capacity.py](browser/tests/playwright/patches/webgl-transform-feedback-capacity.py);
+  loader in [camoucore#21](https://github.com/coffeegrind123/camoucore/pull/21))
 
 ### Kept here after upstream declined
 

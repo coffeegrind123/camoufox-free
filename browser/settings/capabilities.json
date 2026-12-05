@@ -1,4 +1,5 @@
 {
   "armEmulation": "fast",
-  "webglEmulatedLimits": ["MAX_SAMPLES"]
+  "webglEmulatedLimits": ["MAX_SAMPLES"],
+  "softwareGl": {"lib": "mesa/lib", "dri": "mesa/lib/dri"}
 }

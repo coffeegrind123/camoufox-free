@@ -1,0 +1,19 @@
+--- a/src/gallium/drivers/llvmpipe/lp_screen.c
++++ b/src/gallium/drivers/llvmpipe/lp_screen.c
+@@ -260,8 +260,15 @@
+    caps->max_texel_offset = 31;
+    caps->conditional_render = true;
+    caps->texture_barrier = true;
++   /* Camoufox: every output gallium's stream output state holds
++    * (PIPE_MAX_SO_OUTPUTS), as asahi and panfrost report, instead of 64.
++    * Windows devices capture 120 interleaved components and Linux ones up
++    * to 128; at 64 the link of a program a recorded device captures
++    * failed here. The draw module writes each output at its own offset
++    * and stride, so nothing below depends on the old value.
++    */
+    caps->max_stream_output_separate_components =
+-   caps->max_stream_output_interleaved_components = 16*4;
++   caps->max_stream_output_interleaved_components = PIPE_MAX_SO_OUTPUTS;
+    caps->max_geometry_output_vertices =
+    caps->max_geometry_total_output_components = 1024;
+    caps->max_vertex_streams = 4;
