@@ -232,7 +232,7 @@ The Linux x86_64 build ships its own llvmpipe that takes 128
 (`PIPE_MAX_SO_OUTPUTS`, gallium's own ceiling), built from Mesa 26.3.1 with
 one patch (`browser/mesa/llvmpipe-xfb-components.patch`) by
 `.github/workflows/mesa.yml` and published as the release asset
-`mesa-llvmpipe-26.3.1-cf1`. The package stages it as `mesa/`, and
+`mesa-llvmpipe-26.3.1-cf2`. The package stages it as `mesa/`, and
 `capabilities.json` says where (`softwareGl`). The launcher points
 `LD_LIBRARY_PATH` and `LIBGL_DRIVERS_PATH` at it only when the host's own
 WebGL is llvmpipe, before its probes, so a host with a GPU renders as before.

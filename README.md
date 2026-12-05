@@ -358,7 +358,7 @@ appropriate.
   llvmpipe takes 64 interleaved components; recorded Windows devices capture
   120 and Linux ones up to 128, so on a host rendering WebGL in software their
   programs failed to link. The Linux x86_64 build ships a llvmpipe built to
-  take 128 (release asset `mesa-llvmpipe-26.3.1-cf1`, Mesa 26.3.1 with one
+  take 128 (release asset `mesa-llvmpipe-26.3.1-cf2`, Mesa 26.3.1 with one
   patch), and the launcher loads it only where the host renders in software.
   Captured values match stock Windows Firefox component for component.
   ([fec1827b4](https://github.com/coffeegrind123/camoufox-free/commit/fec1827b44cbcf22305e3c05e467d435d44975da), [bec6a1514](https://github.com/coffeegrind123/camoufox-free/commit/bec6a15146a4b75a8274796baf4b8d842b227a71), [d600da5e7](https://github.com/coffeegrind123/camoufox-free/commit/d600da5e7c655f7a5a324515d8d658d4e3da0c15), [ad9978dcc](https://github.com/coffeegrind123/camoufox-free/commit/ad9978dcc8c51ecbc72fece3de153485eca3b8c1), [afa6c52e7](https://github.com/coffeegrind123/camoufox-free/commit/afa6c52e7e3275e24b3095fb3c65183dc4c521b6), guard
