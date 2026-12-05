@@ -59,7 +59,7 @@ jobs:
             -Dbuildtype=release -Db_ndebug=true \
             -Dgallium-drivers=llvmpipe -Dvulkan-drivers= -Dvideo-codecs= \
             -Dplatforms=x11 -Degl=enabled -Dglx=dri -Dgbm=disabled -Dglvnd=disabled \
-            -Dgles1=disabled -Dgles2=enabled -Dllvm=enabled -Dshared-llvm=disabled \
+            -Dgles1=enabled -Dgles2=enabled -Dllvm=enabled -Dshared-llvm=disabled \
             -Dvalgrind=disabled -Dlibunwind=disabled -Dlmsensors=disabled \
             -Dbuild-tests=false -Dtools=
           ninja -C build
@@ -85,7 +85,7 @@ jobs:
           done
           find dist/mesa/lib -maxdepth 1 -type f \( -name 'lib*.so' ! -name 'libgallium-*' \) -delete
           find dist/mesa/lib -maxdepth 1 -type f -name 'lib*.so.*.*.*' -delete
-          for so in libEGL.so.1 libGL.so.1 libGLESv2.so.2; do test -f "dist/mesa/lib/$so"; done
+          for so in libEGL.so.1 libGL.so.1 libGLESv1_CM.so.1 libGLESv2.so.2; do test -f "dist/mesa/lib/$so"; done
           echo "${MESA_VERSION}" > dist/mesa/VERSION
           find dist/mesa -type f -o -type l | sort
           du -sh dist/mesa
@@ -103,6 +103,8 @@ jobs:
           grep -q "llvmpipe" glxinfo.txt
           xvfb-run -a glxinfo -l | grep -i "TRANSFORM_FEEDBACK_INTERLEAVED_COMPONENTS\|TRANSFORM_FEEDBACK_SEPARATE_COMPONENTS" | tee xfb.txt
           grep -q "INTERLEAVED_COMPONENTS = 128" xfb.txt
+          # A display-less headless browser asks EGL what gfxtest -e asks.
+          python3 browser/mesa/egl-headless-check.py
 
       - uses: actions/upload-artifact@v4
         with:
