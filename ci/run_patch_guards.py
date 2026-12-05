@@ -155,6 +155,7 @@ GROUPS: Dict[str, Tuple[str, ...]] = {
         "juggler-initial-blank-context",
         "juggler-input-gate",
         "long-press-link-preview-parity",
+        "measure-text-as-windows",
         "nimbus-without-normandy",
         "no-background-traffic",
         "playwright-window-size",
