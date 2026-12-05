@@ -22,6 +22,9 @@ bin/
 # browser/bundle/fonts/ is extracted on demand.
 /browser/bundle/fonts/
 /browser/bundle/fonts-bundle-*.tar.xz
+# The bundled llvmpipe, a release asset like the fonts (browser/scripts/fetch-mesa.py).
+/browser/bundle/mesa/
+/browser/bundle/mesa-llvmpipe-*.tar.xz
 /browser/bundle/*.tar.xz.part
 /browser/bundle/langpacks/
 browser/scripts/*.png

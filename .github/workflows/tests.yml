@@ -538,6 +538,9 @@ jobs:
           [ -f "$src/properties.json" ] || cp -v browser/settings/properties.json "$src/properties.json"
           [ -f "$src/capabilities.json" ] || cp -v browser/settings/capabilities.json "$src/capabilities.json"
           python3 browser/scripts/fetch-ubo.py stage "$src"
+          # The llvmpipe a release ships for hosts that render WebGL in
+          # software, which CI's runners are (browser/scripts/fetch-mesa.py).
+          python3 browser/scripts/fetch-mesa.py stage "$src"
           # Its selfie, as a release ships it, or every suite runs a uBO that
           # holds requests for 10-25 s at launch, which no user's does.
           bash browser/scripts/seed-ubo.sh "$src"
@@ -548,7 +551,7 @@ jobs:
           # browser/bundle/fonts/groups.json), not a copy per OS; groups.json is what
           # utils._generate_fontconfig reads to decide which of them an identity
           # may see, so its absence is the failure that matters.
-          for required in camoufox-bin properties.json capabilities.json camoufox.cfg fonts/groups.json fonts/LMW fontconfig/linux addons/UBO/manifest.json addons/UBO/camoufox-seed/index.json; do
+          for required in camoufox-bin properties.json capabilities.json camoufox.cfg fonts/groups.json fonts/LMW fontconfig/linux addons/UBO/manifest.json addons/UBO/camoufox-seed/index.json mesa/lib/libEGL.so.1; do
             [ -e "$src/$required" ] || { echo "::error::artifact is missing $required"; exit 1; }
           done
 
