@@ -12,12 +12,14 @@ renders the same way (gfx/camoufox/dwglyphs) when fonts:raster is
 The expected cells (assets/canvas-glyphs-windows.json) were drawn by stock
 Firefox 159.0.1 on Windows 11 22621 from the very font files this build
 bundles, loaded as web fonts: 9 fonts x 6 sizes x quarter-pixel offsets x
-104 characters, each glyph alone in a canvas, black on transparent. The
+110 characters, each glyph alone in a canvas, black on transparent. The
 asset records each file's MD5, so a changed bundle fails here until the
 cells are drawn again from it.
 
-Not in the set: Calibri's inverted exclamation and question marks
-(composites of ! and ? turned 180 degrees), 1-3 pixels off at some sizes.
+The set includes composites whose component is transformed: Calibri's
+inverted ! and ? (scaled by -16382/16384: hinted at the child scale and
+interpolated on its scaled originals) and mirrored or turned ones (Я Э э
+ģ: same transform, interpolated on font units).
 
     python browser/tests/playwright/patches/canvas-glyphs-as-windows.py
 """
