@@ -37,6 +37,7 @@ be listed there.
 | `fallback-fonts-claimed-os.patch` | `navigator.platform` (through `GetSpoofedOS()`) |
 | `fingerprint-injection.patch` | `navigator.*`, `screen.*`, `window.*` |
 | `font-metrics-windows.patch` | `fonts:metrics` |
+| `font-raster-windows.patch` | `fonts:raster` (through `camou_dw_glyphs_enabled()` in `additions/gfx/camoufox/dwglyphs`) |
 | `font-hijacker.patch` | `fonts`, `navigator.platform` |
 | `font-system-fonts-css2.patch` | `navigator.platform`, `window.devicePixelRatio` |
 | `force-default-pointer.patch` | `navigator.maxTouchPoints` |
@@ -99,6 +100,18 @@ already set up, and do not add the include or `LOCAL_INCLUDES` themselves:
 for the default-locale hook, `navigator-spoofing.patch` for
 `NavigatorManager`, `cross-process-storage.patch` for the context store, and
 `network-patches.patch` for the request-header path it extends. Its `HttpBaseChannel.cpp` part needs `per-context-http-user-agent.patch` for the `NavigatorManager.h` include and covers only the language; that patch sends the context's User-Agent.
+
+## DirectWrite glyphs
+
+`font-raster-windows.patch` builds `additions/gfx/camoufox/dwglyphs` (GTK
+only) and calls it from `SkFontHost_cairo.cpp` and `ScaledFontFontconfig.cpp`.
+That directory compiles `modules/freetype2` a second time, as one translation
+unit with every FreeType symbol static, so it needs
+`freetype-directwrite-interpreter.patch` for the TrueType driver property
+`camoufox-dwrite-flags` (DirectWrite's interpreter rules; 0, the default,
+leaves FreeType stock). Linux does not build the tree's FreeType otherwise,
+so the interpreter patch changes nothing else there; Android's tree FreeType
+never sets the property.
 
 ## Headless WebGL
 

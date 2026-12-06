@@ -123,6 +123,7 @@ GROUPS: Dict[str, Tuple[str, ...]] = {
     ),
     "parity": (
         "bare-launch-host-fonts",
+        "canvas-glyphs-as-windows",
         "certificate-revocations",
         "contentaccessible-parity",
         "context-proxy-browser-traffic",

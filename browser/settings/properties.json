@@ -86,6 +86,7 @@
   { "property": "input:windowsKeyboard", "type": "bool" },
   { "property": "media:hwCodecs", "type": "array" },
   { "property": "fonts:metrics", "type": "str" },
+  { "property": "fonts:raster", "type": "str" },
   { "property": "allowMainWorld", "type": "bool" },
   { "property": "disableWorldIsolation", "type": "bool" },
   { "property": "allowAddonNewtab", "type": "bool" },

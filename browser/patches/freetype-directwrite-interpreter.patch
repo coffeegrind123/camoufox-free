@@ -1,0 +1,2045 @@
+diff --git a/modules/freetype2/src/truetype/ttdriver.c b/modules/freetype2/src/truetype/ttdriver.c
+--- a/modules/freetype2/src/truetype/ttdriver.c
++++ b/modules/freetype2/src/truetype/ttdriver.c
+@@ -121,6 +121,25 @@
+       return error;
+     }
+ 
++    /* camoufox: DirectWrite emulation flags, see `ttobjs.h'; */
++    /* a string value (FREETYPE_PROPERTIES) is hexadecimal.   */
++    if ( !ft_strcmp( property_name, "camoufox-dwrite-flags" ) )
++    {
++#ifdef FT_CONFIG_OPTION_ENVIRONMENT_PROPERTIES
++      if ( value_is_string )
++      {
++        const char*  s = (const char*)value;
++
++
++        driver->dwrite_flags = (FT_UInt)ft_strtol( s, NULL, 16 );
++      }
++      else
++#endif
++        driver->dwrite_flags = *(const FT_UInt*)value;
++
++      return error;
++    }
++
+     FT_TRACE2(( "tt_property_set: missing property `%s'\n",
+                 property_name ));
+     return FT_THROW( Missing_Property );
+@@ -147,6 +166,16 @@
+ 
+       return error;
+     }
++
++    if ( !ft_strcmp( property_name, "camoufox-dwrite-flags" ) )
++    {
++      FT_UInt*  val = (FT_UInt*)value;
++
++
++      *val = driver->dwrite_flags;
++
++      return error;
++    }
+ 
+     FT_TRACE2(( "tt_property_get: missing property `%s'\n",
+                 property_name ));
+diff --git a/modules/freetype2/src/truetype/ttgload.c b/modules/freetype2/src/truetype/ttgload.c
+--- a/modules/freetype2/src/truetype/ttgload.c
++++ b/modules/freetype2/src/truetype/ttgload.c
+@@ -51,6 +51,17 @@
+ #define FT_COMPONENT  ttgload
+ 
+ 
++  /* camoufox: DirectWrite emulation flags of the face's driver */
++  /* (see `ttobjs.h'); zero means stock FreeType.               */
++#define TT_DW_FLAGS( face )                                        \
++          ( ( (TT_Driver)FT_FACE_DRIVER( (FT_Face)(face) ) )->dwrite_flags )
++
++  /* camoufox: `FT_MulFix', or DirectWrite's scaling with the flags set */
++#define TT_DW_MULFIX( face, a, b )                                     \
++          ( TT_DW_FLAGS( face ) ? TT_DW_SCALE( (a), (b) )             \
++                                : FT_MulFix( (a), (b) ) )
++
++
+   /**************************************************************************
+    *
+    * Simple glyph flags.
+@@ -823,10 +834,23 @@
+ #endif
+ 
+     /* round phantom points */
+-    zone->cur[zone->n_points - 4].x =
+-      FT_PIX_ROUND( zone->cur[zone->n_points - 4].x );
+-    zone->cur[zone->n_points - 3].x =
+-      FT_PIX_ROUND( zone->cur[zone->n_points - 3].x );
++    if ( TT_DW_X_SUBPIXEL( TT_DW_FLAGS( loader->face ) ) )
++    {
++      /* camoufox: DirectWrite (scl_RoundCurrentSideBearingPnt) rounds */
++      /* the side bearing and advance to 1/16 px under ClearType       */
++      /* without symmetric smoothing.                                  */
++      zone->cur[zone->n_points - 4].x =
++        ( zone->cur[zone->n_points - 4].x + 2 ) & ~3;
++      zone->cur[zone->n_points - 3].x =
++        ( zone->cur[zone->n_points - 3].x + 2 ) & ~3;
++    }
++    else
++    {
++      zone->cur[zone->n_points - 4].x =
++        FT_PIX_ROUND( zone->cur[zone->n_points - 4].x );
++      zone->cur[zone->n_points - 3].x =
++        FT_PIX_ROUND( zone->cur[zone->n_points - 3].x );
++    }
+     zone->cur[zone->n_points - 2].y =
+       FT_PIX_ROUND( zone->cur[zone->n_points - 2].y );
+     zone->cur[zone->n_points - 1].y =
+@@ -961,8 +985,10 @@
+ 
+           for ( ; vec < limit; vec++, u++ )
+           {
+-            vec->x = ADD_LONG( FT_MulFix( u->x, x_scale ), 32 ) >> 6;
+-            vec->y = ADD_LONG( FT_MulFix( u->y, y_scale ), 32 ) >> 6;
++            vec->x = ADD_LONG( TT_DW_MULFIX( loader->face, u->x, x_scale ),
++                               32 ) >> 6;
++            vec->y = ADD_LONG( TT_DW_MULFIX( loader->face, u->y, y_scale ),
++                               32 ) >> 6;
+           }
+         }
+         else
+@@ -970,8 +996,8 @@
+         {
+           for ( ; vec < limit; vec++ )
+           {
+-            vec->x = FT_MulFix( vec->x, x_scale );
+-            vec->y = FT_MulFix( vec->y, y_scale );
++            vec->x = TT_DW_MULFIX( loader->face, vec->x, x_scale );
++            vec->y = TT_DW_MULFIX( loader->face, vec->y, y_scale );
+           }
+         }
+       }
+@@ -982,8 +1008,8 @@
+       if ( ( loader->face->variation_support & TT_FACE_FLAG_VAR_HADVANCE ) &&
+            IS_HINTED( loader->load_flags )                                 )
+       {
+-        loader->pp1.x = FT_MulFix( loader->pp1.x, x_scale );
+-        loader->pp2.x = FT_MulFix( loader->pp2.x, x_scale );
++        loader->pp1.x = TT_DW_MULFIX( loader->face, loader->pp1.x, x_scale );
++        loader->pp2.x = TT_DW_MULFIX( loader->face, loader->pp2.x, x_scale );
+         /* pp1.y and pp2.y are always zero */
+       }
+       else
+@@ -999,10 +1025,10 @@
+       if ( ( loader->face->variation_support & TT_FACE_FLAG_VAR_VADVANCE ) &&
+            IS_HINTED( loader->load_flags )                                 )
+       {
+-        loader->pp3.x = FT_MulFix( loader->pp3.x, x_scale );
+-        loader->pp3.y = FT_MulFix( loader->pp3.y, y_scale );
+-        loader->pp4.x = FT_MulFix( loader->pp4.x, x_scale );
+-        loader->pp4.y = FT_MulFix( loader->pp4.y, y_scale );
++        loader->pp3.x = TT_DW_MULFIX( loader->face, loader->pp3.x, x_scale );
++        loader->pp3.y = TT_DW_MULFIX( loader->face, loader->pp3.y, y_scale );
++        loader->pp4.x = TT_DW_MULFIX( loader->face, loader->pp4.x, x_scale );
++        loader->pp4.y = TT_DW_MULFIX( loader->face, loader->pp4.y, y_scale );
+       }
+       else
+ #endif
+@@ -1024,6 +1050,109 @@
+   }
+ 
+ 
++  /* camoufox: CompDiv (rounded, C-truncating division). */
++  static FT_Int64
++  dw_cdiv64( FT_Int64  den,
++             FT_Int64  num )
++  {
++    FT_Int64  half = den / 2;
++
++
++    if ( ( den < 0 ) != ( num < 0 ) )
++      half = -half;
++    return ( num + half ) / den;
++  }
++
++
++  /* camoufox: mth_IntelMul's per-product rounding, */
++  /* (p + 0x8000 - (p < 0)) >> 16.                  */
++  static FT_Int64
++  dw_imul( FT_Fixed  m,
++           FT_Int64  v )
++  {
++    FT_Int64  p = (FT_Int64)m * v;
++
++
++    return ( p + 0x8000 + ( p < 0 ? -1 : 0 ) ) >> 16;
++  }
++
++
++  /* camoufox: DirectWrite's transform of a scaled component           */
++  /* (fsg_MergeGlyphData).  The component was loaded and hinted at the */
++  /* child scale (see `load_truetype_glyph'); its points go back to    */
++  /* fixed font units with that scale (scl_ScaleBack: CompDiv(child >> */
++  /* 6, v << 16)), through mth_IntelMul (each product rounded, ties    */
++  /* toward zero for negatives), and are rescaled with the glyph's     */
++  /* scale (scl_FRound: (v * num + den / 2) >> (log2 den + 6) when num */
++  /* < 0x1ff).  Calibri's inverted ! and ? use xx = yy = -16382/16384, */
++  /* which this round trip turns into -v - 1.                          */
++  static void
++  dw_transform_component( TT_Loader    loader,
++                          FT_SubGlyph  subglyph,
++                          FT_Outline*  current )
++  {
++    FT_Fixed   xs   = loader->size->metrics->x_scale;
++    FT_UShort  upem = loader->face->root.units_per_EM;
++    FT_Int64   n    = ( ( (FT_Int64)xs * upem ) >> 16 ) << 10; /* ppem 16.16 */
++    FT_Int64   d    = (FT_Int64)upem << 16;
++    FT_Int64   nd   = n | d;
++    int        tz   = 0, k = 0;
++    FT_Int64   num, den;
++    FT_UInt    i;
++
++    /* child scale factors, scl_InitializeChildScaling */
++    FT_Fixed   mx = FT_MAX( FT_ABS( subglyph->transform.xx ),
++                            FT_ABS( subglyph->transform.xy ) );
++    FT_Fixed   my = FT_MAX( FT_ABS( subglyph->transform.yx ),
++                            FT_ABS( subglyph->transform.yy ) );
++    FT_Int64   sbx = ( ( (FT_Int64)xs * mx + 0x8000 ) >> 16 ) >> 6;
++    FT_Int64   sby = ( ( (FT_Int64)loader->size->metrics->y_scale * my +
++                         0x8000 ) >> 16 ) >> 6;
++
++
++    while ( nd && !( nd & 1 ) )
++    {
++      nd >>= 1;
++      tz++;
++    }
++    tz -= 1;
++    num = tz > 0 ? n >> tz : n;
++    den = tz > 0 ? d >> tz : d;
++    if ( num < 0x2000000 )
++      num <<= 6;
++    else
++      den >>= 6;
++    for ( k = 0; ( (FT_Int64)1 << k ) < den; k++ )
++      ;
++
++    for ( i = 0; i < (FT_UInt)current->n_points; i++ )
++    {
++      FT_Vector*  v = current->points + i;
++      FT_Int64    fx, fy, tx, ty;
++
++
++      fx = dw_cdiv64( sbx, (FT_Int64)v->x * 65536 );
++      fy = dw_cdiv64( sby, (FT_Int64)v->y * 65536 );
++      tx = dw_imul( subglyph->transform.xx, fx ) +
++           dw_imul( subglyph->transform.xy, fy );
++      ty = dw_imul( subglyph->transform.yx, fx ) +
++           dw_imul( subglyph->transform.yy, fy );
++
++      if ( ( (FT_Int64)1 << k ) == den && num < 0x1FF )
++      {
++        v->x = (FT_Pos)( ( tx * num + ( den >> 1 ) ) >> ( k + 6 ) );
++        v->y = (FT_Pos)( ( ty * num + ( den >> 1 ) ) >> ( k + 6 ) );
++      }
++      else
++      {
++        v->x = FT_MulFix( (FT_Long)tx, xs >> 6 );
++        v->y = FT_MulFix( (FT_Long)ty, xs >> 6 );
++      }
++    }
++  }
++
++
++
+   /**************************************************************************
+    *
+    * @Function:
+@@ -1055,7 +1184,11 @@
+                                               WE_HAVE_A_2X2       ) );
+ 
+     /* perform the transform required for this subglyph */
+-    if ( have_scale )
++    if ( have_scale                                     &&
++         TT_DW_FLAGS( loader->face )                    &&
++         !( loader->load_flags & FT_LOAD_NO_SCALE )     )
++      dw_transform_component( loader, subglyph, &current );
++    else if ( have_scale )
+       FT_Outline_Transform( &current, &subglyph->transform );
+ 
+     /* get offset */
+@@ -1154,8 +1287,8 @@
+         FT_Fixed  y_scale = loader->size->metrics->y_scale;
+ 
+ 
+-        x = FT_MulFix( x, x_scale );
+-        y = FT_MulFix( y, y_scale );
++        x = TT_DW_MULFIX( loader->face, x, x_scale );
++        y = TT_DW_MULFIX( loader->face, y, y_scale );
+ 
+         if ( subglyph->flags & ROUND_XY_TO_GRID &&
+              IS_HINTED( loader->load_flags )    )
+@@ -1163,8 +1296,16 @@
+ #ifdef TT_SUPPORT_SUBPIXEL_HINTING_MINIMAL
+           TT_Driver  driver =
+                        (TT_Driver)FT_FACE_DRIVER( (FT_Face)loader->face );
++#endif
+ 
+ 
++          /* camoufox: scl_CalcComponentOffset rounds x to 1/16 px under */
++          /* ClearType without symmetric smoothing (unrotated); y stays  */
++          /* on whole pixels.                                            */
++          if ( TT_DW_X_SUBPIXEL( TT_DW_FLAGS( loader->face ) ) )
++            x = ( x + 2 ) & ~3;
++          else
++#ifdef TT_SUPPORT_SUBPIXEL_HINTING_MINIMAL
+           /* v40 approximates native ClearType's fine horizontal grid by */
+           /* leaving X offsets of components unrounded.                  */
+           if ( driver->interpreter_version != TT_INTERPRETER_VERSION_40 ||
+@@ -1618,14 +1759,14 @@
+       /* they get rounded in `TT_Hint_Glyph' */
+       if ( ( loader->load_flags & FT_LOAD_NO_SCALE ) == 0 )
+       {
+-        loader->pp1.x = FT_MulFix( loader->pp1.x, x_scale );
+-        loader->pp2.x = FT_MulFix( loader->pp2.x, x_scale );
++        loader->pp1.x = TT_DW_MULFIX( face, loader->pp1.x, x_scale );
++        loader->pp2.x = TT_DW_MULFIX( face, loader->pp2.x, x_scale );
+         /* pp1.y and pp2.y are always zero */
+ 
+-        loader->pp3.x = FT_MulFix( loader->pp3.x, x_scale );
+-        loader->pp3.y = FT_MulFix( loader->pp3.y, y_scale );
+-        loader->pp4.x = FT_MulFix( loader->pp4.x, x_scale );
+-        loader->pp4.y = FT_MulFix( loader->pp4.y, y_scale );
++        loader->pp3.x = TT_DW_MULFIX( face, loader->pp3.x, x_scale );
++        loader->pp3.y = TT_DW_MULFIX( face, loader->pp3.y, y_scale );
++        loader->pp4.x = TT_DW_MULFIX( face, loader->pp4.x, x_scale );
++        loader->pp4.y = TT_DW_MULFIX( face, loader->pp4.y, y_scale );
+       }
+ 
+       error = FT_Err_Ok;
+@@ -1808,14 +1949,14 @@
+       /* they get rounded in `TT_Hint_Glyph' */
+       if ( ( loader->load_flags & FT_LOAD_NO_SCALE ) == 0 )
+       {
+-        loader->pp1.x = FT_MulFix( loader->pp1.x, x_scale );
+-        loader->pp2.x = FT_MulFix( loader->pp2.x, x_scale );
++        loader->pp1.x = TT_DW_MULFIX( face, loader->pp1.x, x_scale );
++        loader->pp2.x = TT_DW_MULFIX( face, loader->pp2.x, x_scale );
+         /* pp1.y and pp2.y are always zero */
+ 
+-        loader->pp3.x = FT_MulFix( loader->pp3.x, x_scale );
+-        loader->pp3.y = FT_MulFix( loader->pp3.y, y_scale );
+-        loader->pp4.x = FT_MulFix( loader->pp4.x, x_scale );
+-        loader->pp4.y = FT_MulFix( loader->pp4.y, y_scale );
++        loader->pp3.x = TT_DW_MULFIX( face, loader->pp3.x, x_scale );
++        loader->pp3.y = TT_DW_MULFIX( face, loader->pp3.y, y_scale );
++        loader->pp4.x = TT_DW_MULFIX( face, loader->pp4.x, x_scale );
++        loader->pp4.y = TT_DW_MULFIX( face, loader->pp4.y, y_scale );
+       }
+ 
+       /* if the flag FT_LOAD_NO_RECURSE is set, we return the subglyph */
+@@ -1872,10 +2013,61 @@
+ 
+           num_base_points = gloader->base.outline.n_points;
+ 
+-          error = load_truetype_glyph( loader,
+-                                       (FT_UInt)subglyph->index,
+-                                       recurse_count + 1,
+-                                       FALSE );
++          {
++            /* camoufox: fsg_CompositeInnerGridFit loads a component  */
++            /* with a scale or matrix at the child scale              */
++            /* (scl_InitializeChildScaling: scale * max |row|), hints */
++            /* it there, and `dw_transform_component' scales it back. */
++            /* The size's scale is switched for the duration of the   */
++            /* component load only.                                   */
++            FT_Size_Metrics*  sm  = loader->size->metrics;
++            FT_Fixed          sx0 = sm->x_scale;
++            FT_Fixed          sy0 = sm->y_scale;
++            FT_Fixed          ex0 = loader->exec ? loader->exec->metrics.x_scale
++                                                 : 0;
++            FT_Fixed          ey0 = loader->exec ? loader->exec->metrics.y_scale
++                                                 : 0;
++            FT_Bool           kid = FT_BOOL(
++                                      TT_DW_FLAGS( face )                  &&
++                                      ( subglyph->flags &
++                                        ( WE_HAVE_A_SCALE     |
++                                          WE_HAVE_AN_XY_SCALE |
++                                          WE_HAVE_A_2X2       ) ) );
++
++
++            if ( kid )
++            {
++              FT_Fixed  mx = FT_MAX( FT_ABS( subglyph->transform.xx ),
++                                     FT_ABS( subglyph->transform.xy ) );
++              FT_Fixed  my = FT_MAX( FT_ABS( subglyph->transform.yx ),
++                                     FT_ABS( subglyph->transform.yy ) );
++
++
++              sm->x_scale = (FT_Fixed)( ( (FT_Int64)sx0 * mx + 0x8000 ) >> 16 );
++              sm->y_scale = (FT_Fixed)( ( (FT_Int64)sy0 * my + 0x8000 ) >> 16 );
++              if ( loader->exec )
++              {
++                loader->exec->metrics.x_scale = sm->x_scale;
++                loader->exec->metrics.y_scale = sm->y_scale;
++              }
++            }
++
++            error = load_truetype_glyph( loader,
++                                         (FT_UInt)subglyph->index,
++                                         recurse_count + 1,
++                                         FALSE );
++
++            if ( kid )
++            {
++              sm->x_scale = sx0;
++              sm->y_scale = sy0;
++              if ( loader->exec )
++              {
++                loader->exec->metrics.x_scale = ex0;
++                loader->exec->metrics.y_scale = ey0;
++              }
++            }
++          }
+           if ( error )
+             goto Exit;
+ 
+@@ -2088,7 +2280,7 @@
+       if ( !( loader->load_flags & FT_LOAD_NO_SCALE ) )
+       {
+         top     = FT_MulFix( top,     y_scale );
+-        advance = FT_MulFix( advance, y_scale );
++        advance = TT_DW_MULFIX( face, advance, y_scale );
+       }
+ 
+       /* XXX: for now, we have no better algorithm for the lsb, but it */
+@@ -2179,13 +2371,17 @@
+       glyph->metrics.width  = 0;
+       glyph->metrics.height = 0;
+ 
+-      glyph->metrics.horiBearingX = FT_MulFix( left_bearing, x_scale );
++      glyph->metrics.horiBearingX = TT_DW_MULFIX( face, left_bearing,
++                                                  x_scale );
+       glyph->metrics.horiBearingY = 0;
+-      glyph->metrics.horiAdvance  = FT_MulFix( advance_width, x_scale );
++      glyph->metrics.horiAdvance  = TT_DW_MULFIX( face, advance_width,
++                                                  x_scale );
+ 
+       glyph->metrics.vertBearingX = 0;
+-      glyph->metrics.vertBearingY = FT_MulFix( top_bearing, y_scale );
+-      glyph->metrics.vertAdvance  = FT_MulFix( advance_height, y_scale );
++      glyph->metrics.vertBearingY = TT_DW_MULFIX( face, top_bearing,
++                                                  y_scale );
++      glyph->metrics.vertAdvance  = TT_DW_MULFIX( face, advance_height,
++                                                  y_scale );
+ 
+       glyph->format            = FT_GLYPH_FORMAT_BITMAP;
+       glyph->bitmap.pixel_mode = FT_PIXEL_MODE_MONO;
+@@ -2275,6 +2471,16 @@
+         reexecute       = TRUE;
+       }
+ 
++      /* camoufox: the scaled CVT and the CVT program's rounding */
++      /* depend on the DirectWrite flags                         */
++      if ( exec->dw_prep_flags != TT_DW_FLAGS( face ) )
++      {
++        FT_TRACE4(( "tt_loader_init: DirectWrite flags change,"
++                    " re-executing `prep' table\n" ));
++
++        reexecute = TRUE;
++      }
++
+       if ( size->cvt_ready > 0 )
+         return size->cvt_ready;
+       if ( size->cvt_ready < 0 || reexecute )
+@@ -2465,7 +2671,8 @@
+               bitmap_top  = loader.bbox.yMin;
+             }
+ 
+-            glyph->bitmap_left += FT_MulFix( bitmap_left, x_scale ) >> 6;
++            glyph->bitmap_left += TT_DW_MULFIX( face, bitmap_left,
++                                                x_scale ) >> 6;
+             glyph->bitmap_top  += FT_MulFix( bitmap_top,  y_scale ) >> 6;
+           }
+ 
+diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/truetype/ttinterp.c
+--- a/modules/freetype2/src/truetype/ttinterp.c
++++ b/modules/freetype2/src/truetype/ttinterp.c
+@@ -1479,6 +1479,361 @@
+ 
+   /**************************************************************************
+    *
++   * camoufox: DirectWrite's TrueType interpreter (DWrite.dll 10.0.22621.1,
++   * read in Ghidra with Microsoft's public PDB; itrp_*, fsg_*, scl_*).
++   *
++   * Active only while `exc->dw_flags' (driver property
++   * `camoufox-dwrite-flags', see `ttobjs.h') is non-zero; with zero every
++   * code path below is skipped and the interpreter is stock FreeType.
++   *
++   * With ClearType on, the subpixel axis is x unless symmetric smoothing
++   * is set (then y).  A projection vector counts as subpixel (`SP',
++   * ctx+0xcc) unless it is exactly the other axis.  On that axis:
++   *
++   *   - distances round to 1/16 px (itrp_RoundTo*GridSP), but only in the
++   *     font and glyph programs, or after INSTCTRL 3 = 4 (native
++   *     ClearType); the CVT program keeps whole pixels;
++   *   - MIRP compares 16 * |cvt - org| with the cut-in;
++   *   - MIRP and MDRP halve the minimum distance.
++   *
++   * Fixed-point arithmetic follows DWrite to the last unit: products are
++   * rounded one by one (itrp_Project, itrp_MovePoint), vectors are
++   * normalized with DWRITE_FracSqrt and CompDiv, and so on.
++   */
++
++  /* `dw_state' bits (gs+0x1c2 in DWrite.dll) */
++#define TT_DW_IUP_X_DONE    0x0001U
++#define TT_DW_IUP_Y_DONE    0x0002U
++#define TT_DW_RS8_FAKED     0x0008U  /* RS[8] returned 0 (VacuFormRound) */
++#define TT_DW_IN_DELTA_FN   0x0010U  /* inside an inline-delta function  */
++#define TT_DW_FN_STORE22    0x0100U  /* fn 64-66 read storage 22         */
++#define TT_DW_FN_STORE24    0x0200U  /* fn 0-2,4,7,8 read storage 24     */
++#define TT_DW_FN_VACUFORM   0x0400U  /* fn 0 is VacuFormRound            */
++#define TT_DW_FN_DIAGONAL   0x0800U  /* fn 58 is the diagonal stroke fn  */
++
++  /* bits kept at the start of the CVT program and each glyph program */
++#define TT_DW_RUN_KEEP      0xFFE4U
++
++  /* `TT_CallRec.dw_kind' value for the cut-in (others are storage slots) */
++#define TT_DW_KIND_CUTIN    1
++
++  /* DirectWrite's `infinite' cut-in */
++#define TT_DW_CUTIN_MAX     0x7FFFFFFFL
++
++
++  /* itrp_Project / itrp_MovePoint round each 2.14 product half up: */
++  /* ((a * b >> 13) + 1) >> 1.                                      */
++  static FT_Long
++  dw_rnd14( FT_Long  a,
++            FT_Long  b )
++  {
++    return (FT_Long)( ( ( (FT_Int64)a * b ) >> 13 ) + 1 ) >> 1;
++  }
++
++
++  /* CompDiv: division rounded half away from zero, saturated on a zero */
++  /* denominator.                                                       */
++  static FT_Int64
++  dw_comp_div( FT_Int32  den,
++               FT_Int64  num )
++  {
++    FT_Int64  half = den / 2;
++
++
++    if ( ( den < 0 ) != ( num < 0 ) )
++      half = -half;
++    if ( den == 0 )
++      return ( num + half < 0 ) ? (FT_Int64)0x80000000L
++                                : (FT_Int64)0x7FFFFFFFL;
++    return ( num + half ) / den;
++  }
++
++
++  /* itrp_MovePoint's share of a move by `d' along the freedom vector */
++  /* component `v'.                                                   */
++  static FT_Long
++  dw_move_share( TT_ExecContext  exc,
++                 FT_Long         v,
++                 FT_Long         d )
++  {
++    if ( exc->dw_F_dot_P == 0x4000L )
++      return dw_rnd14( v, d );
++    if ( v == exc->dw_F_dot_P )
++      return d;
++    return (FT_Long)dw_comp_div( (FT_Int32)exc->dw_F_dot_P, (FT_Int64)v * d );
++  }
++
++
++  /* ClearType without the font's native-ClearType opt-in: the */
++  /* compatibility layer is active.                            */
++  static FT_Bool
++  dw_ct_compat( TT_ExecContext  exc )
++  {
++    return FT_BOOL( ( exc->dw_flags & TT_DW_CLEARTYPE ) && !exc->dw_native );
++  }
++
++
++  /* itrp_SVTCA / SPVTCA / SPVTL / SDPVTL / WPV set ctx+0xcc: every   */
++  /* projection vector is on the subpixel side except exactly (0, +1) */
++  /* (exactly (+1, 0) with symmetric smoothing).  Diagonals and       */
++  /* negative axes count as subpixel.                                 */
++  static FT_Bool
++  dw_sp( TT_ExecContext  exc )
++  {
++    FT_UInt  f = exc->dw_flags;
++
++
++    if ( !( f & TT_DW_CLEARTYPE ) )
++      return 0;
++    if ( f & TT_DW_SYMMETRIC_SMOOTHING )
++      return !( exc->GS.projVector.x == 0x4000 &&
++                exc->GS.projVector.y == 0      );
++    return !( exc->GS.projVector.x == 0      &&
++              exc->GS.projVector.y == 0x4000 );
++  }
++
++
++  /* Rounding grid in 26.6 units: 4 (1/16 px) on the subpixel axis */
++  /* outside the CVT program (or with native ClearType), else 64.  */
++  static FT_Long
++  dw_grid( TT_ExecContext  exc )
++  {
++    if ( exc->dw_flags                                              &&
++         dw_sp( exc )                                               &&
++         ( exc->iniRange != tt_coderange_cvt || exc->dw_native ) )
++      return 4;
++
++    return 64;
++  }
++
++
++  typedef enum  TT_DW_Round_
++  {
++    TT_DW_ROUND_HALF,
++    TT_DW_ROUND_DOWN,
++    TT_DW_ROUND_UP,
++    TT_DW_ROUND_DOUBLE
++
++  } TT_DW_Round;
++
++
++  /* itrp_Round*SP: round |d| on the grid `g' and restore the sign. */
++  static FT_F26Dot6
++  dw_round_mode( FT_F26Dot6   d,
++                 FT_Long      g,
++                 TT_DW_Round  mode )
++  {
++    FT_F26Dot6  a = d < 0 ? -d : d;
++    FT_F26Dot6  v;
++
++
++    switch ( mode )
++    {
++    case TT_DW_ROUND_HALF:
++      v = ( a / g ) * g + g / 2;
++      break;
++
++    case TT_DW_ROUND_DOWN:
++      v = ( a / g ) * g;
++      break;
++
++    case TT_DW_ROUND_UP:
++      v = ( ( a + g - 1 ) / g ) * g;
++      break;
++
++    default:
++      v = ( ( a + g / 4 ) / ( g / 2 ) ) * ( g / 2 );
++      break;
++    }
++
++    return d < 0 ? -v : v;
++  }
++
++
++  /* itrp_RoundToGridSP: (d + g / 2) rounded down to the grid `g'. */
++  static FT_F26Dot6
++  dw_round( FT_F26Dot6  d,
++            FT_Long     g )
++  {
++    return ( ( d + g / 2 ) / g ) * g;
++  }
++
++
++  /* Write a storage slot, copying the storage first in a glyph program */
++  /* (as `Ins_WS' does) so the size's storage stays untouched.          */
++  static void
++  dw_write_storage( TT_ExecContext  exc,
++                    FT_ULong        idx,
++                    FT_Long         value )
++  {
++    if ( exc->iniRange == tt_coderange_glyph &&
++         exc->storage != exc->glyfStorage    )
++    {
++      FT_Memory  memory = exc->memory;
++      FT_Error   error;
++
++
++      FT_MEM_QRENEW_ARRAY( exc->glyfStorage,
++                           exc->glyfStoreSize,
++                           exc->storeSize );
++      exc->error = error;
++      if ( error )
++        return;
++
++      exc->glyfStoreSize = exc->storeSize;
++      FT_ARRAY_COPY( exc->glyfStorage, exc->storage, exc->glyfStoreSize );
++      exc->storage = exc->glyfStorage;
++    }
++
++    exc->storage[idx] = value;
++  }
++
++
++  /* itrp_FDEF recognizes font functions by their first bytes (the same */
++  /* list FreeType's former Infinality code had).                       */
++  static const FT_Byte  dw_pat_store24_a[] = { 0x01, 0xB0, 0x18, 0x43, 0x58 };
++  static const FT_Byte  dw_pat_store24_b[] = { 0x01, 0x18, 0xB0, 0x18, 0x43,
++                                               0x58 };
++  static const FT_Byte  dw_pat_vacuform[]  = { 0x45, 0x23, 0x46, 0x60, 0x20,
++                                               0xB0, 0x26 };
++  static const FT_Byte  dw_pat_diagonal[]  = { 0x20, 0x20, 0xB0, 0x01, 0x60,
++                                               0x46, 0xB0, 0x40, 0x23, 0x42 };
++  static const FT_Byte  dw_pat_store22[]   = { 0xB0, 0x16, 0x43, 0x58 };
++  static const FT_Byte  dw_pat_delta_a[]   = { 0x4B, 0x54, 0x58, 0x38, 0x1B,
++                                               0x21, 0x21, 0x59, 0x2D };
++  static const FT_Byte  dw_pat_delta_b[]   = { 0x4B, 0x53, 0x23, 0x4B, 0x51,
++                                               0x5A, 0x58, 0x38, 0x1B, 0x21,
++                                               0x21, 0x59, 0x2D };
++
++#define DW_MATCH( p, end, pat )                                   \
++          ( (FT_ULong)( (end) - (p) ) >= sizeof ( pat ) &&         \
++            !ft_memcmp( (p), (pat), sizeof ( pat ) ) )
++
++
++  /* Called for every FDEF in the font program.  Pure bookkeeping in    */
++  /* `dw_state' and `dw_delta_fn', read only while `dw_flags' is set:   */
++  /*                                                                    */
++  /*   0x100  fn 64-66 "b0 16 43 58": storage 22 reads 0 during a call  */
++  /*   0x200  fn 0-2,4,7,8 "01 (18) b0 18 43 58": storage 24 likewise   */
++  /*   0x400  fn 0 "45 23 46 60 20 b0 26" (VacuFormRound): RS[8] is 0   */
++  /*   0x800  fn 58 "20 20 b0 01 60 46 b0 40 23 42": infinite cut-in    */
++  /*   list   up to 4 inline-delta functions: 0x10 while they run       */
++  static void
++  dw_fdef( TT_ExecContext  exc,
++           FT_ULong        n,
++           const FT_Byte*  p,
++           const FT_Byte*  end )
++  {
++    if ( n < 0x40 )
++    {
++      if ( n < 3 || n == 4 || n == 7 || n == 8 )
++      {
++        if ( DW_MATCH( p, end, dw_pat_store24_a ) ||
++             DW_MATCH( p, end, dw_pat_store24_b ) )
++          exc->dw_state |= TT_DW_FN_STORE24;
++        if ( n == 0 && DW_MATCH( p, end, dw_pat_vacuform ) )
++          exc->dw_state |= TT_DW_FN_VACUFORM;
++      }
++      else if ( n == 0x3A && DW_MATCH( p, end, dw_pat_diagonal ) )
++        exc->dw_state |= TT_DW_FN_DIAGONAL;
++    }
++    else if ( n < 0x43 && DW_MATCH( p, end, dw_pat_store22 ) )
++      exc->dw_state |= TT_DW_FN_STORE22;
++
++    if ( ( DW_MATCH( p, end, dw_pat_delta_a ) ||
++           DW_MATCH( p, end, dw_pat_delta_b ) ) &&
++         exc->dw_delta_fn_count < 4             )
++      exc->dw_delta_fn[exc->dw_delta_fn_count++] = (FT_Short)n;
++  }
++
++
++  /* DeltaEngine / itrp_SHP_Common gate: only moves along the non-subpixel */
++  /* axis, on points already touched on it, before IUP on it (or in        */
++  /* composites).                                                          */
++  static FT_Bool
++  dw_move_allowed( TT_ExecContext  exc,
++                   TT_GlyphZone    zone,
++                   FT_UShort       point )
++  {
++    if ( !( exc->dw_flags & TT_DW_SYMMETRIC_SMOOTHING ) )
++    {
++      if ( exc->GS.freeVector.y != 0x4000 || exc->GS.freeVector.x != 0 )
++        return 0;
++      return FT_BOOL( exc->is_composite                              ||
++                      ( ( zone->tags[point] & FT_CURVE_TAG_TOUCH_Y ) &&
++                        !( exc->dw_state & TT_DW_IUP_Y_DONE )        ) );
++    }
++
++    if ( exc->GS.freeVector.x != 0x4000 || exc->GS.freeVector.y != 0 )
++      return 0;
++    return FT_BOOL( exc->is_composite                              ||
++                    ( ( zone->tags[point] & FT_CURVE_TAG_TOUCH_X ) &&
++                      !( exc->dw_state & TT_DW_IUP_X_DONE )        ) );
++  }
++
++
++  /* DELTAP under the compatibility layer applies only through the gate. */
++  static FT_Bool
++  dw_delta_blocked( TT_ExecContext  exc,
++                    TT_GlyphZone    zone,
++                    FT_UShort       point )
++  {
++    return FT_BOOL( exc->dw_flags                         &&
++                    dw_ct_compat( exc )                   &&
++                    !dw_move_allowed( exc, zone, point ) );
++  }
++
++
++  /* itrp_MovePoint for an arbitrary freedom vector. */
++  static void
++  dw_direct_move( TT_ExecContext  exc,
++                  TT_GlyphZone    zone,
++                  FT_UShort       point,
++                  FT_F26Dot6      distance )
++  {
++    if ( exc->GS.freeVector.x != 0 )
++    {
++      zone->cur[point].x = ADD_LONG( zone->cur[point].x,
++                                     dw_move_share( exc,
++                                                    exc->GS.freeVector.x,
++                                                    distance ) );
++      zone->tags[point] |= FT_CURVE_TAG_TOUCH_X;
++    }
++
++    if ( exc->GS.freeVector.y != 0 )
++    {
++      zone->cur[point].y = ADD_LONG( zone->cur[point].y,
++                                     dw_move_share( exc,
++                                                    exc->GS.freeVector.y,
++                                                    distance ) );
++      zone->tags[point] |= FT_CURVE_TAG_TOUCH_Y;
++    }
++  }
++
++
++  static void
++  dw_direct_move_orig( TT_ExecContext  exc,
++                       TT_GlyphZone    zone,
++                       FT_UShort       point,
++                       FT_F26Dot6      distance )
++  {
++    if ( exc->GS.freeVector.x != 0 )
++      zone->org[point].x = ADD_LONG( zone->org[point].x,
++                                     dw_move_share( exc,
++                                                    exc->GS.freeVector.x,
++                                                    distance ) );
++
++    if ( exc->GS.freeVector.y != 0 )
++      zone->org[point].y = ADD_LONG( zone->org[point].y,
++                                     dw_move_share( exc,
++                                                    exc->GS.freeVector.y,
++                                                    distance ) );
++  }
++
++
++
++  /**************************************************************************
++   *
+    * @Function:
+    *   Direct_Move
+    *
+@@ -1512,6 +1867,12 @@
+     FT_Fixed  v;
+ 
+ 
++    if ( exc->dw_flags )
++    {
++      dw_direct_move( exc, zone, point, distance );
++      return;
++    }
++
+     v = exc->moveVector.x;
+     if ( v != 0 )
+     {
+@@ -1573,6 +1934,12 @@
+     FT_Fixed  v;
+ 
+ 
++    if ( exc->dw_flags )
++    {
++      dw_direct_move_orig( exc, zone, point, distance );
++      return;
++    }
++
+     v = exc->moveVector.x;
+ 
+     if ( v != 0 )
+@@ -1752,9 +2119,28 @@
+                  FT_F26Dot6      compensation )
+   {
+     FT_F26Dot6  val;
+-    FT_UNUSED( exc );
++    FT_Long     grid = dw_grid( exc );
+ 
+ 
++    if ( grid != 64 )
++    {
++      if ( distance >= 0 )
++      {
++        val = dw_round( ADD_LONG( distance, compensation ), grid );
++        if ( val < 0 )
++          val = 0;
++      }
++      else
++      {
++        val = NEG_LONG( dw_round( SUB_LONG( compensation, distance ),
++                                  grid ) );
++        if ( val > 0 )
++          val = 0;
++      }
++
++      return val;
++    }
++
+     if ( distance >= 0 )
+     {
+       val = FT_PIX_ROUND_LONG( ADD_LONG( distance, compensation ) );
+@@ -1797,8 +2183,12 @@
+                       FT_F26Dot6      compensation )
+   {
+     FT_F26Dot6  val;
+-    FT_UNUSED( exc );
++    FT_Long     grid = dw_grid( exc );
++
+ 
++    if ( grid != 64 )
++      return dw_round_mode( ADD_LONG( distance, compensation ),
++                            grid, TT_DW_ROUND_HALF );
+ 
+     if ( distance >= 0 )
+     {
+@@ -1844,9 +2234,13 @@
+                       FT_F26Dot6      compensation )
+   {
+     FT_F26Dot6  val;
+-    FT_UNUSED( exc );
++    FT_Long     grid = dw_grid( exc );
+ 
+ 
++    if ( grid != 64 )
++      return dw_round_mode( ADD_LONG( distance, compensation ),
++                            grid, TT_DW_ROUND_DOWN );
++
+     if ( distance >= 0 )
+     {
+       val = FT_PIX_FLOOR( ADD_LONG( distance, compensation ) );
+@@ -1888,8 +2282,12 @@
+                     FT_F26Dot6      compensation )
+   {
+     FT_F26Dot6  val;
+-    FT_UNUSED( exc );
++    FT_Long     grid = dw_grid( exc );
++
+ 
++    if ( grid != 64 )
++      return dw_round_mode( ADD_LONG( distance, compensation ),
++                            grid, TT_DW_ROUND_UP );
+ 
+     if ( distance >= 0 )
+     {
+@@ -1933,8 +2331,12 @@
+                         FT_F26Dot6      compensation )
+   {
+     FT_F26Dot6  val;
+-    FT_UNUSED( exc );
++    FT_Long     grid = dw_grid( exc );
++
+ 
++    if ( grid != 64 )
++      return dw_round_mode( ADD_LONG( distance, compensation ),
++                            grid, TT_DW_ROUND_DOUBLE );
+ 
+     if ( distance >= 0 )
+     {
+@@ -2156,6 +2558,10 @@
+            FT_Pos          dx,
+            FT_Pos          dy )
+   {
++    if ( exc->dw_flags )
++      return dw_rnd14( dx, exc->GS.projVector.x ) +
++             dw_rnd14( dy, exc->GS.projVector.y );
++
+     return TT_DotFix14( dx, dy,
+                         exc->GS.projVector.x,
+                         exc->GS.projVector.y );
+@@ -2185,6 +2591,10 @@
+                 FT_Pos          dx,
+                 FT_Pos          dy )
+   {
++    if ( exc->dw_flags )
++      return dw_rnd14( dx, exc->GS.dualVector.x ) +
++             dw_rnd14( dy, exc->GS.dualVector.y );
++
+     return TT_DotFix14( dx, dy,
+                         exc->GS.dualVector.x,
+                         exc->GS.dualVector.y );
+@@ -2290,7 +2700,38 @@
+       exc->moveVector.y = exc->GS.freeVector.y * 0x10000L / F_dot_P;
+     }
+ 
+-    if ( F_dot_P >= 0x3FFEL && exc->GS.freeVector.x == 0x4000 )
++    if ( exc->dw_flags )
++    {
++      /* itrp_ComputeAndCheck_PF_Proj: each product rounded half up; */
++      /* a near-zero F.P becomes +-1 keeping its sign.  The axis     */
++      /* shortcuts apply only to exactly collinear axis vectors.     */
++      exc->dw_F_dot_P =
++        ( ( (FT_Long)exc->GS.freeVector.y * exc->GS.projVector.y +
++            0x2000 ) >> 14 ) +
++        ( ( (FT_Long)exc->GS.freeVector.x * exc->GS.projVector.x +
++            0x2000 ) >> 14 );
++      if ( exc->dw_F_dot_P > -0x400L && exc->dw_F_dot_P < 0x400L )
++        exc->dw_F_dot_P = exc->dw_F_dot_P < 0 ? -0x4000L : 0x4000L;
++
++      if ( exc->GS.freeVector.x == 0x4000 && exc->GS.projVector.x == 0x4000 )
++      {
++        exc->func_move      = (TT_Move_Func)Direct_Move_X;
++        exc->func_move_orig = (TT_Move_Func)Direct_Move_Orig_X;
++      }
++      else if ( exc->GS.freeVector.x != 0x4000 &&
++                exc->GS.freeVector.y == 0x4000 &&
++                exc->GS.projVector.y == 0x4000 )
++      {
++        exc->func_move      = (TT_Move_Func)Direct_Move_Y;
++        exc->func_move_orig = (TT_Move_Func)Direct_Move_Orig_Y;
++      }
++      else
++      {
++        exc->func_move      = (TT_Move_Func)Direct_Move;
++        exc->func_move_orig = (TT_Move_Func)Direct_Move_Orig;
++      }
++    }
++    else if ( F_dot_P >= 0x3FFEL && exc->GS.freeVector.x == 0x4000 )
+     {
+       exc->func_move      = (TT_Move_Func)Direct_Move_X;
+       exc->func_move_orig = (TT_Move_Func)Direct_Move_Orig_X;
+@@ -2331,6 +2772,107 @@
+   }
+ 
+ 
++  /* camoufox: DWRITE_FracSqrt (2.30 square root). */
++  static FT_Int32
++  dw_frac_sqrt( FT_Int32  v )
++  {
++    FT_UInt32  bit, root, rem, t;
++
++
++    if ( v < 0 )
++      return (FT_Int32)0x80000000UL;
++
++    bit  = 0x10000000UL;
++    root = (FT_UInt32)v < 0x40000000UL ? 0 : 0x40000000UL;
++    rem  = (FT_UInt32)v < 0x40000000UL ? (FT_UInt32)v
++                                       : (FT_UInt32)v + 0xC0000000UL;
++    do
++    {
++      t = rem;
++      if ( bit + root <= t )
++      {
++        t    -= bit + root;
++        root += bit * 2;
++      }
++      rem  = t * 2;
++      bit >>= 1;
++    } while ( bit );
++
++    if ( root < rem )
++    {
++      FT_UInt32  d = rem - root;
++
++
++      root += 1;
++      t     = d * 2 - 1;
++    }
++    else
++      t <<= 2;
++
++    return (FT_Int32)( root + ( root < t ) );
++  }
++
++
++  static FT_Int32
++  dw_chkovf( FT_Int64  v )
++  {
++    if ( v >= (FT_Int64)0x80000000L )
++      return 0x7FFFFFFF;
++    if ( v < -(FT_Int64)0x80000000L )
++      return (FT_Int32)0x80000000UL;
++    return (FT_Int32)v;
++  }
++
++
++  /* camoufox: itrp_Normalize, so projection vectors match DirectWrite */
++  /* to the last 2.14 unit (`FT_Vector_NormLen' can differ by one,     */
++  /* e.g. Arial 12px `v').                                             */
++  static void
++  dw_normalize( FT_Int32        x,
++                FT_Int32        y,
++                FT_UnitVector*  R )
++  {
++    FT_Int32  len2;
++
++
++    if ( x > -0x7FFF && x < 0x7FFF && y > -0x7FFF && y < 0x7FFF )
++    {
++      int  shift = 15;
++
++
++      for ( len2 = x * x + y * y; len2 < 0x20000000; len2 <<= 2 )
++        shift++;
++      x = (FT_Int32)( (FT_UInt32)x << shift );
++      y = (FT_Int32)( (FT_UInt32)y << shift );
++    }
++    else
++    {
++      FT_Int64  xx, yy;
++
++
++      while ( x < 0x20000000 )
++      {
++        if ( x < -0x1FFFFFFF                                ||
++             (FT_UInt32)( y + 0x1FFFFFFF ) > 0x3FFFFFFEUL )
++          break;
++        y *= 2;
++        x *= 2;
++      }
++      yy   = (FT_Int64)y * y;
++      xx   = (FT_Int64)x * x;
++      len2 = dw_chkovf( ( yy + 0x20000000 ) >> 30 ) +
++             dw_chkovf( ( xx + 0x20000000 ) >> 30 );
++    }
++
++    len2 = dw_frac_sqrt( len2 );
++    R->x = (FT_F2Dot14)(FT_Short)( (FT_UInt32)( dw_chkovf(
++             dw_comp_div( len2, (FT_Int64)x << 30 ) ) + 0x8000 ) >> 16 );
++    R->y = (FT_F2Dot14)(FT_Short)( (FT_UInt32)( dw_chkovf(
++             dw_comp_div( len2, (FT_Int64)y << 30 ) ) + 0x8000 ) >> 16 );
++  }
++
++
++
+   /**************************************************************************
+    *
+    * @Function:
+@@ -2357,7 +2899,8 @@
+    *   R is undefined.
+    */
+   static FT_Bool
+-  Normalize( FT_F26Dot6      Vx,
++  Normalize( TT_ExecContext  exc,
++             FT_F26Dot6      Vx,
+              FT_F26Dot6      Vy,
+              FT_UnitVector*  R )
+   {
+@@ -2371,6 +2914,12 @@
+       return SUCCESS;
+     }
+ 
++    if ( exc->dw_flags )
++    {
++      dw_normalize( (FT_Int32)Vx, (FT_Int32)Vy, R );
++      return SUCCESS;
++    }
++
+     V.x = Vx;
+     V.y = Vy;
+ 
+@@ -2598,7 +3147,12 @@
+   Ins_ODD( TT_ExecContext  exc,
+            FT_Long*        args )
+   {
+-    args[0] = ( ( exc->func_round( exc, args[0], 0 ) & 64 ) == 64 );
++    /* camoufox: rounded values off the pixel grid (1/16 px) are */
++    /* neither odd nor even in DirectWrite mode.                 */
++    if ( exc->dw_flags )
++      args[0] = ( ( exc->func_round( exc, args[0], 0 ) & 127 ) == 64 );
++    else
++      args[0] = ( ( exc->func_round( exc, args[0], 0 ) & 64 ) == 64 );
+   }
+ 
+ 
+@@ -2612,7 +3166,10 @@
+   Ins_EVEN( TT_ExecContext  exc,
+             FT_Long*        args )
+   {
+-    args[0] = ( ( exc->func_round( exc, args[0], 0 ) & 64 ) == 0 );
++    if ( exc->dw_flags )
++      args[0] = ( ( exc->func_round( exc, args[0], 0 ) & 127 ) == 0 );
++    else
++      args[0] = ( ( exc->func_round( exc, args[0], 0 ) & 64 ) == 0 );
+   }
+ 
+ 
+@@ -2705,9 +3262,17 @@
+    * Stack:        f26.6 f26.6 --> f26.6
+    */
+   static void
+-  Ins_MUL( FT_Long*  args )
++  Ins_MUL( TT_ExecContext  exc,
++           FT_Long*        args )
+   {
+-    args[0] = FT_MulDiv( args[0], args[1], 64L );
++    /* camoufox: itrp_MUL rounds small operands half up */
++    /* (FT_MulDiv: away from zero).                     */
++    if ( exc->dw_flags                                &&
++         args[0] > -0xB505L && args[0] < 0xB505L      &&
++         args[1] > -0xB505L && args[1] < 0xB505L      )
++      args[0] = ( args[0] * args[1] + 0x20 ) >> 6;
++    else
++      args[0] = FT_MulDiv( args[0], args[1], 64L );
+   }
+ 
+ 
+@@ -2777,6 +3342,18 @@
+     FT_ULong  I = (FT_ULong)args[0];
+ 
+ 
++    /* camoufox: the compatibility layer makes VacuFormRound's RS[8] */
++    /* read 0.                                                       */
++    if ( exc->dw_flags                             &&
++         I == 8                                    &&
++         dw_ct_compat( exc )                       &&
++         ( exc->dw_state & TT_DW_FN_VACUFORM )     )
++    {
++      exc->dw_state |= TT_DW_RS8_FAKED;
++      args[0]        = 0;
++      return;
++    }
++
+     if ( BOUNDSL( I, exc->storeSize ) )
+     {
+       if ( exc->pedantic_hinting )
+@@ -2880,7 +3457,11 @@
+       if ( exc->error )
+         return;
+ 
+-      exc->cvt[I] = FT_MulFix( args[1], exc->tt_metrics.scale );
++      /* camoufox: itrp_WCVTFOD scales like the CVT table */
++      if ( exc->dw_flags )
++        exc->cvt[I] = TT_DW_SCALE( args[1], exc->tt_metrics.scale );
++      else
++        exc->cvt[I] = FT_MulFix( args[1], exc->tt_metrics.scale );
+     }
+   }
+ 
+@@ -3366,6 +3947,11 @@
+     rec->start  = exc->IP + 1;
+     rec->active = TRUE;
+ 
++    /* camoufox: recognize functions DirectWrite's compatibility */
++    /* layer treats specially                                    */
++    if ( exc->curRange == tt_coderange_font )
++      dw_fdef( exc, n, exc->code + exc->IP + 1, exc->code + exc->codeSize );
++
+     if ( n > exc->maxFunc )
+       exc->maxFunc = (FT_UInt16)n;
+ 
+@@ -3423,8 +4009,21 @@
+       exc->length = 0;
+     }
+     else
++    {
++      /* camoufox: undo what the compatibility layer changed for */
++      /* the call (see `Ins_CALL')                               */
++      if ( pRec->dw_kind == TT_DW_KIND_CUTIN )
++        exc->GS.control_value_cutin = pRec->dw_saved;
++      else if ( pRec->dw_kind )
++        dw_write_storage( exc, (FT_ULong)pRec->dw_kind, pRec->dw_saved );
++      if ( pRec->dw_delta )
++        exc->dw_state = (FT_UShort)( exc->dw_state & ~TT_DW_IN_DELTA_FN );
++      pRec->dw_kind  = 0;
++      pRec->dw_delta = 0;
++
+       /* Loop through the current function */
+       Ins_Goto_CodeRange( exc, pRec->Caller_Range, pRec->Caller_IP );
++    }
+ 
+     /* Exit the current call frame.                      */
+ 
+@@ -3503,6 +4102,54 @@
+     pCrec->Caller_IP    = exc->IP + 1;
+     pCrec->Cur_Count    = 1;
+     pCrec->Def          = def;
++    pCrec->dw_kind      = 0;
++    pCrec->dw_delta     = 0;
++
++    /* camoufox: DirectWrite's compatibility layer changes a storage */
++    /* slot or the cut-in while a recognized function runs (see     */
++    /* `dw_fdef'); ENDF restores it.                                 */
++    if ( exc->dw_flags && dw_ct_compat( exc ) )
++    {
++      FT_Int  k;
++
++
++      if ( F < 0x40 )
++      {
++        if ( ( F < 3 || F == 4 || F == 7 || F == 8 ) &&
++             ( exc->dw_state & TT_DW_FN_STORE24 )      )
++          pCrec->dw_kind = 24;
++        else if ( F == 0x3A && ( exc->dw_state & TT_DW_FN_DIAGONAL ) )
++          pCrec->dw_kind = TT_DW_KIND_CUTIN;
++      }
++      else if ( F < 0x43 && ( exc->dw_state & TT_DW_FN_STORE22 ) )
++        pCrec->dw_kind = 22;
++
++      if ( pCrec->dw_kind == TT_DW_KIND_CUTIN )
++      {
++        pCrec->dw_saved             = exc->GS.control_value_cutin;
++        exc->GS.control_value_cutin = TT_DW_CUTIN_MAX;
++      }
++      else if ( pCrec->dw_kind                                  &&
++                (FT_ULong)pCrec->dw_kind < exc->storeSize       )
++      {
++        pCrec->dw_saved = exc->storage[pCrec->dw_kind];
++        dw_write_storage( exc, (FT_ULong)pCrec->dw_kind, 0 );
++        if ( exc->error )
++          return;
++      }
++      else
++        pCrec->dw_kind = 0;
++
++      for ( k = 0; k < exc->dw_delta_fn_count; k++ )
++      {
++        if ( exc->dw_delta_fn[k] == (FT_Short)F )
++        {
++          exc->dw_state  |= TT_DW_IN_DELTA_FN;
++          pCrec->dw_delta = 1;
++          break;
++        }
++      }
++    }
+ 
+     exc->callTop++;
+ 
+@@ -3580,6 +4227,8 @@
+       pCrec->Caller_IP    = exc->IP + 1;
+       pCrec->Cur_Count    = (FT_Int)args[0];
+       pCrec->Def          = def;
++      pCrec->dw_kind      = 0;
++      pCrec->dw_delta     = 0;
+ 
+       exc->callTop++;
+ 
+@@ -3891,7 +4540,7 @@
+       A = NEG_LONG( C );
+     }
+ 
+-    Normalize( A, B, Vec );
++    Normalize( exc, A, B, Vec );
+ 
+     return SUCCESS;
+   }
+@@ -4013,7 +4662,7 @@
+     Y = (FT_Short)args[1];
+     X = (FT_Short)args[0];
+ 
+-    Normalize( X, Y, &exc->GS.projVector );
++    Normalize( exc, X, Y, &exc->GS.projVector );
+ 
+     exc->GS.dualVector = exc->GS.projVector;
+     Compute_Funcs( exc );
+@@ -4037,7 +4686,7 @@
+     Y = (FT_Short)args[1];
+     X = (FT_Short)args[0];
+ 
+-    Normalize( X, Y, &exc->GS.freeVector );
++    Normalize( exc, X, Y, &exc->GS.freeVector );
+     Compute_Funcs( exc );
+   }
+ 
+@@ -4166,8 +4815,13 @@
+   Ins_SSW( TT_ExecContext  exc,
+            FT_Long*        args )
+   {
+-    exc->GS.single_width_value = FT_MulFix( args[0],
+-                                            exc->tt_metrics.scale );
++    /* camoufox: DirectWrite scales like the CVT table */
++    if ( exc->dw_flags )
++      exc->GS.single_width_value = TT_DW_SCALE( args[0],
++                                                exc->tt_metrics.scale );
++    else
++      exc->GS.single_width_value = FT_MulFix( args[0],
++                                              exc->tt_metrics.scale );
+   }
+ 
+ 
+@@ -4468,7 +5122,19 @@
+     else
+     {
+       if ( exc->opcode & 1 )
++      {
+         D = PROJECT( exc->zp0.cur + L, exc->zp1.cur + K );
++
++        /* camoufox: itrp_MD, after IUP on both axes with VacuFormRound */
++        /* faked, reads a one-pixel distance as 65                      */
++        if ( exc->dw_flags                                 &&
++             ( exc->dw_state & ( TT_DW_IUP_X_DONE |
++                                 TT_DW_IUP_Y_DONE |
++                                 TT_DW_RS8_FAKED  ) ) ==
++               ( TT_DW_IUP_X_DONE | TT_DW_IUP_Y_DONE | TT_DW_RS8_FAKED ) &&
++             D == 64                                       )
++          D = 65;
++      }
+       else
+       {
+         /* XXX: UNDOCUMENTED: twilight zone special case */
+@@ -4491,7 +5157,10 @@
+           {
+             /* this should be faster */
+             D = DUALPROJ( vec1, vec2 );
+-            D = FT_MulFix( D, exc->metrics.x_scale );
++            if ( exc->dw_flags )
++              D = TT_DW_SCALE( D, exc->metrics.x_scale );
++            else
++              D = FT_MulFix( D, exc->metrics.x_scale );
+           }
+           else
+           {
+@@ -4565,7 +5234,7 @@
+       A = NEG_LONG( C );
+     }
+ 
+-    Normalize( A, B, &exc->GS.dualVector );
++    Normalize( exc, A, B, &exc->GS.dualVector );
+ 
+     {
+       FT_Vector*  v1 = exc->zp1.cur + p2;
+@@ -4589,7 +5258,7 @@
+       A = NEG_LONG( C );
+     }
+ 
+-    Normalize( A, B, &exc->GS.projVector );
++    Normalize( exc, A, B, &exc->GS.projVector );
+     Compute_Funcs( exc );
+   }
+ 
+@@ -4763,6 +5432,10 @@
+     {
+       exc->GS.instruct_control &= ~(FT_Byte)Kf;
+       exc->GS.instruct_control |= (FT_Byte)L;
++
++      /* camoufox: native ClearType opt-in, for DirectWrite mode */
++      if ( K == 3 )
++        exc->dw_native = FT_BOOL( L == 4 );
+     }
+ 
+     /* except to change the subpixel flags temporarily */
+@@ -4803,6 +5476,20 @@
+     /* Get Threshold */
+     A = (FT_Int)( args[0] & 0xFF );
+ 
++    if ( exc->dw_flags )
++    {
++      /* camoufox: fsg_DoScanControl turns drop-out control on if bit 8  */
++      /* and (ppem <= threshold or threshold 0xFF), bit 9 and rotated,   */
++      /* or bit 10 and stretched; there are no disable bits, and 0 and   */
++      /* 0xFF do nothing without bit 8.                                  */
++      exc->GS.scan_control = FT_BOOL(
++        ( ( args[0] & 0x100 )                                   &&
++          ( A == 0xFF || exc->tt_metrics.ppem <= (FT_UShort)A ) ) ||
++        ( ( args[0] & 0x200 ) && exc->tt_metrics.rotated )       ||
++        ( ( args[0] & 0x400 ) && exc->tt_metrics.stretched )     );
++      return;
++    }
++
+     if ( A == 0xFF )
+     {
+       exc->GS.scan_control = TRUE;
+@@ -5013,8 +5700,17 @@
+ 
+     d = PROJECT( zp->cur + p, zp->org + p );
+ 
+-    *x = FT_MulFix( d, exc->moveVector.x );
+-    *y = FT_MulFix( d, exc->moveVector.y );
++    /* camoufox: DirectWrite divides by its own F.P */
++    if ( exc->dw_flags )
++    {
++      *x = FT_MulDiv( d, (FT_Long)exc->GS.freeVector.x, exc->dw_F_dot_P );
++      *y = FT_MulDiv( d, (FT_Long)exc->GS.freeVector.y, exc->dw_F_dot_P );
++    }
++    else
++    {
++      *x = FT_MulFix( d, exc->moveVector.x );
++      *y = FT_MulFix( d, exc->moveVector.y );
++    }
+ 
+     return SUCCESS;
+   }
+@@ -5167,6 +5863,53 @@
+     FT_F26Dot6       dx, dy;
+ 
+ 
++    if ( exc->dw_flags )
++    {
++      /* camoufox: SHZ as measured against DirectWrite (FreeType */
++      /* 2.12.1): the shifted points are those of zp2, without   */
++      /* the phantom points, and are not touched.                */
++      if ( BOUNDS( args[0], 2 ) )
++      {
++        if ( exc->pedantic_hinting )
++          exc->error = FT_THROW( Invalid_Reference );
++        return;
++      }
++
++      if ( Compute_Point_Displacement( exc, &dx, &dy, exc->zp2.cur, &refp ) )
++        return;
++
++      if ( exc->GS.gep2 == 0 )
++        limit = exc->zp2.n_points;
++      else if ( exc->GS.gep2 == 1 && exc->zp2.n_contours > 0 )
++        limit = exc->zp2.contours[exc->zp2.n_contours - 1] + 1U;
++      else
++        limit = 0;
++
++      for ( i = 0; i < limit; i++ )
++      {
++        if ( refp == i )
++          continue;
++
++        if ( exc->GS.freeVector.x != 0 )
++        {
++#ifdef TT_SUPPORT_SUBPIXEL_HINTING_MINIMAL
++          if ( !exc->backward_compatibility )
++#endif
++            exc->zp2.cur[i].x = ADD_LONG( exc->zp2.cur[i].x, dx );
++        }
++
++        if ( exc->GS.freeVector.y != 0 )
++        {
++#ifdef TT_SUPPORT_SUBPIXEL_HINTING_MINIMAL
++          if ( exc->backward_compatibility != 0x7 )
++#endif
++            exc->zp2.cur[i].y = ADD_LONG( exc->zp2.cur[i].y, dy );
++        }
++      }
++
++      return;
++    }
++
+     /* XXX: UNDOCUMENTED! SHZ doesn't move the phantom points, */
+     /*      which must be subtracted.                          */
+     switch ( (FT_Int)args[0] )
+@@ -5263,6 +6006,13 @@
+           return;
+         }
+       }
++      /* camoufox: itrp_SHP_Common(SHPIX): inside a recognized */
++      /* inline-delta function a move passes the DELTAP gate   */
++      else if ( exc->dw_flags                              &&
++                ( exc->dw_state & TT_DW_IN_DELTA_FN )      &&
++                dw_delta_blocked( exc, &exc->zp2,
++                                  (FT_UShort)point )       )
++        ;
+       else
+ #ifdef TT_SUPPORT_SUBPIXEL_HINTING_MINIMAL
+       if ( exc->backward_compatibility )
+@@ -5323,10 +6073,31 @@
+ 
+     distance = PROJECT( exc->zp1.cur + point, exc->zp0.cur + exc->GS.rp0 );
+ 
+-    exc->func_move( exc,
+-                    &exc->zp1,
+-                    point,
+-                    SUB_LONG( args[1], distance ) );
++    {
++      FT_F26Dot6  target = args[1];
++
++
++      /* camoufox: itrp_MSIRP on the subpixel axis without native */
++      /* ClearType: a distance more than cut-in / 16 away from a  */
++      /* non-zero original distance falls back to the original    */
++      /* (keeps phantom points in place, Arial `k').              */
++      if ( exc->dw_flags && !exc->dw_native && dw_sp( exc ) )
++      {
++        FT_F26Dot6  org = DUALPROJ( exc->zp1.org + point,
++                                    exc->zp0.org + exc->GS.rp0 );
++        FT_F26Dot6  d   = SUB_LONG( target, org ) * 16;
++
++
++        if ( org != 0 && ( d > exc->GS.control_value_cutin  ||
++                           d < -exc->GS.control_value_cutin ) )
++          target = org;
++      }
++
++      exc->func_move( exc,
++                      &exc->zp1,
++                      point,
++                      SUB_LONG( target, distance ) );
++    }
+ 
+     exc->GS.rp1 = exc->GS.rp0;
+     exc->GS.rp2 = point;
+@@ -5521,7 +6292,10 @@
+       {
+         /* this should be faster */
+         org_dist = DUALPROJ( vec1, vec2 );
+-        org_dist = FT_MulFix( org_dist, exc->metrics.x_scale );
++        if ( exc->dw_flags )
++          org_dist = TT_DW_SCALE( org_dist, exc->metrics.x_scale );
++        else
++          org_dist = FT_MulFix( org_dist, exc->metrics.x_scale );
+       }
+       else
+       {
+@@ -5575,6 +6349,10 @@
+       FT_F26Dot6  minimum_distance = exc->GS.minimum_distance;
+ 
+ 
++      /* camoufox: DirectWrite halves it on the subpixel axis */
++      if ( exc->dw_flags && dw_sp( exc ) )
++        minimum_distance /= 2;
++
+ #ifdef TT_SUPPORT_SUBPIXEL_HINTING_MINIMAL
+       /* Native ClearType reduces minimum distance to 1/2 in the */
+       /* ClearType direction.                                    */
+@@ -5694,7 +6472,34 @@
+ 
+     compensation = exc->GS.compensation[exc->opcode & 3];
+ 
+-    if ( ( exc->opcode & 4 ) != 0 )
++    if ( exc->dw_flags )
++    {
++      /* camoufox: itrp_MIRP applies the cut-in whatever the zones; on */
++      /* the subpixel axis it compares 16 * |cvt - org| and, unless   */
++      /* the font opted into native ClearType, applies even without   */
++      /* the round bit.                                               */
++      FT_Bool     sp  = dw_sp( exc );
++      FT_F26Dot6  cut = exc->GS.control_value_cutin;
++
++
++      delta = SUB_LONG( cvt_dist, org_dist );
++      if ( delta < 0 )
++        delta = NEG_LONG( delta );
++
++      if ( sp )
++      {
++        if ( ( !exc->dw_native || ( exc->opcode & 4 ) ) && delta * 16 > cut )
++          cvt_dist = org_dist;
++      }
++      else if ( ( exc->opcode & 4 ) && delta > cut )
++        cvt_dist = org_dist;
++
++      if ( exc->opcode & 4 )
++        distance = exc->func_round( exc, cvt_dist, compensation );
++      else
++        distance = Round_None( exc, cvt_dist, compensation );
++    }
++    else if ( ( exc->opcode & 4 ) != 0 )
+     {
+       /* XXX: UNDOCUMENTED!  Only perform cut-in test when both points */
+       /*      refer to the same zone.                                  */
+@@ -5748,6 +6553,10 @@
+       FT_F26Dot6  minimum_distance = exc->GS.minimum_distance;
+ 
+ 
++      /* camoufox: DirectWrite halves it on the subpixel axis */
++      if ( exc->dw_flags && dw_sp( exc ) )
++        minimum_distance /= 2;
++
+ #ifdef TT_SUPPORT_SUBPIXEL_HINTING_MINIMAL
+       /* Native ClearType reduces minimum distance to 1/2 in the */
+       /* ClearType direction.                                    */
+@@ -5881,6 +6690,79 @@
+       return;
+     }
+ 
++    if ( exc->dw_flags )
++    {
++      /* camoufox: itrp_ISECT.  Line B = b0 + (bx, by), line A = a0 +  */
++      /* (ax, ay); eliminate along B's longer axis with CompDiv, then  */
++      /* place the point on A; a zero denominator gives the middle of  */
++      /* the two midpoints.  (Cramer's rule with the grazing test can  */
++      /* differ by a unit: Times `X'.)                                 */
++      FT_Long  a0x = exc->zp1.cur[a0].x, a0y = exc->zp1.cur[a0].y;
++      FT_Long  b0x = exc->zp0.cur[b0].x, b0y = exc->zp0.cur[b0].y;
++      FT_Long  bx  = exc->zp0.cur[b1].x - b0x;
++      FT_Long  by  = exc->zp0.cur[b1].y - b0y;
++      FT_Long  ax  = exc->zp1.cur[a1].x - a0x;
++      FT_Long  ay  = exc->zp1.cur[a1].y - a0y;
++      FT_Long  num, den, rx, ry;
++
++
++      if ( by == 0 && ax == 0 )
++      {
++        rx = a0x;
++        ry = b0y;
++      }
++      else if ( bx == 0 && ay == 0 )
++      {
++        rx = b0x;
++        ry = a0y;
++      }
++      else
++      {
++        if ( by == 0 )
++        {
++          num = a0y - b0y;
++          den = -ay;
++        }
++        else if ( bx == 0 )
++        {
++          num = a0x - b0x;
++          den = -ax;
++        }
++        else if ( FT_ABS( bx ) < FT_ABS( by ) )
++        {
++          num = ( b0x - a0x ) +
++                (FT_Long)dw_comp_div( (FT_Int32)by,
++                                      (FT_Int64)( a0y - b0y ) * bx );
++          den = ax - (FT_Long)dw_comp_div( (FT_Int32)by, (FT_Int64)ay * bx );
++        }
++        else
++        {
++          num = ( a0y - b0y ) -
++                (FT_Long)dw_comp_div( (FT_Int32)bx,
++                                      (FT_Int64)( a0x - b0x ) * by );
++          den = (FT_Long)dw_comp_div( (FT_Int32)bx, (FT_Int64)ax * by ) - ay;
++        }
++
++        if ( den == 0 )
++        {
++          ry = ( ( ay >> 1 ) + a0y + ( by >> 1 ) + b0y ) >> 1;
++          rx = ( a0x + ( ax >> 1 ) + ( bx >> 1 ) + b0x ) >> 1;
++        }
++        else
++        {
++          ry = a0y + (FT_Long)dw_comp_div( (FT_Int32)den,
++                                           (FT_Int64)ay * num );
++          rx = a0x + (FT_Long)dw_comp_div( (FT_Int32)den,
++                                           (FT_Int64)ax * num );
++        }
++      }
++
++      exc->zp2.cur[point].x = rx;
++      exc->zp2.cur[point].y = ry;
++      exc->zp2.tags[point] |= FT_CURVE_TAG_TOUCH_BOTH;
++      return;
++    }
++
+     /* Cramer's rule */
+ 
+     dbx = SUB_LONG( exc->zp0.cur[b1].x, exc->zp0.cur[b0].x );
+@@ -6166,6 +7048,8 @@
+   /* Local variables for Ins_IUP: */
+   typedef struct  IUP_WorkerRec_
+   {
++    FT_UInt     dw_flags;      /* camoufox: DirectWrite mode            */
++    FT_Bool     dw_composite;  /* camoufox: interpolate on scaled orgs */
+     FT_Vector*  orgs;   /* original and current coordinate */
+     FT_Vector*  curs;   /* arrays                          */
+     FT_Vector*  orus;
+@@ -6248,7 +7132,11 @@
+         FT_F26Dot6  x = worker->orgs[i].x;
+ 
+ 
+-        if ( x <= org1 )
++        /* camoufox: itrp_IUP tests x > org1 first: a point whose     */
++        /* original equals both references' takes the second shift.  */
++        if ( worker->dw_flags && x <= org1 && x >= org2 )
++          x = ADD_LONG( x, delta2 );
++        else if ( x <= org1 )
+           x = ADD_LONG( x, delta1 );
+ 
+         else if ( x >= org2 )
+@@ -6272,12 +7160,50 @@
+         FT_F26Dot6  x = worker->orgs[i].x;
+ 
+ 
+-        if ( x <= org1 )
++        if ( worker->dw_flags && x <= org1 && x >= org2 )
++          x = ADD_LONG( x, delta2 );
++
++        else if ( x <= org1 )
+           x = ADD_LONG( x, delta1 );
+ 
+         else if ( x >= org2 )
+           x = ADD_LONG( x, delta2 );
+ 
++        else if ( worker->dw_flags                       &&
++                  worker->dw_composite                   &&
++                  org2 != org1                           &&
++                  SUB_LONG( org2, org1 ) < 0x8000L       &&
++                  SUB_LONG( cur2, cur1 ) < 0x8000L       )
++        {
++          /* camoufox: fsg_CompositeInnerGridFit sets gs+0x196, so  */
++          /* composites interpolate on the scaled originals, with   */
++          /* one rounded integer division.                          */
++          FT_Long  span = SUB_LONG( org2, org1 );
++
++
++          x = (FT_F26Dot6)( ( (FT_Int64)SUB_LONG( worker->orgs[i].x, org1 ) *
++                              SUB_LONG( cur2, cur1 ) + ( span >> 1 ) ) /
++                            span ) +
++              cur1;
++        }
++
++        else if ( worker->dw_flags                       &&
++                  !worker->dw_composite                  &&
++                  SUB_LONG( orus2, orus1 ) < 0x8000L     &&
++                  SUB_LONG( cur2, cur1 ) < 0x8000L       )
++        {
++          /* camoufox: itrp_IUP, one rounded integer division on font */
++          /* units (gs+0x196 clear).                                  */
++          FT_Long  span = SUB_LONG( orus2, orus1 );
++
++
++          x = (FT_F26Dot6)( ( (FT_Int64)SUB_LONG( worker->orus[i].x,
++                                                  orus1 ) *
++                              SUB_LONG( cur2, cur1 ) + ( span >> 1 ) ) /
++                            span ) +
++              cur1;
++        }
++
+         else
+         {
+           if ( !scale_valid )
+@@ -6319,6 +7245,11 @@
+     FT_UInt  contour;       /* current contour */
+ 
+ 
++    /* camoufox: DirectWrite tracks IUP per axis (gs+0x1c2) */
++    if ( exc->dw_flags )
++      exc->dw_state |= ( exc->opcode & 1 ) ? TT_DW_IUP_X_DONE
++                                           : TT_DW_IUP_Y_DONE;
++
+ #ifdef TT_SUPPORT_SUBPIXEL_HINTING_MINIMAL
+     /* See `ttinterp.h' for details on backward compatibility mode.  */
+     /* Allow IUP until it has been called on both axes.  Immediately */
+@@ -6347,7 +7278,9 @@
+       V.curs = (FT_Vector*)( (FT_Pos*)exc->pts.cur + 1 );
+       V.orus = (FT_Vector*)( (FT_Pos*)exc->pts.orus + 1 );
+     }
+-    V.max_points = exc->pts.n_points;
++    V.max_points   = exc->pts.n_points;
++    V.dw_flags     = exc->dw_flags;
++    V.dw_composite = exc->is_composite;
+ 
+     contour = 0;
+     point   = 0;
+@@ -6492,11 +7425,16 @@
+           {
+             if ( exc->backward_compatibility != 0x7                     &&
+                  ( ( exc->is_composite && exc->GS.freeVector.y != 0 ) ||
+-                   ( exc->zp0.tags[A] & FT_CURVE_TAG_TOUCH_Y )        ) )
++                   ( exc->zp0.tags[A] & FT_CURVE_TAG_TOUCH_Y )        ) &&
++                 !dw_delta_blocked( exc, &exc->zp0, A )                   )
+               exc->func_move( exc, &exc->zp0, A, B );
+           }
+           else
+ #endif
++          /* camoufox: DirectWrite's DeltaEngine applies DELTAP only   */
++          /* with freedom vector exactly (0,1) on a y-touched point    */
++          /* before IUP[y] (or in composites); x deltas are dropped.   */
++          if ( !dw_delta_blocked( exc, &exc->zp0, A ) )
+             exc->func_move( exc, &exc->zp0, A, B );
+         }
+       }
+@@ -6604,6 +7542,38 @@
+     TT_Driver  driver = (TT_Driver)FT_FACE_DRIVER( exc->face );
+ 
+ 
++    if ( exc->dw_flags )
++    {
++      /* camoufox: itrp_GETINFO, version 42; the ClearType bits come   */
++      /* from the flags.  Rotated and stretched stay 0 (unrotated run). */
++      FT_UInt  f   = exc->dw_flags;
++      FT_Long  sel = args[0];
++
++
++      K = ( sel & 1 ) ? 42 : 0;
++      if ( sel & 8 )
++        K |= 1 << 10;
++      if ( sel & 16 )
++        K |= 1 << 11;
++      if ( ( sel & 64 ) && ( f & 1 ) )
++        K |= 1 << 13;
++      if ( ( sel & 128 ) && ( f & 2 ) )
++        K |= 1 << 14;
++      if ( ( sel & 256 ) && ( f & 4 ) )
++        K |= 1 << 15;
++      if ( ( sel & 512 ) && ( f & 8 ) )
++        K |= 1 << 16;
++      if ( ( sel & 1024 ) && ( f & 16 ) )
++        K |= 1 << 17;
++      if ( ( sel & 2048 ) && ( f & 32 ) )
++        K |= 1 << 18;
++      if ( ( sel & 4096 ) && ( f & 128 ) )
++        K |= 1 << 19;
++
++      args[0] = K;
++      return;
++    }
++
+     K = 0;
+ 
+     if ( ( args[0] & 1 ) != 0 )
+@@ -6810,6 +7780,8 @@
+         call->Caller_IP    = exc->IP + 1;
+         call->Cur_Count    = 1;
+         call->Def          = def;
++        call->dw_kind      = 0;
++        call->dw_delta     = 0;
+ 
+         Ins_Goto_CodeRange( exc, def->range, def->start );
+ 
+@@ -7285,7 +8257,7 @@
+           break;
+ 
+         case 0x63:  /* MUL */
+-          Ins_MUL( args );
++          Ins_MUL( exc, args );
+           break;
+ 
+         case 0x64:  /* ABS */
+@@ -7599,6 +8571,25 @@
+       exec->func_move_cvt  = Move_CVT;
+     }
+ 
++    /* camoufox: DirectWrite emulation state.  The font program     */
++    /* resets the recognized functions, every other program clears  */
++    /* the per-program bits (DWrite clears them with 0xffe4 at the  */
++    /* start of the CVT program and each glyph program).            */
++    exec->dw_flags =
++      ( (TT_Driver)FT_FACE_DRIVER( exec->face ) )->dwrite_flags;
++
++    if ( exec->iniRange == tt_coderange_font )
++    {
++      exec->dw_state          = 0;
++      exec->dw_delta_fn_count = 0;
++    }
++    else
++    {
++      exec->dw_state &= TT_DW_RUN_KEEP;
++      if ( exec->iniRange == tt_coderange_cvt )
++        exec->dw_native = FALSE;
++    }
++
+     /* reset graphics state */
+     exec->GS         = size->GS;
+     exec->func_round = (TT_Round_Func)Round_To_Grid;
+diff --git a/modules/freetype2/src/truetype/ttinterp.h b/modules/freetype2/src/truetype/ttinterp.h
+--- a/modules/freetype2/src/truetype/ttinterp.h
++++ b/modules/freetype2/src/truetype/ttinterp.h
+@@ -149,6 +149,12 @@
+ 
+     TT_DefRecord  *Def; /* either FDEF or IDEF */
+ 
++    /* camoufox: what the DirectWrite compatibility layer changed for */
++    /* the duration of this call, restored by ENDF (see `ttinterp.c') */
++    FT_Int   dw_kind;   /* 0 nothing, 1 cut-in, else storage index */
++    FT_Long  dw_saved;  /* the value to restore                    */
++    FT_Bool  dw_delta;  /* the call set TT_DW_IN_DELTA_FN          */
++
+   } TT_CallRec, *TT_CallStack;
+ 
+ 
+@@ -395,6 +401,16 @@
+ 
+ #endif /* TT_SUPPORT_SUBPIXEL_HINTING_MINIMAL */
+ 
++    /* camoufox: DirectWrite emulation state (see `ttobjs.h' and */
++    /* `ttinterp.c'); unused while `dw_flags' is zero.           */
++    FT_UInt    dw_flags;        /* driver flags for this run           */
++    FT_UInt    dw_prep_flags;   /* flags the CVT program ran with      */
++    FT_Long    dw_F_dot_P;      /* DirectWrite's freedom.projection    */
++    FT_Bool    dw_native;       /* CVT program ran INSTCTRL 3 = 4      */
++    FT_UShort  dw_state;        /* compatibility-layer bits (gs+0x1c2) */
++    FT_Short   dw_delta_fn[4];  /* recognized inline-delta functions   */
++    FT_Int     dw_delta_fn_count;
++
+     /* We maintain two counters (in addition to the instruction counter) */
+     /* that act as loop detectors for LOOPCALL and jump opcodes with     */
+     /* negative arguments.                                               */
+diff --git a/modules/freetype2/src/truetype/ttobjs.c b/modules/freetype2/src/truetype/ttobjs.c
+--- a/modules/freetype2/src/truetype/ttobjs.c
++++ b/modules/freetype2/src/truetype/ttobjs.c
+@@ -1008,6 +1008,8 @@
+     TT_ExecContext  exec = size->context;
+     FT_Error        error;
+     FT_UInt         i;
++    FT_UInt         dw_flags =
++                      ( (TT_Driver)FT_FACE_DRIVER( face ) )->dwrite_flags;
+ 
+ 
+     /* set default GS, twilight points, and storage */
+@@ -1031,12 +1033,21 @@
+       /* Unscaled CVT values are already stored in 26.6 format.            */
+       /* Note that this scaling operation is very sensitive to rounding;   */
+       /* the integer division by 64 must be applied to the first argument. */
+-      exec->cvt[i] = FT_MulFix( face->cvt[i] / 64, size->ttmetrics.scale );
++      if ( dw_flags )
++        exec->cvt[i] = TT_DW_SCALE( face->cvt[i],
++                                    size->ttmetrics.scale >> 6 );
++      else
++        exec->cvt[i] = FT_MulFix( face->cvt[i] / 64,
++                                  size->ttmetrics.scale );
+       FT_TRACE6(( "  %3u: %f (%f)\n",
+                   i, (double)face->cvt[i] / 64, (double)exec->cvt[i] / 64 ));
+     }
+     FT_TRACE6(( "\n" ));
+ 
++    /* camoufox: `tt_loader_init' re-runs this program when the */
++    /* DirectWrite flags change.                                */
++    exec->dw_prep_flags = dw_flags;
++
+     TT_Clear_CodeRange( exec, tt_coderange_glyph );
+ 
+     if ( face->cvt_program_size > 0 )
+@@ -1388,11 +1399,9 @@
+     driver->interpreter_version = TT_INTERPRETER_VERSION_40;
+ #endif
+ 
+-#else /* !TT_USE_BYTECODE_INTERPRETER */
+-
+-    FT_UNUSED( ttdriver );
++#endif /* TT_USE_BYTECODE_INTERPRETER */
+ 
+-#endif /* !TT_USE_BYTECODE_INTERPRETER */
++    ( (TT_Driver)ttdriver )->dwrite_flags = 0;
+ 
+     return FT_Err_Ok;
+   }
+diff --git a/modules/freetype2/src/truetype/ttobjs.h b/modules/freetype2/src/truetype/ttobjs.h
+--- a/modules/freetype2/src/truetype/ttobjs.h
++++ b/modules/freetype2/src/truetype/ttobjs.h
+@@ -40,6 +40,42 @@
+ 
+   /**************************************************************************
+    *
++   * camoufox: DirectWrite emulation (driver property
++   * `camoufox-dwrite-flags').
++   *
++   * The value is the rasterizer flag word DWrite.dll keeps at gs+0x1c0;
++   * canvas text uses 0xd1 (NATURAL) and 0xf1 (NATURAL_SYMMETRIC):
++   *
++   *   0x01  ClearType            0x02  compatible widths
++   *   0x04  symmetric smoothing  0x08  BGR
++   *   0x10  subpixel positioned  0x20  symmetric rendering
++   *   0x80  grayscale
++   *
++   * Zero (the default) leaves FreeType's behaviour untouched.  Any other
++   * value makes the TrueType loader and interpreter follow DirectWrite's
++   * arithmetic and its ClearType compatibility rules; meant for interpreter
++   * version 35.
++   */
++#define TT_DW_CLEARTYPE            0x01
++#define TT_DW_SYMMETRIC_SMOOTHING  0x04
++
++  /* `True' when the flags select ClearType without symmetric smoothing, */
++  /* i.e., the x axis is the subpixel axis.                              */
++#define TT_DW_X_SUBPIXEL( f )                                       \
++          ( ( (f) & ( TT_DW_CLEARTYPE | TT_DW_SYMMETRIC_SMOOTHING ) ) == \
++              TT_DW_CLEARTYPE )
++
++  /* DirectWrite scales font units (scl_Scale -> scl_FRound for a        */
++  /* power-of-two units-per-em) as floor((a * b + 0x8000) / 65536),      */
++  /* rounding halves up where `FT_MulFix' rounds them away from zero.    */
++  /* Example: cvt -92 at 12px Arial gives -34, `FT_MulFix' -35.          */
++  /* Non-power-of-two units-per-em (scl_SRound) are not modelled.        */
++#define TT_DW_SCALE( a, b )                                           \
++          ( (FT_Long)( ( (FT_Int64)(a) * (FT_Int64)(b) + 0x8000 ) >> 16 ) )
++
++
++  /**************************************************************************
++   *
+    * @Type:
+    *   TT_GlyphSlot
+    *
+@@ -248,6 +284,10 @@
+ 
+     FT_UInt  interpreter_version;
+ 
++    /* camoufox: DirectWrite rasterizer flags, property */
++    /* `camoufox-dwrite-flags'; 0 = stock FreeType      */
++    FT_UInt  dwrite_flags;
++
+   } TT_DriverRec;
+ 
+ 

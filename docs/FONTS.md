@@ -311,6 +311,18 @@ widths matched stock Windows). When the claimed OS is not the host's:
   `usWin*`, GDI's external-leading rule, Arial Black measured as Arial Bold)
   instead of FreeType's pixel-rounded `hhea` values: Arial 16px is 17/18 px
   as on Windows, not 19/19.
+- with `fonts:raster: "windows"`, `font-raster-windows.patch` renders a
+  Windows identity's canvas glyphs as DirectWrite does: grayscale NATURAL
+  (8x1 samples) or NATURAL_SYMMETRIC (4x4) by `SkScalerContext_DW`'s size
+  and `gasp` rules, the font's TrueType instructions run with DirectWrite's
+  interpreter rules (a private FreeType copy with
+  `freetype-directwrite-interpreter.patch`), DirectWrite's scan converter
+  with its dropout control (`dwscan.c`), and Skia's mask gamma with
+  DirectWrite's contrast 1.0 and gamma 1.8. Upright, unstretched, hinted
+  text in static TrueType fonts; LCD masks, rotation, synthetic bold,
+  variable and bitmap or colour fonts keep FreeType.
+  `browser/tests/playwright/patches/canvas-glyphs-as-windows.py` compares
+  14976 glyph cells with stock Windows Firefox's.
 - a Windows or macOS identity gets `gfx.text.subpixel-position.force-enabled`:
   DirectWrite and CoreText place glyphs at subpixel offsets, so text widths
   are fractional (`sans-serif` 953.0667 px on Windows), where hinted FreeType
