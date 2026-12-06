@@ -11,8 +11,10 @@ renders the same way (gfx/camoufox/dwglyphs) when fonts:raster is
 
 The expected cells (assets/canvas-glyphs-windows.json) were drawn by stock
 Firefox 159.0.1 on Windows 11 22621 from the very font files this build
-bundles, loaded as web fonts: 9 fonts x 6 sizes x quarter-pixel offsets x
-110 characters, each glyph alone in a canvas, black on transparent. The
+bundles, loaded as web fonts: 9 fonts plus Times New Roman Bold and Italic,
+Calibri Italic and Courier New Bold (drawn here by weight and style) x 6
+sizes x quarter-pixel offsets x 110 characters, each glyph alone in a
+canvas, black on transparent. The
 asset records each file's MD5, so a changed bundle fails here until the
 cells are drawn again from it.
 
@@ -49,13 +51,13 @@ PROBE = """async ([fonts, runs, chars]) => {
     return h.toString(16).padStart(8, "0");
   };
   const out = {};
-  for (const [family, file] of fonts) for (const [s, dxs] of runs) for (const dx of dxs) {
+  for (const [family, file, style] of fonts) for (const [s, dxs] of runs) for (const dx of dxs) {
     const w = Math.ceil(s * 2) + 8, h = Math.ceil(s * 2) + 8;
     const cells = [];
     for (const ch of chars) {
       const c = document.createElement("canvas"); c.width = w; c.height = h;
       const x = c.getContext("2d");
-      x.fillStyle = "#000"; x.font = `${s}px "${family}"`; x.textBaseline = "alphabetic";
+      x.fillStyle = "#000"; x.font = `${style} ${s}px "${family}"`; x.textBaseline = "alphabetic";
       x.fillText(ch, 4 + dx, Math.round(s * 1.5) + 2);
       const d = x.getImageData(0, 0, w, h).data;
       const a = new Uint8Array(w * h);
@@ -89,8 +91,8 @@ async def probe(binary, fonts, runs, chars):
                              i_know_what_im_doing=True) as browser:
         page = await browser.new_page()
         await page.set_content("<body></body>")
-        await page.evaluate("Promise.all([...new Set(%s)].map((f) => document.fonts.load(`16px \"${f}\"`)))"
-                            % json.dumps([family for family, _ in fonts]))
+        await page.evaluate("Promise.all(%s.map(([f, s]) => document.fonts.load(`${s} 16px \"${f}\"`)))"
+                            % json.dumps([[family, style] for family, _, style in fonts]))
         return await page.evaluate(PROBE, [fonts, runs, chars])
 
 
@@ -113,7 +115,7 @@ def main():
         print("FAIL")
         sys.exit(1)
 
-    fonts = [[f["family"], f["file"]] for f in asset["fonts"]]
+    fonts = [[f["family"], f["file"], f.get("style", "normal")] for f in asset["fonts"]]
     got = asyncio.run(probe(binary, fonts, asset["runs"], asset["chars"]))
 
     checked = 0
