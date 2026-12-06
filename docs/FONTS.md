@@ -322,7 +322,7 @@ widths matched stock Windows). When the claimed OS is not the host's:
   text in static TrueType fonts; LCD masks, rotation, synthetic bold,
   variable and bitmap or colour fonts keep FreeType.
   `browser/tests/playwright/patches/canvas-glyphs-as-windows.py` compares
-  15840 glyph cells with stock Windows Firefox's.
+  22880 glyph cells with stock Windows Firefox's.
 - a Windows or macOS identity gets `gfx.text.subpixel-position.force-enabled`:
   DirectWrite and CoreText place glyphs at subpixel offsets, so text widths
   are fractional (`sans-serif` 953.0667 px on Windows), where hinted FreeType
