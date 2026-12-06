@@ -27,11 +27,10 @@ diff --git a/modules/freetype2/src/truetype/ttdriver.c b/modules/freetype2/src/t
      FT_TRACE2(( "tt_property_set: missing property `%s'\n",
                  property_name ));
      return FT_THROW( Missing_Property );
-@@ -147,6 +166,16 @@
- 
+@@ -148,6 +167,16 @@
        return error;
      }
-+
+ 
 +    if ( !ft_strcmp( property_name, "camoufox-dwrite-flags" ) )
 +    {
 +      FT_UInt*  val = (FT_UInt*)value;
@@ -41,9 +40,10 @@ diff --git a/modules/freetype2/src/truetype/ttdriver.c b/modules/freetype2/src/t
 +
 +      return error;
 +    }
- 
++
      FT_TRACE2(( "tt_property_get: missing property `%s'\n",
                  property_name ));
+     return FT_THROW( Missing_Property );
 diff --git a/modules/freetype2/src/truetype/ttgload.c b/modules/freetype2/src/truetype/ttgload.c
 --- a/modules/freetype2/src/truetype/ttgload.c
 +++ b/modules/freetype2/src/truetype/ttgload.c
@@ -336,7 +336,7 @@ diff --git a/modules/freetype2/src/truetype/ttgload.c b/modules/freetype2/src/tr
        }
  
        /* if the flag FT_LOAD_NO_RECURSE is set, we return the subglyph */
-@@ -1872,10 +2013,61 @@
+@@ -1872,10 +2013,72 @@
  
            num_base_points = gloader->base.outline.n_points;
  
@@ -358,6 +358,8 @@ diff --git a/modules/freetype2/src/truetype/ttgload.c b/modules/freetype2/src/tr
 +                                                 : 0;
 +            FT_Fixed          ey0 = loader->exec ? loader->exec->metrics.y_scale
 +                                                 : 0;
++            FT_Bool           kid0 = loader->exec ? loader->exec->dw_child_scaled
++                                                  : FALSE;
 +            FT_Bool           kid = FT_BOOL(
 +                                      TT_DW_FLAGS( face )                  &&
 +                                      ( subglyph->flags &
@@ -380,6 +382,14 @@ diff --git a/modules/freetype2/src/truetype/ttgload.c b/modules/freetype2/src/tr
 +              {
 +                loader->exec->metrics.x_scale = sm->x_scale;
 +                loader->exec->metrics.y_scale = sm->y_scale;
++                /* fsg_ExecuteGlyph keeps the same transform (gs+0x196 */
++                /* clear) for a pure mirror or 180-degree turn.        */
++                loader->exec->dw_child_scaled = FT_BOOL(
++                  subglyph->transform.xy != 0                ||
++                  subglyph->transform.yx != 0                ||
++                  FT_ABS( subglyph->transform.xx ) != 0x10000 ||
++                  FT_ABS( subglyph->transform.yy ) != 0x10000 ||
++                  kid0 );
 +              }
 +            }
 +
@@ -396,13 +406,14 @@ diff --git a/modules/freetype2/src/truetype/ttgload.c b/modules/freetype2/src/tr
 +              {
 +                loader->exec->metrics.x_scale = ex0;
 +                loader->exec->metrics.y_scale = ey0;
++                loader->exec->dw_child_scaled = kid0;
 +              }
 +            }
 +          }
            if ( error )
              goto Exit;
  
-@@ -2088,7 +2280,7 @@
+@@ -2088,7 +2291,7 @@
        if ( !( loader->load_flags & FT_LOAD_NO_SCALE ) )
        {
          top     = FT_MulFix( top,     y_scale );
@@ -411,7 +422,7 @@ diff --git a/modules/freetype2/src/truetype/ttgload.c b/modules/freetype2/src/tr
        }
  
        /* XXX: for now, we have no better algorithm for the lsb, but it */
-@@ -2179,13 +2371,17 @@
+@@ -2179,13 +2382,17 @@
        glyph->metrics.width  = 0;
        glyph->metrics.height = 0;
  
@@ -433,7 +444,7 @@ diff --git a/modules/freetype2/src/truetype/ttgload.c b/modules/freetype2/src/tr
  
        glyph->format            = FT_GLYPH_FORMAT_BITMAP;
        glyph->bitmap.pixel_mode = FT_PIXEL_MODE_MONO;
-@@ -2275,6 +2471,16 @@
+@@ -2275,6 +2482,16 @@
          reexecute       = TRUE;
        }
  
@@ -450,7 +461,7 @@ diff --git a/modules/freetype2/src/truetype/ttgload.c b/modules/freetype2/src/tr
        if ( size->cvt_ready > 0 )
          return size->cvt_ready;
        if ( size->cvt_ready < 0 || reexecute )
-@@ -2465,7 +2671,8 @@
+@@ -2465,7 +2682,8 @@
                bitmap_top  = loader.bbox.yMin;
              }
  
@@ -463,10 +474,12 @@ diff --git a/modules/freetype2/src/truetype/ttgload.c b/modules/freetype2/src/tr
 diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/truetype/ttinterp.c
 --- a/modules/freetype2/src/truetype/ttinterp.c
 +++ b/modules/freetype2/src/truetype/ttinterp.c
-@@ -1479,6 +1479,361 @@
+@@ -1477,6 +1477,361 @@
+    */
  
-   /**************************************************************************
-    *
+ 
++  /**************************************************************************
++   *
 +   * camoufox: DirectWrite's TrueType interpreter (DWrite.dll 10.0.22621.1,
 +   * read in Ghidra with Microsoft's public PDB; itrp_*, fsg_*, scl_*).
 +   *
@@ -820,11 +833,9 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
 +
 +
 +
-+  /**************************************************************************
-+   *
-    * @Function:
-    *   Direct_Move
+   /**************************************************************************
     *
+    * @Function:
 @@ -1512,6 +1867,12 @@
      FT_Fixed  v;
  
@@ -1792,18 +1803,20 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
  #ifdef TT_SUPPORT_SUBPIXEL_HINTING_MINIMAL
      /* See `ttinterp.h' for details on backward compatibility mode.  */
      /* Allow IUP until it has been called on both axes.  Immediately */
-@@ -6347,7 +7278,9 @@
+@@ -6347,7 +7278,11 @@
        V.curs = (FT_Vector*)( (FT_Pos*)exc->pts.cur + 1 );
        V.orus = (FT_Vector*)( (FT_Pos*)exc->pts.orus + 1 );
      }
 -    V.max_points = exc->pts.n_points;
 +    V.max_points   = exc->pts.n_points;
 +    V.dw_flags     = exc->dw_flags;
-+    V.dw_composite = exc->is_composite;
++    /* fsg_SimpleInnerGridFit sets gs+0x196 for a component hinted at */
++    /* the child scale too (its transform is not the same transform). */
++    V.dw_composite = FT_BOOL( exc->is_composite || exc->dw_child_scaled );
  
      contour = 0;
      point   = 0;
-@@ -6492,11 +7425,16 @@
+@@ -6492,11 +7427,16 @@
            {
              if ( exc->backward_compatibility != 0x7                     &&
                   ( ( exc->is_composite && exc->GS.freeVector.y != 0 ) ||
@@ -1821,7 +1834,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
              exc->func_move( exc, &exc->zp0, A, B );
          }
        }
-@@ -6604,6 +7542,38 @@
+@@ -6604,6 +7544,38 @@
      TT_Driver  driver = (TT_Driver)FT_FACE_DRIVER( exc->face );
  
  
@@ -1860,7 +1873,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
      K = 0;
  
      if ( ( args[0] & 1 ) != 0 )
-@@ -6810,6 +7780,8 @@
+@@ -6810,6 +7782,8 @@
          call->Caller_IP    = exc->IP + 1;
          call->Cur_Count    = 1;
          call->Def          = def;
@@ -1869,7 +1882,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
  
          Ins_Goto_CodeRange( exc, def->range, def->start );
  
-@@ -7285,7 +8257,7 @@
+@@ -7285,7 +8259,7 @@
            break;
  
          case 0x63:  /* MUL */
@@ -1878,7 +1891,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
            break;
  
          case 0x64:  /* ABS */
-@@ -7599,6 +8571,25 @@
+@@ -7599,6 +8573,25 @@
        exec->func_move_cvt  = Move_CVT;
      }
  
@@ -1907,7 +1920,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
 diff --git a/modules/freetype2/src/truetype/ttinterp.h b/modules/freetype2/src/truetype/ttinterp.h
 --- a/modules/freetype2/src/truetype/ttinterp.h
 +++ b/modules/freetype2/src/truetype/ttinterp.h
-@@ -149,6 +149,12 @@
+@@ -149,6 +149,12 @@ FT_BEGIN_HEADER
  
      TT_DefRecord  *Def; /* either FDEF or IDEF */
  
@@ -1920,7 +1933,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.h b/modules/freetype2/src/t
    } TT_CallRec, *TT_CallStack;
  
  
-@@ -395,6 +401,16 @@
+@@ -395,6 +401,17 @@ FT_BEGIN_HEADER
  
  #endif /* TT_SUPPORT_SUBPIXEL_HINTING_MINIMAL */
  
@@ -1931,6 +1944,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.h b/modules/freetype2/src/t
 +    FT_Long    dw_F_dot_P;      /* DirectWrite's freedom.projection    */
 +    FT_Bool    dw_native;       /* CVT program ran INSTCTRL 3 = 4      */
 +    FT_UShort  dw_state;        /* compatibility-layer bits (gs+0x1c2) */
++    FT_Bool    dw_child_scaled; /* component hinted at the child scale */
 +    FT_Short   dw_delta_fn[4];  /* recognized inline-delta functions   */
 +    FT_Int     dw_delta_fn_count;
 +
@@ -1989,10 +2003,12 @@ diff --git a/modules/freetype2/src/truetype/ttobjs.c b/modules/freetype2/src/tru
 diff --git a/modules/freetype2/src/truetype/ttobjs.h b/modules/freetype2/src/truetype/ttobjs.h
 --- a/modules/freetype2/src/truetype/ttobjs.h
 +++ b/modules/freetype2/src/truetype/ttobjs.h
-@@ -40,6 +40,42 @@
+@@ -38,6 +38,42 @@ FT_BEGIN_HEADER
+   typedef struct TT_DriverRec_*  TT_Driver;
  
-   /**************************************************************************
-    *
+ 
++  /**************************************************************************
++   *
 +   * camoufox: DirectWrite emulation (driver property
 +   * `camoufox-dwrite-flags').
 +   *
@@ -2027,12 +2043,10 @@ diff --git a/modules/freetype2/src/truetype/ttobjs.h b/modules/freetype2/src/tru
 +          ( (FT_Long)( ( (FT_Int64)(a) * (FT_Int64)(b) + 0x8000 ) >> 16 ) )
 +
 +
-+  /**************************************************************************
-+   *
-    * @Type:
-    *   TT_GlyphSlot
+   /**************************************************************************
     *
-@@ -248,6 +284,10 @@
+    * @Type:
+@@ -248,6 +284,10 @@ FT_BEGIN_HEADER
  
      FT_UInt  interpreter_version;
  

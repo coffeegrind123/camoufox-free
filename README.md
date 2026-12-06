@@ -389,7 +389,7 @@ out of scope for that repository.
 - **DirectWrite glyph rendering** for a Windows identity's canvas text
   (`fonts:raster`): DirectWrite's mode choice, TrueType interpreter rules,
   scan converter with dropout control, and Skia mask gamma, so glyph pixels
-  equal stock Windows Firefox's instead of FreeType's. ([c87d513](https://github.com/coffeegrind123/camoufox-free/commit/c87d513442819ea55811d5d1b9aaa83b450d6809), [57cc375](https://github.com/coffeegrind123/camoufox-free/commit/57cc375a338260f4cf99490b260f884ce4360757), guard
+  equal stock Windows Firefox's instead of FreeType's. ([c87d513](https://github.com/coffeegrind123/camoufox-free/commit/c87d513442819ea55811d5d1b9aaa83b450d6809), [57cc375](https://github.com/coffeegrind123/camoufox-free/commit/57cc375a338260f4cf99490b260f884ce4360757), [485796f](https://github.com/coffeegrind123/camoufox-free/commit/485796f5aa7b06aca7165891655ef654d7ae4b56), guard
   [canvas-glyphs-as-windows.py](browser/tests/playwright/patches/canvas-glyphs-as-windows.py))
 - **macOS UCS4 cmaps** are read for a macOS identity, so Geneva, Apple Symbols
   and Heiti render instead of sitting unused in the font list. ([82092da](https://github.com/coffeegrind123/camoufox-free/commit/82092dac9937b7d87fd62cd64c84a4197f32ee0b))
