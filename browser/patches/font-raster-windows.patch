@@ -1,0 +1,290 @@
+diff --git a/gfx/2d/ScaledFontFontconfig.cpp b/gfx/2d/ScaledFontFontconfig.cpp
+index 28540aa..b1274a4 100644
+--- a/gfx/2d/ScaledFontFontconfig.cpp
++++ b/gfx/2d/ScaledFontFontconfig.cpp
+@@ -50,6 +50,9 @@ SkTypeface* ScaledFontFontconfig::CreateSkTypeface() {
+                                          mInstanceData.mLcdFilter);
+ }
+ 
++// Camoufox: gfx/camoufox/dwglyphs.
++extern "C" bool camou_dw_glyphs_enabled();
++
+ void ScaledFontFontconfig::SetupSkFontDrawOptions(SkFont& aFont) {
+   aFont.setSubpixel(UseSubpixelPosition());
+ 
+@@ -64,6 +67,15 @@ void ScaledFontFontconfig::SetupSkFontDrawOptions(SkFont& aFont) {
+   }
+ 
+   aFont.setHinting(GfxHintingToSkiaHinting(mInstanceData.mHinting));
++
++  // Camoufox: ScaledFontDWrite's options for a Windows identity whose glyphs
++  // are rendered as DirectWrite renders them: quarter-pixel subpixel
++  // positioning and SkFont's default hinting (DirectWrite hints every
++  // upright glyph), whatever fontconfig says.
++  if (camou_dw_glyphs_enabled() && FT_IS_SCALABLE(mFace->GetFace())) {
++    aFont.setSubpixel(true);
++    aFont.setHinting(SkFontHinting::kNormal);
++  }
+ }
+ 
+ bool ScaledFontFontconfig::MayUseBitmaps() {
+diff --git a/gfx/moz.build b/gfx/moz.build
+index 55c3763..0521e30 100644
+--- a/gfx/moz.build
++++ b/gfx/moz.build
+@@ -38,6 +38,11 @@ DIRS += [
+ if CONFIG["MOZ_TREE_PIXMAN"]:
+     DIRS += ["pixman"]
+ 
++# Camoufox: DirectWrite's glyph coverage for a Windows identity's canvas
++# text (SkFontHost_cairo.cpp), on the hosts that draw text with FreeType.
++if CONFIG["MOZ_WIDGET_TOOLKIT"] == "gtk":
++    DIRS += ["camoufox/dwglyphs"]
++
+ if CONFIG["MOZ_FONTATIONS"]:
+     DIRS += [
+         "fontations_glue",
+diff --git a/gfx/skia/moz.build b/gfx/skia/moz.build
+index cc01cc0..246e258 100644
+--- a/gfx/skia/moz.build
++++ b/gfx/skia/moz.build
+@@ -711,6 +711,9 @@ if CONFIG['MOZ_WIDGET_TOOLKIT'] in ('gtk', 'android'):
+ 
+ if CONFIG['MOZ_WIDGET_TOOLKIT'] == 'gtk':
+     CXXFLAGS += CONFIG['MOZ_PANGO_CFLAGS']
++    LOCAL_INCLUDES += [
++        "/gfx/camoufox/dwglyphs",
++    ]
+ 
+ if CONFIG['TARGET_CPU'] in ('mips32', 'mips64'):
+     # The skia code uses `mips` as a variable, but it's a builtin preprocessor
+diff --git a/gfx/skia/skia/src/ports/SkFontHost_cairo.cpp b/gfx/skia/skia/src/ports/SkFontHost_cairo.cpp
+index 10a9b7f..b222775 100644
+--- a/gfx/skia/skia/src/ports/SkFontHost_cairo.cpp
++++ b/gfx/skia/skia/src/ports/SkFontHost_cairo.cpp
+@@ -17,6 +17,8 @@
+ #include "include/core/SkStream.h"
+ #include "src/core/SkScalerContext.h"
+ #include "src/core/SkTypefaceCache.h"
++#include "include/core/SkData.h"
++#include "include/private/base/SkOnce.h"
+ 
+ #include <cfloat>
+ #include <cmath>
+@@ -76,6 +78,28 @@ static constexpr FT_UInt32 FT_IMAGE_TAG(FT_GLYPH_FORMAT_SVG, 'S', 'V', 'G', ' ')
+ #define SK_FONTHOST_CAIRO_STANDALONE 1
+ #endif
+ 
++// Camoufox: a Windows identity's glyphs as DirectWrite renders canvas text
++// (gfx/camoufox/dwglyphs): its TrueType interpreter and scan converter, then
++// the mask gamma ScaledFontDWrite gives Skia.
++#ifdef MOZ_WIDGET_GTK
++#define CAMOU_DW_GLYPHS 1
++#include "camou_dwglyphs.h"
++extern "C" bool camou_dw_glyphs_enabled();
++
++// gfxDWriteFont's defaults, which DWriteFontTypeface::onFilterRec sets on
++// every rec: enhanced contrast 1.0 (DirectWrite's own value is used only
++// after the ClearType tuner wrote one) and IDWriteRenderingParams' gamma,
++// 1.8 for a display at default settings. Measured on stock Windows Firefox
++// 159: these reproduce its canvas alpha for every coverage level and fill
++// luminance tested (black, white, #069 and #c30 text).
++static constexpr SkScalar kDWriteContrast = 1.0f;
++static constexpr SkScalar kDWriteGamma = 1.8f;
++
++// SkGlyph extra bits of a glyph whose metrics came from DirectWrite's
++// rasterizer, so generateImage renders it the same way.
++static constexpr uint16_t kDWGlyphBits = 1;
++#endif
++
+ static bool gFontHintingEnabled = true;
+ static FT_Error (*gSetLcdFilter)(FT_Library, FT_LcdFilter) = nullptr;
+ 
+@@ -116,6 +140,9 @@ public:
+                             void* faceContext, FT_LcdFilter lcdFilter);
+ 
+     virtual ~SkScalerContext_CairoFT() {
++#ifdef CAMOU_DW_GLYPHS
++        camou_dw_close(fDWFace);
++#endif
+         mozilla_ForgetSharedFTFaceLockOwner(fFTFaceContext, this);
+     }
+ 
+@@ -151,6 +178,14 @@ private:
+     SkMatrix fShapeMatrix;
+     FT_Matrix fShapeMatrixFT;
+     bool fHaveShape;
++#ifdef CAMOU_DW_GLYPHS
++    void initDWGlyphs(SkTypeface& typeface);
++    int32_t dwSubpixelX(const SkGlyph& glyph) const;
++    // The font bytes and DirectWrite-style face at this size, or null where
++    // FreeType renders as before.
++    sk_sp<SkData> fDWData;
++    camou_dw_face* fDWFace = nullptr;
++#endif
+ };
+ 
+ class AutoLockFTFace {
+@@ -308,6 +343,15 @@ public:
+             rec->ignorePreBlend();
+         }
+ #endif
++
++#ifdef CAMOU_DW_GLYPHS
++        // As DWriteFontTypeface::onFilterRec: every glyph of a Windows
++        // identity gets DirectWrite's contrast and gamma.
++        if (camou_dw_glyphs_enabled()) {
++            rec->setContrast(kDWriteContrast);
++            rec->setDeviceGamma(kDWriteGamma);
++        }
++#endif
+     }
+ 
+     void onGetFontDescriptor(SkFontDescriptor*, bool*) const override
+@@ -460,6 +504,31 @@ public:
+ 
+     void* GetFTFaceContext() const { return fFTFaceContext; }
+ 
++#ifdef CAMOU_DW_GLYPHS
++    // The face's font file, read once: the memory FreeType already holds
++    // (web fonts, mapped files), else the file. Null for a named instance
++    // of a variable font.
++    sk_sp<SkData> GetDWFontData(long* faceIndex) const {
++        fDWDataOnce([this] {
++            if (fFTFace->face_index >> 16) {
++                return;
++            }
++            if (fFTFace->stream->base) {
++                fDWData = SkData::MakeWithoutCopy(fFTFace->stream->base,
++                                                  fFTFace->stream->size);
++                return;
++            }
++            const char* filename =
++                (const char*)fFTFace->stream->pathname.pointer;
++            if (filename) {
++                fDWData = SkData::MakeFromFileName(filename);
++            }
++        });
++        *faceIndex = fFTFace->face_index & 0xFFFF;
++        return fDWData;
++    }
++#endif
++
+     bool hasColorGlyphs() const override
+     {
+         // Check if the font has scalable outlines. If not, then avoid trying
+@@ -479,6 +548,10 @@ private:
+     FT_Face            fFTFace;
+     void*              fFTFaceContext;
+     FT_LcdFilter       fLcdFilter;
++#ifdef CAMOU_DW_GLYPHS
++    mutable SkOnce          fDWDataOnce;
++    mutable sk_sp<SkData>   fDWData;
++#endif
+ };
+ 
+ static bool FindByFTFaceContext(SkTypeface* typeface, void* context) {
+@@ -585,8 +658,46 @@ SkScalerContext_CairoFT::SkScalerContext_CairoFT(
+     fLoadGlyphFlags = loadFlags;
+ 
+     fUtils.init(fRec.fForegroundColor, (SkScalerContext::Flags)fRec.fFlags);
++
++#ifdef CAMOU_DW_GLYPHS
++    initDWGlyphs(typeface);
++#endif
++}
++
++#ifdef CAMOU_DW_GLYPHS
++// The cases the DirectWrite path reproduces: grayscale, hinted, upright,
++// unstretched text without synthetic bold, from a static TrueType face.
++// Everything else (LCD masks, rotation, bitmap fonts, variations) keeps
++// FreeType's rendering.
++void SkScalerContext_CairoFT::initDWGlyphs(SkTypeface& typeface)
++{
++    if (!camou_dw_glyphs_enabled() || !fFTFace ||
++        fRec.fMaskFormat != SkMask::kA8_Format ||
++        fRec.getHinting() == SkFontHinting::kNone ||
++        (fRec.fFlags & SkScalerContext::kEmbolden_Flag) ||
++        fHaveShape || fScaleX != fScaleY ||
++        !FT_IS_SCALABLE(fFTFace) || FT_HAS_MULTIPLE_MASTERS(fFTFace)) {
++        return;
++    }
++    long faceIndex = 0;
++    sk_sp<SkData> data =
++        static_cast<SkCairoFTTypeface&>(typeface).GetDWFontData(&faceIndex);
++    if (!data) {
++        return;
++    }
++    fDWFace = camou_dw_open(data->data(), data->size(), faceIndex, fScaleY);
++    if (fDWFace) {
++        fDWData = std::move(data);
++    }
+ }
+ 
++// The glyph's subpixel x offset in 26.6, as DirectWrite's glyph run offset.
++int32_t SkScalerContext_CairoFT::dwSubpixelX(const SkGlyph& glyph) const
++{
++    return this->isSubpixel() ? SkFixedToFDot6(glyph.getSubXFixed()) : 0;
++}
++#endif
++
+ bool SkScalerContext_CairoFT::computeShapeMatrix(const SkMatrix& m)
+ {
+     // Compute a shape matrix compatible with Cairo's _compute_transform.
+@@ -666,6 +777,24 @@ SkScalerContext::GlyphMetrics SkScalerContext_CairoFT::generateMetrics(const SkG
+ {
+     GlyphMetrics mx(glyph.maskFormat());
+ 
++#ifdef CAMOU_DW_GLYPHS
++    if (fDWFace) {
++        // SkScalerContext_DW: the alpha texture's bounds, the design advance.
++        camou_dw_box box;
++        int32_t advance = 0;
++        if (!camou_dw_glyph_box(fDWFace, glyph.getGlyphID(), dwSubpixelX(glyph),
++                                &box, &advance)) {
++            mx.advance.fX = SkFixedToFloat(advance);
++            mx.extraBits = kDWGlyphBits;
++            if (box.width > 0 && box.height > 0) {
++                mx.bounds = SkRect::MakeXYWH(box.left, box.top, box.width,
++                                             box.height);
++            }
++            return mx;
++        }
++    }
++#endif
++
+     AutoLockFTFace faceLock(this);
+ 
+     FT_Error err = mozilla_LoadFTGlyph(fFTFace, glyph.getGlyphID(), fLoadGlyphFlags);
+@@ -775,6 +904,31 @@ SkScalerContext::GlyphMetrics SkScalerContext_CairoFT::generateMetrics(const SkG
+ 
+ void SkScalerContext_CairoFT::generateImage(const SkGlyph& glyph, void* imageBuffer)
+ {
++#ifdef CAMOU_DW_GLYPHS
++    if (glyph.extraBits() == kDWGlyphBits) {
++        // DirectWrite's alpha, then SkScalerContext_DW::GrayscaleToA8.
++        const camou_dw_box box = {glyph.left(), glyph.top(), glyph.width(),
++                                  glyph.height()};
++        uint8_t* dst = static_cast<uint8_t*>(imageBuffer);
++        const size_t rowBytes = glyph.rowBytes();
++        if (!fDWFace ||
++            camou_dw_glyph_alpha(fDWFace, glyph.getGlyphID(), dwSubpixelX(glyph),
++                                 &box, dst, rowBytes)) {
++            sk_bzero(imageBuffer, glyph.imageSize());
++            return;
++        }
++        if (fPreBlend.isApplicable()) {
++            for (int y = 0; y < glyph.height(); y++) {
++                uint8_t* row = dst + y * rowBytes;
++                for (int x = 0; x < glyph.width(); x++) {
++                    row[x] = fPreBlend.fG[row[x]];
++                }
++            }
++        }
++        return;
++    }
++#endif
++
+     AutoLockFTFace faceLock(this);
+ 
+     FT_Error err = mozilla_LoadFTGlyph(fFTFace, glyph.getGlyphID(), fLoadGlyphFlags);

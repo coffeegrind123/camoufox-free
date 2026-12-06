@@ -1,0 +1,31 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+# Camoufox: DirectWrite's canvas glyph coverage for a Windows identity
+# (camou_dwglyphs.h). camou_dwglyphs.c compiles a private, all-static copy
+# of modules/freetype2 (with freetype-directwrite-interpreter.patch); the
+# system FreeType the rest of the process uses is untouched.
+
+SOURCES += [
+    "camou_dwglyphs.c",
+    "CamouDWGlyphs.cpp",
+    "dwscan.c",
+]
+
+LOCAL_INCLUDES += [
+    "/camoucfg",
+    "/modules/freetype2/include",
+    "/modules/freetype2/src",
+]
+
+# Third-party FreeType code: most of its static functions are unused here.
+AllowCompilerWarnings()
+if CONFIG["CC_TYPE"] in ("clang", "gcc"):
+    SOURCES["camou_dwglyphs.c"].flags += [
+        "-Wno-unused-function",
+        "-Wno-unused-variable",
+        "-Wno-unused-const-variable",
+    ]
+
+FINAL_LIBRARY = "xul"
