@@ -9,6 +9,8 @@ on:
       # it does not appear among the browser downloads. Those tags must not
       # trigger a browser build (see browser/scripts/fetch-fonts.py).
       - "!font-bundle-*"
+      # The bundled llvmpipe ships the same way (.github/workflows/mesa.yml).
+      - "!mesa-llvmpipe-*"
 
 permissions: {}
 
