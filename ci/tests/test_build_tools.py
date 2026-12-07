@@ -314,3 +314,34 @@ def test_docker_persists_both_compiler_caches():
     dockerfile = (BROWSER / "Dockerfile").read_text(encoding="utf-8")
     assert "CCACHE_DIR=/root/.mozbuild/ccache" in dockerfile
     assert "SCCACHE_DIR=/root/.mozbuild/sccache-cache" in dockerfile
+
+
+def _package_includes(target: str) -> list[str]:
+    """The --includes a Makefile package-<target> rule passes package.py."""
+    makefile = (BROWSER / "Makefile").read_text(encoding="utf-8")
+    rule = re.search(rf"(?ms)^package-{target}:.*?(?=^\S)", makefile)
+    assert rule, f"no package-{target} rule"
+    block = re.search(r"--includes(.*?)--version", rule.group(0), re.S)
+    assert block, f"package-{target} passes no --includes"
+    return block.group(1).replace("\\", " ").split()
+
+
+def test_every_file_beside_the_binary_reaches_the_release_zip():
+    # mach's packager keeps only what package-manifest.in lists, so a file
+    # lw/moz.build installs beside the binary (FINAL_TARGET_FILES) and the
+    # manifest does not list is in dist/bin, and in CI's test artifact, but not
+    # in the release zip unless package.py adds it. cg.20 shipped without
+    # capabilities.json that way: the launcher read every build as one
+    # without fast ARM emulation, emulated WebGL limits or a bundled llvmpipe.
+    patch = (BROWSER / "patches" / "config.patch").read_text(encoding="utf-8")
+    moz_build = re.search(r"(?s)b/lw/moz\.build\n.*?FINAL_TARGET_FILES \+= \[(.*?)\]", patch)
+    assert moz_build, "config.patch no longer installs files through lw/moz.build"
+    installed = re.findall(r'"([^"]+)"', moz_build.group(1))
+    manifest = set(re.findall(r"(?m)^\+@RESPATH@/(\S+)$", patch))
+    beside = [name for name in installed if name not in manifest]
+    assert beside, "expected settings files outside the package manifest"
+
+    for target in ("linux", "macos", "windows"):
+        includes = _package_includes(target)
+        missing = [name for name in beside if f"settings/{name}" not in includes]
+        assert not missing, f"package-{target} drops {missing} from the release zip"
