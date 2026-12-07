@@ -173,7 +173,23 @@ diff --git a/modules/freetype2/src/truetype/ttgload.c b/modules/freetype2/src/tr
  
  #ifdef TT_USE_BYTECODE_INTERPRETER
  
-@@ -961,8 +1043,10 @@
+@@ -866,6 +948,15 @@
+ 
+     loader->pp1 = zone->cur[zone->n_points - 4];
+     loader->pp2 = zone->cur[zone->n_points - 3];
++
++    /* camoufox: DirectWrite (scl_ApplyTranslation) moves the outline */
++    /* by minus the side bearing point the program left, rounded half  */
++    /* up to its grid: a pp1 of 2/64 or 1/64 moves nothing, 4/64 moves  */
++    /* by 1/16 px (Times New Roman Italic Щ at 16 and 20 px).           */
++    if ( TT_DW_FLAGS( loader->face ) )
++      loader->pp1.x = -( TT_DW_X_SUBPIXEL( TT_DW_FLAGS( loader->face ) )
++                           ? ( ( 2 - loader->pp1.x ) & ~3 )
++                           : ( ( 32 - loader->pp1.x ) & ~63 ) );
+     loader->pp3 = zone->cur[zone->n_points - 2];
+     loader->pp4 = zone->cur[zone->n_points - 1];
+ 
+@@ -961,8 +1052,10 @@
  
            for ( ; vec < limit; vec++, u++ )
            {
@@ -186,7 +202,7 @@ diff --git a/modules/freetype2/src/truetype/ttgload.c b/modules/freetype2/src/tr
            }
          }
          else
-@@ -970,8 +1054,8 @@
+@@ -970,8 +1063,8 @@
          {
            for ( ; vec < limit; vec++ )
            {
@@ -197,7 +213,7 @@ diff --git a/modules/freetype2/src/truetype/ttgload.c b/modules/freetype2/src/tr
            }
          }
        }
-@@ -982,8 +1066,8 @@
+@@ -982,8 +1075,8 @@
        if ( ( loader->face->variation_support & TT_FACE_FLAG_VAR_HADVANCE ) &&
             IS_HINTED( loader->load_flags )                                 )
        {
@@ -208,7 +224,7 @@ diff --git a/modules/freetype2/src/truetype/ttgload.c b/modules/freetype2/src/tr
          /* pp1.y and pp2.y are always zero */
        }
        else
-@@ -999,10 +1083,10 @@
+@@ -999,10 +1092,10 @@
        if ( ( loader->face->variation_support & TT_FACE_FLAG_VAR_VADVANCE ) &&
             IS_HINTED( loader->load_flags )                                 )
        {
@@ -223,7 +239,7 @@ diff --git a/modules/freetype2/src/truetype/ttgload.c b/modules/freetype2/src/tr
        }
        else
  #endif
-@@ -1024,6 +1108,95 @@
+@@ -1024,6 +1117,95 @@
    }
  
  
@@ -319,7 +335,7 @@ diff --git a/modules/freetype2/src/truetype/ttgload.c b/modules/freetype2/src/tr
    /**************************************************************************
     *
     * @Function:
-@@ -1055,7 +1228,11 @@
+@@ -1055,7 +1237,11 @@
                                                WE_HAVE_A_2X2       ) );
  
      /* perform the transform required for this subglyph */
@@ -332,7 +348,7 @@ diff --git a/modules/freetype2/src/truetype/ttgload.c b/modules/freetype2/src/tr
        FT_Outline_Transform( &current, &subglyph->transform );
  
      /* get offset */
-@@ -1154,8 +1331,8 @@
+@@ -1154,8 +1340,8 @@
          FT_Fixed  y_scale = loader->size->metrics->y_scale;
  
  
@@ -343,7 +359,7 @@ diff --git a/modules/freetype2/src/truetype/ttgload.c b/modules/freetype2/src/tr
  
          if ( subglyph->flags & ROUND_XY_TO_GRID &&
               IS_HINTED( loader->load_flags )    )
-@@ -1163,8 +1340,16 @@
+@@ -1163,8 +1349,16 @@
  #ifdef TT_SUPPORT_SUBPIXEL_HINTING_MINIMAL
            TT_Driver  driver =
                         (TT_Driver)FT_FACE_DRIVER( (FT_Face)loader->face );
@@ -360,7 +376,7 @@ diff --git a/modules/freetype2/src/truetype/ttgload.c b/modules/freetype2/src/tr
            /* v40 approximates native ClearType's fine horizontal grid by */
            /* leaving X offsets of components unrounded.                  */
            if ( driver->interpreter_version != TT_INTERPRETER_VERSION_40 ||
-@@ -1618,14 +1803,14 @@
+@@ -1618,14 +1812,14 @@
        /* they get rounded in `TT_Hint_Glyph' */
        if ( ( loader->load_flags & FT_LOAD_NO_SCALE ) == 0 )
        {
@@ -381,7 +397,7 @@ diff --git a/modules/freetype2/src/truetype/ttgload.c b/modules/freetype2/src/tr
        }
  
        error = FT_Err_Ok;
-@@ -1808,14 +1993,14 @@
+@@ -1808,14 +2002,14 @@
        /* they get rounded in `TT_Hint_Glyph' */
        if ( ( loader->load_flags & FT_LOAD_NO_SCALE ) == 0 )
        {
@@ -402,7 +418,7 @@ diff --git a/modules/freetype2/src/truetype/ttgload.c b/modules/freetype2/src/tr
        }
  
        /* if the flag FT_LOAD_NO_RECURSE is set, we return the subglyph */
-@@ -1854,6 +2039,7 @@
+@@ -1854,6 +2048,7 @@
  
            FT_Int  linear_hadvance;
            FT_Int  linear_vadvance;
@@ -410,7 +426,7 @@ diff --git a/modules/freetype2/src/truetype/ttgload.c b/modules/freetype2/src/tr
  
  
            /* Each time we call `load_truetype_glyph' in this loop, the */
-@@ -1869,13 +2055,76 @@
+@@ -1869,13 +2064,76 @@
  
            linear_hadvance = loader->linear;
            linear_vadvance = loader->vadvance;
@@ -491,7 +507,7 @@ diff --git a/modules/freetype2/src/truetype/ttgload.c b/modules/freetype2/src/tr
            if ( error )
              goto Exit;
  
-@@ -1892,6 +2141,7 @@
+@@ -1892,6 +2150,7 @@
  
              loader->linear   = linear_hadvance;
              loader->vadvance = linear_vadvance;
@@ -499,7 +515,7 @@ diff --git a/modules/freetype2/src/truetype/ttgload.c b/modules/freetype2/src/tr
            }
  
            num_points = gloader->base.outline.n_points;
-@@ -2088,7 +2338,7 @@
+@@ -2088,7 +2347,7 @@
        if ( !( loader->load_flags & FT_LOAD_NO_SCALE ) )
        {
          top     = FT_MulFix( top,     y_scale );
@@ -508,7 +524,7 @@ diff --git a/modules/freetype2/src/truetype/ttgload.c b/modules/freetype2/src/tr
        }
  
        /* XXX: for now, we have no better algorithm for the lsb, but it */
-@@ -2179,13 +2429,17 @@
+@@ -2179,13 +2438,17 @@
        glyph->metrics.width  = 0;
        glyph->metrics.height = 0;
  
@@ -530,7 +546,7 @@ diff --git a/modules/freetype2/src/truetype/ttgload.c b/modules/freetype2/src/tr
  
        glyph->format            = FT_GLYPH_FORMAT_BITMAP;
        glyph->bitmap.pixel_mode = FT_PIXEL_MODE_MONO;
-@@ -2275,6 +2529,16 @@
+@@ -2275,6 +2538,16 @@
          reexecute       = TRUE;
        }
  
@@ -547,7 +563,7 @@ diff --git a/modules/freetype2/src/truetype/ttgload.c b/modules/freetype2/src/tr
        if ( size->cvt_ready > 0 )
          return size->cvt_ready;
        if ( size->cvt_ready < 0 || reexecute )
-@@ -2465,7 +2729,8 @@
+@@ -2465,7 +2738,8 @@
                bitmap_top  = loader.bbox.yMin;
              }
  
@@ -995,13 +1011,13 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
      if ( distance >= 0 )
      {
        val = ADD_LONG( FT_PIX_FLOOR( ADD_LONG( distance, compensation ) ),
-@@ -1844,8 +2236,16 @@
+@@ -1844,9 +2236,17 @@
                        FT_F26Dot6      compensation )
    {
      FT_F26Dot6  val;
 -    FT_UNUSED( exc );
 +    FT_Long     grid = dw_grid( exc );
-+
+ 
  
 +    /* itrp_RoundDownToGridSP rounds to whole pixels without native */
 +    /* ClearType when the projection is itrp_Project (a vector from */
@@ -1010,39 +1026,72 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
 +    if ( grid != 64 && !( !exc->dw_native && exc->dw_pv_line ) )
 +      return dw_round_mode( ADD_LONG( distance, compensation ),
 +                            grid, TT_DW_ROUND_DOWN );
- 
++
      if ( distance >= 0 )
      {
-@@ -1888,8 +2288,12 @@
+       val = FT_PIX_FLOOR( ADD_LONG( distance, compensation ) );
+@@ -1888,9 +2288,13 @@
                      FT_F26Dot6      compensation )
    {
      FT_F26Dot6  val;
 -    FT_UNUSED( exc );
 +    FT_Long     grid = dw_grid( exc );
-+
+ 
  
 +    if ( grid != 64 )
 +      return dw_round_mode( ADD_LONG( distance, compensation ),
 +                            grid, TT_DW_ROUND_UP );
- 
++
      if ( distance >= 0 )
      {
-@@ -1933,9 +2337,13 @@
+       val = FT_PIX_CEIL_LONG( ADD_LONG( distance, compensation ) );
+@@ -1933,8 +2337,12 @@
                          FT_F26Dot6      compensation )
    {
      FT_F26Dot6  val;
 -    FT_UNUSED( exc );
 +    FT_Long     grid = dw_grid( exc );
- 
++
  
 +    if ( grid != 64 )
 +      return dw_round_mode( ADD_LONG( distance, compensation ),
 +                            grid, TT_DW_ROUND_DOUBLE );
+ 
+     if ( distance >= 0 )
+     {
+@@ -2039,6 +2447,31 @@
+     FT_F26Dot6  val;
+ 
+ 
++    if ( exc->dw_flags && exc->dw_s45_frac )
++    {
++      /* camoufox: itrp_Super45Round, short arithmetic: the distance  */
++      /* over the fractional period (ShortFracDiv), floored to 1/4,   */
++      /* times the period with one rounded product.                   */
++      FT_Short  f = exc->dw_s45_frac;
++      FT_Short  a;
++      FT_Int    q;
++
++
++      if ( distance >= 0 )
++        a = (FT_Short)( exc->threshold - exc->phase + distance + compensation );
++      else
++        a = (FT_Short)( exc->threshold - exc->phase - distance + compensation );
++      q   = ( (FT_Int)a * 0x4000 ) / f;
++      q   = (FT_Short)q & ~63;
++      val = (FT_F26Dot6)( ( ( ( (FT_Int64)f * q ) >> 13 ) + 1 ) >> 1 ) +
++            exc->phase;
++      if ( distance < 0 )
++        val = -val;
++      if ( ( val ^ distance ) < 0 && distance != 0 )
++        val = distance > 0 ? exc->phase : -exc->phase;
++      return val;
++    }
 +
      if ( distance >= 0 )
      {
-       val = FT_PAD_ROUND_LONG( ADD_LONG( distance, compensation ), 32 );
-@@ -2156,6 +2564,10 @@
+       val = ( ADD_LONG( distance,
+@@ -2156,6 +2589,10 @@
             FT_Pos          dx,
             FT_Pos          dy )
    {
@@ -1053,7 +1102,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
      return TT_DotFix14( dx, dy,
                          exc->GS.projVector.x,
                          exc->GS.projVector.y );
-@@ -2185,6 +2597,10 @@
+@@ -2185,6 +2622,10 @@
                  FT_Pos          dx,
                  FT_Pos          dy )
    {
@@ -1064,7 +1113,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
      return TT_DotFix14( dx, dy,
                          exc->GS.dualVector.x,
                          exc->GS.dualVector.y );
-@@ -2290,7 +2706,40 @@
+@@ -2290,7 +2731,40 @@
        exc->moveVector.y = exc->GS.freeVector.y * 0x10000L / F_dot_P;
      }
  
@@ -1106,7 +1155,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
      {
        exc->func_move      = (TT_Move_Func)Direct_Move_X;
        exc->func_move_orig = (TT_Move_Func)Direct_Move_Orig_X;
-@@ -2306,16 +2755,22 @@
+@@ -2306,16 +2780,22 @@
        exc->func_move_orig = (TT_Move_Func)Direct_Move_Orig;
      }
  
@@ -1133,7 +1182,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
        exc->func_dualproj = (TT_Project_Func)Project_y;
      else
        exc->func_dualproj = (TT_Project_Func)Dual_Project;
-@@ -2331,6 +2786,107 @@
+@@ -2331,6 +2811,107 @@
    }
  
  
@@ -1241,7 +1290,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
    /**************************************************************************
     *
     * @Function:
-@@ -2357,7 +2913,8 @@
+@@ -2357,7 +2938,8 @@
     *   R is undefined.
     */
    static FT_Bool
@@ -1251,7 +1300,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
               FT_F26Dot6      Vy,
               FT_UnitVector*  R )
    {
-@@ -2371,6 +2928,12 @@
+@@ -2371,6 +2953,12 @@
        return SUCCESS;
      }
  
@@ -1264,7 +1313,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
      V.x = Vx;
      V.y = Vy;
  
-@@ -2598,7 +3161,12 @@
+@@ -2598,7 +3186,12 @@
    Ins_ODD( TT_ExecContext  exc,
             FT_Long*        args )
    {
@@ -1278,7 +1327,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
    }
  
  
-@@ -2612,7 +3180,10 @@
+@@ -2612,7 +3205,10 @@
    Ins_EVEN( TT_ExecContext  exc,
              FT_Long*        args )
    {
@@ -1290,7 +1339,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
    }
  
  
-@@ -2705,9 +3276,17 @@
+@@ -2705,9 +3301,17 @@
     * Stack:        f26.6 f26.6 --> f26.6
     */
    static void
@@ -1310,7 +1359,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
    }
  
  
-@@ -2777,6 +3356,18 @@
+@@ -2777,6 +3381,18 @@
      FT_ULong  I = (FT_ULong)args[0];
  
  
@@ -1329,7 +1378,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
      if ( BOUNDSL( I, exc->storeSize ) )
      {
        if ( exc->pedantic_hinting )
-@@ -2880,7 +3471,11 @@
+@@ -2880,7 +3496,11 @@
        if ( exc->error )
          return;
  
@@ -1342,7 +1391,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
      }
    }
  
-@@ -3366,6 +3961,11 @@
+@@ -3366,6 +3986,11 @@
      rec->start  = exc->IP + 1;
      rec->active = TRUE;
  
@@ -1354,7 +1403,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
      if ( n > exc->maxFunc )
        exc->maxFunc = (FT_UInt16)n;
  
-@@ -3423,8 +4023,21 @@
+@@ -3423,8 +4048,21 @@
        exc->length = 0;
      }
      else
@@ -1376,7 +1425,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
  
      /* Exit the current call frame.                      */
  
-@@ -3503,6 +4116,54 @@
+@@ -3503,6 +4141,54 @@
      pCrec->Caller_IP    = exc->IP + 1;
      pCrec->Cur_Count    = 1;
      pCrec->Def          = def;
@@ -1431,7 +1480,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
  
      exc->callTop++;
  
-@@ -3580,6 +4241,8 @@
+@@ -3580,6 +4266,8 @@
        pCrec->Caller_IP    = exc->IP + 1;
        pCrec->Cur_Count    = (FT_Int)args[0];
        pCrec->Def          = def;
@@ -1440,7 +1489,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
  
        exc->callTop++;
  
-@@ -3891,7 +4554,7 @@
+@@ -3891,7 +4579,7 @@
        A = NEG_LONG( C );
      }
  
@@ -1449,7 +1498,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
  
      return SUCCESS;
    }
-@@ -3926,6 +4589,7 @@
+@@ -3926,6 +4614,7 @@
      {
        exc->GS.projVector.x = AA;
        exc->GS.projVector.y = BB;
@@ -1457,25 +1506,52 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
  
        exc->GS.dualVector.x = AA;
        exc->GS.dualVector.y = BB;
-@@ -4013,7 +4677,7 @@
+@@ -3993,6 +4682,12 @@
+   {
+     exc->GS.freeVector = exc->GS.projVector;
+     Compute_Funcs( exc );
++
++    /* camoufox: itrp_SFVTPV sets F.P to exactly 1 instead of     */
++    /* computing it (a vector from SDPVTL dots to 16383 with      */
++    /* itself: Times New Roman Italic У, MDRP 9 px, not 10).      */
++    if ( exc->dw_flags )
++      exc->dw_F_dot_P = 0x4000L;
+   }
+ 
+ 
+@@ -4013,7 +4708,14 @@
      Y = (FT_Short)args[1];
      X = (FT_Short)args[0];
  
 -    Normalize( X, Y, &exc->GS.projVector );
-+    Normalize( exc, X, Y, &exc->GS.projVector );
++    /* camoufox: itrp_WPV stores the stack values as they are */
++    if ( exc->dw_flags )
++    {
++      exc->GS.projVector.x = (FT_F2Dot14)X;
++      exc->GS.projVector.y = (FT_F2Dot14)Y;
++    }
++    else
++      Normalize( exc, X, Y, &exc->GS.projVector );
  
      exc->GS.dualVector = exc->GS.projVector;
      Compute_Funcs( exc );
-@@ -4037,7 +4701,7 @@
+@@ -4037,7 +4739,14 @@
      Y = (FT_Short)args[1];
      X = (FT_Short)args[0];
  
 -    Normalize( X, Y, &exc->GS.freeVector );
-+    Normalize( exc, X, Y, &exc->GS.freeVector );
++    /* camoufox: itrp_WFV stores the stack values as they are */
++    if ( exc->dw_flags )
++    {
++      exc->GS.freeVector.x = (FT_F2Dot14)X;
++      exc->GS.freeVector.y = (FT_F2Dot14)Y;
++    }
++    else
++      Normalize( exc, X, Y, &exc->GS.freeVector );
      Compute_Funcs( exc );
    }
  
-@@ -4166,8 +4830,13 @@
+@@ -4166,8 +4875,13 @@
    Ins_SSW( TT_ExecContext  exc,
             FT_Long*        args )
    {
@@ -1491,7 +1567,66 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
    }
  
  
-@@ -4468,12 +5137,25 @@
+@@ -4352,6 +5066,58 @@
+   {
+     SetSuperRound( exc, 0x2D41, args[0] );
+ 
++    if ( exc->dw_flags )
++    {
++      /* camoufox: itrp_SetRoundValues keeps the 45-degree period as a */
++      /* fraction (`dw_s45_frac') next to its whole 26.6 value, from   */
++      /* which phase and threshold are derived.                        */
++      FT_Long  sel = args[0];
++      FT_Long  per;
++
++
++      switch ( (FT_Int)( sel & 0xC0 ) )
++      {
++      case 0:
++        exc->dw_s45_frac = 0x16A3;
++        per              = 0x17;
++        break;
++      case 0x40:
++        exc->dw_s45_frac = 0x2D47;
++        per              = 0x2D;
++        break;
++      case 0x80:
++        exc->dw_s45_frac = 0x5A8E;
++        per              = 0x5B;
++        break;
++      default:
++        exc->dw_s45_frac = 999;
++        per              = 4;
++        break;
++      }
++
++      switch ( (FT_Int)( sel & 0x30 ) )
++      {
++      case 0:
++        exc->phase = 0;
++        break;
++      case 0x10:
++        exc->phase = ( per + 2 ) >> 2;
++        break;
++      case 0x20:
++        exc->phase = ( per + 1 ) >> 1;
++        break;
++      default:
++        exc->phase = ( per * 3 + 2 ) >> 2;
++        break;
++      }
++
++      if ( ( sel & 0x0F ) == 0 )
++        exc->threshold = per - 1;
++      else
++        exc->threshold = ( per * ( (FT_Int)( sel & 0x0F ) - 4 ) + 4 ) >> 3;
++      exc->period = per;
++    }
++
+     exc->GS.round_state = TT_Round_Super_45;
+     exc->func_round     = (TT_Round_Func)Round_Super_45;
+   }
+@@ -4468,12 +5234,25 @@
      else
      {
        if ( exc->opcode & 1 )
@@ -1518,7 +1653,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
          {
            FT_Vector*  vec1 = exc->zp0.org + L;
            FT_Vector*  vec2 = exc->zp1.org + K;
-@@ -4491,7 +5173,10 @@
+@@ -4491,7 +5270,10 @@
            {
              /* this should be faster */
              D = DUALPROJ( vec1, vec2 );
@@ -1530,7 +1665,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
            }
            else
            {
-@@ -4565,7 +5250,7 @@
+@@ -4565,7 +5347,7 @@
        A = NEG_LONG( C );
      }
  
@@ -1539,7 +1674,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
  
      {
        FT_Vector*  v1 = exc->zp1.cur + p2;
-@@ -4589,7 +5274,7 @@
+@@ -4589,7 +5371,7 @@
        A = NEG_LONG( C );
      }
  
@@ -1548,7 +1683,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
      Compute_Funcs( exc );
    }
  
-@@ -4763,6 +5448,10 @@
+@@ -4763,6 +5545,10 @@
      {
        exc->GS.instruct_control &= ~(FT_Byte)Kf;
        exc->GS.instruct_control |= (FT_Byte)L;
@@ -1559,7 +1694,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
      }
  
      /* except to change the subpixel flags temporarily */
-@@ -4803,6 +5492,20 @@
+@@ -4803,6 +5589,20 @@
      /* Get Threshold */
      A = (FT_Int)( args[0] & 0xFF );
  
@@ -1580,7 +1715,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
      if ( A == 0xFF )
      {
        exc->GS.scan_control = TRUE;
-@@ -5013,8 +5716,17 @@
+@@ -5013,8 +5813,17 @@
  
      d = PROJECT( zp->cur + p, zp->org + p );
  
@@ -1600,7 +1735,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
  
      return SUCCESS;
    }
-@@ -5167,6 +5879,53 @@
+@@ -5167,6 +5976,53 @@
      FT_F26Dot6       dx, dy;
  
  
@@ -1654,7 +1789,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
      /* XXX: UNDOCUMENTED! SHZ doesn't move the phantom points, */
      /*      which must be subtracted.                          */
      switch ( (FT_Int)args[0] )
-@@ -5263,6 +6022,13 @@
+@@ -5263,6 +6119,13 @@
            return;
          }
        }
@@ -1668,7 +1803,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
        else
  #ifdef TT_SUPPORT_SUBPIXEL_HINTING_MINIMAL
        if ( exc->backward_compatibility )
-@@ -5323,10 +6089,31 @@
+@@ -5323,10 +6186,31 @@
  
      distance = PROJECT( exc->zp1.cur + point, exc->zp0.cur + exc->GS.rp0 );
  
@@ -1704,7 +1839,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
  
      exc->GS.rp1 = exc->GS.rp0;
      exc->GS.rp2 = point;
-@@ -5503,7 +6290,7 @@
+@@ -5503,7 +6387,7 @@
  
      /* XXX: UNDOCUMENTED: twilight zone special case */
  
@@ -1713,7 +1848,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
      {
        FT_Vector*  vec1 = &exc->zp1.org[point];
        FT_Vector*  vec2 = &exc->zp0.org[exc->GS.rp0];
-@@ -5521,7 +6308,10 @@
+@@ -5521,7 +6405,10 @@
        {
          /* this should be faster */
          org_dist = DUALPROJ( vec1, vec2 );
@@ -1725,7 +1860,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
        }
        else
        {
-@@ -5575,6 +6365,10 @@
+@@ -5575,6 +6462,10 @@
        FT_F26Dot6  minimum_distance = exc->GS.minimum_distance;
  
  
@@ -1736,7 +1871,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
  #ifdef TT_SUPPORT_SUBPIXEL_HINTING_MINIMAL
        /* Native ClearType reduces minimum distance to 1/2 in the */
        /* ClearType direction.                                    */
-@@ -5694,7 +6488,34 @@
+@@ -5694,7 +6585,34 @@
  
      compensation = exc->GS.compensation[exc->opcode & 3];
  
@@ -1772,7 +1907,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
      {
        /* XXX: UNDOCUMENTED!  Only perform cut-in test when both points */
        /*      refer to the same zone.                                  */
-@@ -5748,6 +6569,10 @@
+@@ -5748,6 +6666,10 @@
        FT_F26Dot6  minimum_distance = exc->GS.minimum_distance;
  
  
@@ -1783,7 +1918,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
  #ifdef TT_SUPPORT_SUBPIXEL_HINTING_MINIMAL
        /* Native ClearType reduces minimum distance to 1/2 in the */
        /* ClearType direction.                                    */
-@@ -5881,6 +6706,79 @@
+@@ -5881,6 +6803,79 @@
        return;
      }
  
@@ -1863,7 +1998,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
      /* Cramer's rule */
  
      dbx = SUB_LONG( exc->zp0.cur[b1].x, exc->zp0.cur[b0].x );
-@@ -6011,6 +6909,12 @@
+@@ -6011,6 +7006,12 @@
                   exc->GS.gep1 == 0 ||
                   exc->GS.gep2 == 0 );
  
@@ -1876,7 +2011,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
      if ( twilight )
        orus_base = &exc->zp0.org[exc->GS.rp1];
      else
-@@ -6166,6 +7070,8 @@
+@@ -6166,6 +7167,8 @@
    /* Local variables for Ins_IUP: */
    typedef struct  IUP_WorkerRec_
    {
@@ -1885,7 +2020,102 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
      FT_Vector*  orgs;   /* original and current coordinate */
      FT_Vector*  curs;   /* arrays                          */
      FT_Vector*  orus;
-@@ -6248,7 +7154,11 @@
+@@ -6196,6 +7199,81 @@
+   }
+ 
+ 
++  /* camoufox: itrp_IUP.  The references are ordered by their font  */
++  /* units (by the scaled originals while gs+0x196 is set); on a tie  */
++  /* the later one is the low one, and an empty span shifts every     */
++  /* point by the low reference's move.  Points outside the span      */
++  /* (compared on scaled originals) shift with the nearer reference,  */
++  /* points inside interpolate on the key with one rounded division.  */
++  static void
++  dw_iup_interpolate( IUP_Worker  worker,
++                      FT_UInt     p1,
++                      FT_UInt     p2,
++                      FT_UInt     a,
++                      FT_UInt     b )
++  {
++    FT_Vector*  key = worker->dw_composite ? worker->orgs : worker->orus;
++    FT_UInt     lo, hi, i;
++    FT_Long     klo, span, olo, ohi, clo, chi, dlo, dhi, cspan;
++
++
++    if ( key[b].x <= key[a].x )
++    {
++      lo = b;
++      hi = a;
++    }
++    else
++    {
++      lo = a;
++      hi = b;
++    }
++
++    klo  = key[lo].x;
++    span = SUB_LONG( key[hi].x, klo );
++    olo  = worker->orgs[lo].x;
++    ohi  = worker->orgs[hi].x;
++    clo  = worker->curs[lo].x;
++    chi  = worker->curs[hi].x;
++    dlo  = SUB_LONG( clo, olo );
++    dhi  = SUB_LONG( chi, ohi );
++
++    if ( span == 0 )
++    {
++      for ( i = p1; i <= p2; i++ )
++        worker->curs[i].x = ADD_LONG( worker->orgs[i].x, dlo );
++      return;
++    }
++
++    cspan = SUB_LONG( chi, clo );
++
++    for ( i = p1; i <= p2; i++ )
++    {
++      FT_Long  o = worker->orgs[i].x;
++      FT_Long  x;
++
++
++      if ( o > olo )
++      {
++        if ( o >= ohi )
++          x = ADD_LONG( o, dhi );
++        else if ( span < 0x8000L && cspan < 0x8000L )
++          x = (FT_Long)( ( (FT_Int64)SUB_LONG( key[i].x, klo ) * cspan +
++                           ( span >> 1 ) ) / span ) + clo;
++        else
++          x = ADD_LONG( clo,
++                        FT_MulFix( SUB_LONG( key[i].x, klo ),
++                                   (FT_Fixed)dw_comp_div(
++                                     (FT_Int32)span,
++                                     (FT_Int64)cspan * 0x10000L ) ) );
++      }
++      else
++        x = ADD_LONG( o, o < ohi ? dlo : dhi );
++
++      worker->curs[i].x = x;
++    }
++  }
++
++
+   static void
+   iup_worker_interpolate_( IUP_Worker  worker,
+                            FT_UInt     p1,
+@@ -6214,6 +7292,12 @@
+          BOUNDS( ref2, worker->max_points ) )
+       return;
+ 
++    if ( worker->dw_flags )
++    {
++      dw_iup_interpolate( worker, p1, p2, ref1, ref2 );
++      return;
++    }
++
+     orus1 = worker->orus[ref1].x;
+     orus2 = worker->orus[ref2].x;
+ 
+@@ -6248,7 +7332,11 @@
          FT_F26Dot6  x = worker->orgs[i].x;
  
  
@@ -1898,7 +2128,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
            x = ADD_LONG( x, delta1 );
  
          else if ( x >= org2 )
-@@ -6272,12 +7182,50 @@
+@@ -6272,12 +7360,50 @@
          FT_F26Dot6  x = worker->orgs[i].x;
  
  
@@ -1950,7 +2180,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
          else
          {
            if ( !scale_valid )
-@@ -6319,6 +7267,11 @@
+@@ -6319,6 +7445,11 @@
      FT_UInt  contour;       /* current contour */
  
  
@@ -1962,7 +2192,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
  #ifdef TT_SUPPORT_SUBPIXEL_HINTING_MINIMAL
      /* See `ttinterp.h' for details on backward compatibility mode.  */
      /* Allow IUP until it has been called on both axes.  Immediately */
-@@ -6347,7 +7300,11 @@
+@@ -6347,7 +7478,11 @@
        V.curs = (FT_Vector*)( (FT_Pos*)exc->pts.cur + 1 );
        V.orus = (FT_Vector*)( (FT_Pos*)exc->pts.orus + 1 );
      }
@@ -1975,7 +2205,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
  
      contour = 0;
      point   = 0;
-@@ -6492,11 +7449,16 @@
+@@ -6492,11 +7627,16 @@
            {
              if ( exc->backward_compatibility != 0x7                     &&
                   ( ( exc->is_composite && exc->GS.freeVector.y != 0 ) ||
@@ -1993,7 +2223,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
              exc->func_move( exc, &exc->zp0, A, B );
          }
        }
-@@ -6604,6 +7566,38 @@
+@@ -6604,6 +7744,38 @@
      TT_Driver  driver = (TT_Driver)FT_FACE_DRIVER( exc->face );
  
  
@@ -2032,7 +2262,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
      K = 0;
  
      if ( ( args[0] & 1 ) != 0 )
-@@ -6810,6 +7804,8 @@
+@@ -6810,6 +7982,8 @@
          call->Caller_IP    = exc->IP + 1;
          call->Cur_Count    = 1;
          call->Def          = def;
@@ -2041,7 +2271,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
  
          Ins_Goto_CodeRange( exc, def->range, def->start );
  
-@@ -6948,6 +7944,7 @@
+@@ -6948,6 +8122,7 @@
          case 0x06:  /* SPvTL // */
          case 0x07:  /* SPvTL +  */
            Ins_SPVTL( exc, args );
@@ -2049,7 +2279,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
            break;
  
          case 0x08:  /* SFvTL // */
-@@ -6957,6 +7954,7 @@
+@@ -6957,6 +8132,7 @@
  
          case 0x0A:  /* SPvFS */
            Ins_SPVFS( exc, args );
@@ -2057,7 +2287,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
            break;
  
          case 0x0B:  /* SFvFS */
-@@ -7285,7 +8283,7 @@
+@@ -7285,7 +8461,7 @@
            break;
  
          case 0x63:  /* MUL */
@@ -2066,7 +2296,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
            break;
  
          case 0x64:  /* ABS */
-@@ -7397,6 +8395,7 @@
+@@ -7397,6 +8573,7 @@
          case 0x86:  /* SDPvTL */
          case 0x87:  /* SDPvTL */
            Ins_SDPVTL( exc, args );
@@ -2074,7 +2304,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.c b/modules/freetype2/src/t
            break;
  
          case 0x88:  /* GETINFO */
-@@ -7599,6 +8598,26 @@
+@@ -7599,6 +8776,26 @@
        exec->func_move_cvt  = Move_CVT;
      }
  
@@ -2117,7 +2347,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.h b/modules/freetype2/src/t
    } TT_CallRec, *TT_CallStack;
  
  
-@@ -395,6 +401,18 @@ FT_BEGIN_HEADER
+@@ -395,6 +401,19 @@ FT_BEGIN_HEADER
  
  #endif /* TT_SUPPORT_SUBPIXEL_HINTING_MINIMAL */
  
@@ -2130,6 +2360,7 @@ diff --git a/modules/freetype2/src/truetype/ttinterp.h b/modules/freetype2/src/t
 +    FT_UShort  dw_state;        /* compatibility-layer bits (gs+0x1c2) */
 +    FT_Bool    dw_child_scaled; /* component hinted at the child scale */
 +    FT_Bool    dw_pv_line;      /* projection from SPVTL/SDPVTL/SPVFS  */
++    FT_Short   dw_s45_frac;     /* S45ROUND period, itrp_SetRoundValues */
 +    FT_Short   dw_delta_fn[4];  /* recognized inline-delta functions   */
 +    FT_Int     dw_delta_fn_count;
 +
