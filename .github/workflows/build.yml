@@ -219,6 +219,13 @@ jobs:
           sudo rm -rf /opt/cf-release /opt/cf-guard
           sudo mkdir -p /opt/cf-release /opt/cf-guard
           sudo unzip -q "$zip" -d /opt/cf-release
+          # What tests.yml requires of its artifact, required of the zip. The
+          # test artifact is dist/bin with gaps filled in, so a file the
+          # packager drops passed every suite; cg.20 shipped without
+          # capabilities.json that way.
+          for required in camoufox-bin properties.json capabilities.json camoufox.cfg fonts/groups.json fonts/LMW fontconfig/linux addons/UBO/manifest.json mesa/lib/libEGL.so.1; do
+            [ -e "/opt/cf-release/$required" ] || { echo "::error::release zip is missing $required"; exit 1; }
+          done
           sudo "$python" -m venv /opt/cf-guard/venv
           # The release wrapper and the camoucore it pins, as a user installs it.
           sudo /opt/cf-guard/venv/bin/pip install -q .
