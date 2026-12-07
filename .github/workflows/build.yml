@@ -228,7 +228,16 @@ jobs:
             browser/tests/playwright/patches/helpers.py /opt/cf-guard/
           sudo useradd --system --no-create-home cfguard
           home="$(sudo -u cfguard mktemp -d)"
-          as_guard() { sudo -u cfguard env HOME="$home" /opt/cf-guard/venv/bin/python "$@"; }
+          # The runner exports XDG_CONFIG_HOME, XDG_CACHE_HOME and friends under
+          # /home/runner, and sudo keeps them; camoucore finds its defaults.json
+          # through platformdirs, which reads them before HOME, and stat on a
+          # path under runner's 0750 home raised EACCES. The image's app user
+          # has its own, so give cfguard its own.
+          as_guard() {
+            sudo -u cfguard env HOME="$home" XDG_CONFIG_HOME="$home/.config" \
+              XDG_CACHE_HOME="$home/.cache" XDG_DATA_HOME="$home/.local/share" \
+              XDG_STATE_HOME="$home/.local/state" /opt/cf-guard/venv/bin/python "$@"
+          }
 
           as_guard /opt/cf-guard/fetch-ubo.py seed /opt/cf-release/camoufox-bin --out "$home"
           # cfguard's home is 0700; root reads the seed, the zip keeps its owner.
