@@ -11,10 +11,10 @@ renders the same way (gfx/camoufox/dwglyphs) when fonts:raster is
 
 The expected cells (assets/canvas-glyphs-windows.json) were drawn by stock
 Firefox 159.0.1 on Windows 11 22621 from the very font files this build
-bundles, loaded as web fonts: 9 fonts plus Times New Roman Bold and Italic,
-Calibri Italic and Courier New Bold (drawn here by weight and style) x 6
-sizes x quarter-pixel offsets x 110 characters, each glyph alone in a
-canvas, black on transparent. The
+bundles, loaded as web fonts: 9 fonts plus Arial Bold and Bold Italic,
+Times New Roman Bold, Italic and Bold Italic, Calibri Italic and Courier
+New Bold (drawn here by weight and style) x 6 sizes x quarter-pixel offsets
+x 115 characters, each glyph alone in a canvas, black on transparent. The
 asset records each file's MD5, so a changed bundle fails here until the
 cells are drawn again from it.
 
