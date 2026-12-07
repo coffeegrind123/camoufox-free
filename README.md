@@ -58,10 +58,12 @@ appropriate.
   [ubo-seeded-start.py](browser/tests/playwright/patches/ubo-seeded-start.py),
   [fetch-ubo.py](browser/scripts/fetch-ubo.py), [41a9903](https://github.com/coffeegrind123/camoufox-free/commit/41a9903048c011b9fc9aa38aa9786d72d922a94d), [2a48d607](https://github.com/coffeegrind123/camoufox-free/commit/2a48d6072738d8ac47d428e34bbac130ae0735e2))
 - **Network header fixes.** Accept-Language and per-scheme Accept-Encoding
-  stay coherent; DNT and context locale are stable across navigation. The
+  stay coherent; DNT and context locale are stable across navigation, and
+  `navigator.doNotTrack` gives only stock's values, `"1"` or `"unspecified"`
+  (a configured `"0"` reached the page as is). The
   locale, Accept-Language and Accept-Encoding parts are offered upstream as
   [#1158](https://github.com/daijro/camoufox/pull/1158); the DNT part stays here.
-  ([f5692e9](https://github.com/coffeegrind123/camoufox-free/commit/f5692e90c05ae1859cf15f3433209c05d473d163), [8f6c776](https://github.com/coffeegrind123/camoufox-free/commit/8f6c776c6c5e30d25888f37481e8c09d809560ed), [6c25aee](https://github.com/coffeegrind123/camoufox-free/commit/6c25aeeb2acbe354635ad24d25d7e23d7c7d0609))
+  ([f5692e9](https://github.com/coffeegrind123/camoufox-free/commit/f5692e90c05ae1859cf15f3433209c05d473d163), [8f6c776](https://github.com/coffeegrind123/camoufox-free/commit/8f6c776c6c5e30d25888f37481e8c09d809560ed), [6c25aee](https://github.com/coffeegrind123/camoufox-free/commit/6c25aeeb2acbe354635ad24d25d7e23d7c7d0609), [e2ae244](https://github.com/coffeegrind123/camoufox-free/commit/e2ae244bf253b50019fd1174c53e1ce4cd5b7aba))
 - **A failed-jobs rerun can turn the tests green.** `download-artifact` keeps
   the same-named artifact with the highest id, which need not be the newest
   attempt's, so the Summary could read a rerun job's earlier failure. Each
@@ -162,15 +164,6 @@ appropriate.
   signal, so the page lost its sessionStorage and push subscriptions
   mid-session. Only the proxy auth cache is cleared now, on a topic of its own.
   ([66cb54c](https://github.com/coffeegrind123/camoufox-free/commit/66cb54c5cd402ff25720d7b53705a6ef4aff3f46))
-- **Authenticated SOCKS5 proxies fail closed.** Upstream passes SOCKS5
-  credentials to Juggler (`CAMOU_PROXY_AUTH`, and a per-context init script).
-  On top of that transport, `socks5h` and credentials in the proxy URL are
-  accepted, a port is required, a caller's `CAMOU_PROXY_CREDENTIALS` map
-  (`host:port` to credentials) is still honoured and cleared after reading,
-  and a setup error fails the request closed instead of falling back to the
-  host's direct connection. Ported from
-  liasica's [2f0be40](https://github.com/liasica/camoufox/commit/2f0be400e53b88bb9b00b3faf2356503ae9dbfab).
-  ([29b467f](https://github.com/coffeegrind123/camoufox-free/commit/29b467fd6fa2e7f82b85a3a2b43eb9eea183c4ce))
 - **A proxy set through prefs resolves names at the proxy.** Upstream's #997
   removed `network.proxy.socks_remote_dns`, so a SOCKS proxy given in
   `firefox_user_prefs` (or a system proxy) would resolve DNS on the host.
@@ -200,10 +193,9 @@ appropriate.
   [4de36ca](https://github.com/introvert/camoufox/commit/4de36ca1b3e1b544368a31a3617f896a9b7951d9)
   and [17e739f](https://github.com/introvert/camoufox/commit/17e739f9b2cf15d56742f2d196da636df13d1db6).
   (guard [context-voice-pool.py](browser/tests/playwright/patches/context-voice-pool.py))
-- **Pinned viewport and GPU behaviour are deterministic.** A config that pins
+- **A pinned viewport does not deadlock.** A config that pins
   `window.innerWidth`/`innerHeight` no longer deadlocks viewport updates.
-  Explicit `webgl_config` replaces a preset's GPU as one complete pair in both
-  launchers. ([1fcfad6](https://github.com/coffeegrind123/camoufox-free/commit/1fcfad6245cf91797d80d3943903cbf46ec3b017), [6932314](https://github.com/coffeegrind123/camoufox-free/commit/6932314b3b76380af9ab4c714d069c02f9e7f2be))
+  ([1fcfad6](https://github.com/coffeegrind123/camoufox-free/commit/1fcfad6245cf91797d80d3943903cbf46ec3b017))
 - **A context reports its own GPU's WebGL limits.** A `NewContext` that claimed
   another GPU named that GPU in `UNMASKED_RENDERER_WEBGL`, but its
   `getParameter` limits, `getSupportedExtensions()` and
@@ -271,14 +263,6 @@ appropriate.
   as stock 159 on Windows 11 does; macOS gets its own.
   ([14e0b87](https://github.com/coffeegrind123/camoufox-free/commit/14e0b874da20bda313b9c16e3dc65af07c8d7fbb), guard
   [driven-drag-windows.py](browser/tests/playwright/patches/driven-drag-windows.py))
-- **A context reports the launch's core count.** NewContext drew a fresh
-  `navigator.hardwareConcurrency` for each context, while the launch reports
-  the host's cores (`fix_hardware_concurrency`), which a page can measure with
-  workers. Contexts now report the launch's value, in both launchers. Ported
-  from introvert's
-  [17e739f](https://github.com/introvert/camoufox/commit/17e739f9b2cf15d56742f2d196da636df13d1db6).
-  ([f47173c](https://github.com/coffeegrind123/camoufox-free/commit/f47173c5d2c79a0172a1e23586805c815cbb2eed), [9105041](https://github.com/coffeegrind123/camoufox-free/commit/910504119347980a668293db79a2c1b7c181f849),
-  tests in camoucore: [Python](https://github.com/coffeegrind123/camoucore/blob/main/python/camoufox/tests/test_context_geometry.py), [TypeScript](https://github.com/coffeegrind123/camoucore/blob/main/typescript/tests/camoufox/context-geometry.test.ts))
 - **A context's language list keeps its first entry as the locale.** Given
   Playwright's `locale="de, en-US, en"`, a context reported the list in
   `navigator.languages` and Accept-Language, but every place that reads a
