@@ -6,9 +6,9 @@ how to build it, read [upstream's README](https://github.com/daijro/camoufox#rea
 
 This fork follows upstream `main` and pins Firefox `159.0.1` / Camoufox `beta.35`
 in [`browser/upstream.sh`](browser/upstream.sh). The current release is
-[`v159.0.1-beta.35-cg.19`](https://github.com/coffeegrind123/camoufox-free/releases/tag/v159.0.1-beta.35-cg.19),
-built from [f2b2be9](https://github.com/coffeegrind123/camoufox-free/commit/f2b2be9d8ecabc517655e50dad6138ef0fda706c),
-which includes upstream f24d59ce; `cg.18` stays published as the rollback.
+[`v159.0.1-beta.35-cg.20`](https://github.com/coffeegrind123/camoufox-free/releases/tag/v159.0.1-beta.35-cg.20),
+built from [1a91674](https://github.com/coffeegrind123/camoufox-free/commit/1a9167422e45a25a91019589d541dd5b51bd41b8),
+which includes upstream ab137593; `cg.19` stays published as the rollback.
 Fixes are offered upstream when
 appropriate.
 
@@ -601,7 +601,7 @@ which this fork's camoucore sets to `CamoufoxFree`. A stamped pin names its
 fork tag. The source is also available explicitly:
 
 ```bash
-camoufox fetch camoufoxfree/158.0.1-beta.34-cg.12
+camoufox fetch camoufoxfree/159.0.1-beta.35-cg.20
 ```
 
 The release zip can still be installed manually and passed through
