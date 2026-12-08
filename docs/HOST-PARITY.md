@@ -230,9 +230,8 @@ honour is a link error a page sees.
 
 The Linux x86_64 build ships its own llvmpipe that takes 128
 (`PIPE_MAX_SO_OUTPUTS`, gallium's own ceiling), built from Mesa 26.3.1 with
-one patch (`browser/mesa/llvmpipe-xfb-components.patch`) by
-`.github/workflows/mesa.yml` and published as the release asset
-`mesa-llvmpipe-26.3.1-cf2`. The package stages it as `mesa/`, and
+the patches in `browser/mesa/` by `.github/workflows/mesa.yml` and published
+as the release asset `mesa-llvmpipe-26.3.1-cf3`. The package stages it as `mesa/`, and
 `capabilities.json` says where (`softwareGl`). The launcher points
 `LD_LIBRARY_PATH` and `LIBGL_DRIVERS_PATH` at it only when the host's own
 WebGL is llvmpipe, before its probes, so a host with a GPU renders as before.
@@ -242,6 +241,24 @@ component checked by value): 120 and 128 interleaved components, mixed types,
 paused and resumed sessions, instanced draws and primitive-written query
 counts all match, where the system llvmpipe refused everything past 64.
 Guard: `webgl-transform-feedback-capacity.py`.
+
+Stock llvmpipe also caps the viewport at its 16K surface size and points at
+256 pixels (`lp_limits.h`), where recorded Windows devices take a 32767
+viewport and 1024-pixel points. A point or viewport past those caps drew
+smaller than on the claimed device, which an occlusion query shows without
+reading a pixel. The bundle reports 32768 and [1, 8191], the largest any
+recorded device reports (`llvmpipe-viewport-point-limits.patch`), with
+textures, renderbuffers and framebuffers still at 16384. The browser holds
+both to the identity's claim: `Viewport` clamps to the claimed
+`MAX_VIEWPORT_DIMS`, and the shader translator clamps `gl_PointSize` to the
+claimed range. Measured against stock Firefox 159 on Windows: points reach
+1024 pixels and clamp there, a 30000 viewport is honoured and 40000 clamps
+to 32767, the same on both. Guard: `webgl-viewport-point-limits.py`.
+
+Still refused on llvmpipe: a claimed point size minimum below 1 (0.125 on
+recorded Linux NVIDIA devices; llvmpipe draws every point at least a pixel
+wide) and Linux devices with 32768 textures (past llvmpipe's 2 GB texture
+ceiling). camoucore does not draw those devices on such a host.
 
 Not covered: Linux aarch64 builds, where Firefox uses GLES and no bundle is
 shipped, and hosts with a GPU, whose own limits still apply.
