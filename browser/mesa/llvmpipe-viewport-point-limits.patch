@@ -1,0 +1,77 @@
+--- a/src/gallium/drivers/llvmpipe/lp_limits.h
++++ b/src/gallium/drivers/llvmpipe/lp_limits.h
+@@ -85,6 +85,23 @@
+ 
+ /*
+  * Max point size reported. Cap vertex shader point sizes to this.
++ *
++ * Camoufox: the largest any recorded device reports (8191, macOS and
++ * Linux; Windows 1024) instead of 256. Points are quads in fixed point
++ * (64-bit planes past MAX_FIXED_LENGTH32_*), and below the draw module's
++ * wide point threshold (10000) setup draws them itself, so a bigger
++ * quad only covers more pixels. The browser clamps gl_PointSize to the
++ * identity's own range in the translator.
+  */
+-#define LP_MAX_POINT_WIDTH 256.0f
++#define LP_MAX_POINT_WIDTH 8191.0f
++
++/*
++ * Camoufox: MAX_VIEWPORT_DIMS, the largest any recorded device reports
++ * (Windows 32767, Linux 32768) instead of the 16K surface size. Clipping
++ * runs before setup with no guard band, so window coordinates stay
++ * within the viewport plus its bounds range (+-32768): 65536 pixels,
++ * 2^24 in 8-bit subpixel fixed point, inside setup's 32-bit range.
++ * Surfaces stay at LP_MAX_WIDTH/HEIGHT.
++ */
++#define LP_MAX_VIEWPORT_SIZE 32768
+ #endif /* LP_LIMITS_H */
+--- a/src/gallium/drivers/llvmpipe/lp_screen.c
++++ b/src/gallium/drivers/llvmpipe/lp_screen.c
+@@ -288,6 +288,7 @@
+    caps->texture_buffer_offset_alignment = 16;
+    caps->texture_transfer_modes = 0;
+    caps->max_viewports = PIPE_MAX_VIEWPORTS;
++   caps->max_viewport_size = LP_MAX_VIEWPORT_SIZE;
+    caps->endianness = PIPE_ENDIAN_NATIVE;
+    caps->tes_layer_viewport = true;
+    caps->vs_layer_viewport = true;
+--- a/src/gallium/include/pipe/p_defines.h
++++ b/src/gallium/include/pipe/p_defines.h
+@@ -1132,6 +1132,10 @@
+    unsigned texture_border_color_quirk;
+    unsigned max_texel_buffer_elements;
+    unsigned max_viewports;
++   /* Camoufox: MAX_VIEWPORT_DIMS when above max_texture_2d_size; 0 keeps
++    * the viewport at the texture size.
++    */
++   unsigned max_viewport_size;
+    unsigned max_geometry_output_vertices;
+    unsigned max_geometry_total_output_components;
+    unsigned max_texture_gather_components;
+--- a/src/mesa/state_tracker/st_extensions.c
++++ b/src/mesa/state_tracker/st_extensions.c
+@@ -159,6 +159,12 @@
+    c->MaxViewportWidth =
+    c->MaxViewportHeight =
+    c->MaxRenderbufferSize = c->MaxTextureRectSize;
++   /* Camoufox: a driver may allow a viewport wider than its largest
++    * surface, as D3D11 does (32767 over 16384 textures).
++    */
++   if (screen->caps.max_viewport_size > c->MaxViewportWidth)
++      c->MaxViewportWidth =
++      c->MaxViewportHeight = screen->caps.max_viewport_size;
+ 
+    c->SubPixelBits =
+       screen->caps.rasterizer_subpixel_bits;
+@@ -588,8 +594,9 @@
+    }
+ 
+    /* ARB_framebuffer_no_attachments */
+-   c->MaxFramebufferWidth   = c->MaxViewportWidth;
+-   c->MaxFramebufferHeight  = c->MaxViewportHeight;
++   /* Camoufox: the surface limit, not a wider viewport's. */
++   c->MaxFramebufferWidth   = c->MaxTextureRectSize;
++   c->MaxFramebufferHeight  = c->MaxTextureRectSize;
+    /* NOTE: we cheat here a little by assuming that
+     * pipe_caps.max_texture_array_layers has the same
+     * number of layers as we need, although we technically

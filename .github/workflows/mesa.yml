@@ -3,6 +3,8 @@
 # Stock llvmpipe caps transform feedback at 64 components; recorded Windows
 # devices capture 120 and Linux ones 128, so on a GPU-less host a program
 # those devices link failed to link (browser/mesa/llvmpipe-xfb-components.patch).
+# It also caps the viewport at 16384 and points at 256 pixels, where recorded
+# devices take 32767 and 1024 (browser/mesa/llvmpipe-viewport-point-limits.patch).
 # Built here, never on a developer box: static LLVM and no glvnd, so the
 # bundle depends on nothing in the host's GL stack. glibc 2.35 (22.04) is
 # the floor it runs on.
@@ -105,6 +107,9 @@ jobs:
           grep -q "INTERLEAVED_COMPONENTS = 128" xfb.txt
           # A display-less headless browser asks EGL what gfxtest -e asks.
           python3 browser/mesa/egl-headless-check.py
+          # Viewport and points as large as recorded devices take them, with
+          # surfaces still at llvmpipe's 16K.
+          python3 browser/mesa/limits-check.py
 
       - uses: actions/upload-artifact@v4
         with:
