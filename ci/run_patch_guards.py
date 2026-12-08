@@ -77,6 +77,7 @@ GROUPS: Dict[str, Tuple[str, ...]] = {
         "webgl-renderer-pair",
         "webgl-spoofed-limit-cost",
         "webgl-transform-feedback-capacity",
+        "webgl-viewport-point-limits",
         "webrtc-context-ip",
         "webrtc-port-range",
         "webrtc-proxy-local-network",
