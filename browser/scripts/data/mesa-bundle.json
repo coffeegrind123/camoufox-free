@@ -1,9 +1,9 @@
 {
- "tag": "mesa-llvmpipe-26.3.1-cf2",
+ "tag": "mesa-llvmpipe-26.3.1-cf3",
  "version": "26.3.1",
  "asset": "mesa-llvmpipe-26.3.1.tar.xz",
- "size": 14141580,
- "sha256": "9847a882517906c2bbb8274f3c83aeb62ecc6f475d214ea58d664b3f81603431",
- "url": "https://github.com/coffeegrind123/camoufox-free/releases/download/mesa-llvmpipe-26.3.1-cf2/mesa-llvmpipe-26.3.1.tar.xz",
- "note": "llvmpipe with 128 transform feedback components, built by .github/workflows/mesa.yml from browser/mesa/ (Mesa 26.3.1). Linux x86_64 only. See scripts/fetch-mesa.py."
+ "size": 14141340,
+ "sha256": "9a3ad8d87375ad9c12a37c2755b79198b1bc64b14061d6053787bd9e764d3850",
+ "url": "https://github.com/coffeegrind123/camoufox-free/releases/download/mesa-llvmpipe-26.3.1-cf3/mesa-llvmpipe-26.3.1.tar.xz",
+ "note": "llvmpipe with 128 transform feedback components, a 32768 viewport and 8191-pixel points, built by .github/workflows/mesa.yml from browser/mesa/ (Mesa 26.3.1). Linux x86_64 only. See scripts/fetch-mesa.py."
 }

@@ -5,8 +5,9 @@ A Linux x86_64 browser ships its own llvmpipe under mesa/, built on CI from
 browser/mesa/ (.github/workflows/mesa.yml): stock llvmpipe takes 64 transform
 feedback components, recorded Windows devices capture 120 and Linux ones up
 to 128, so on a host rendering WebGL in software a program those devices link
-failed to link. The launcher loads it only where the host's own WebGL is
-llvmpipe (capabilities.json "softwareGl").
+failed to link. It also takes a 32768 viewport and 8191-pixel points, where
+stock llvmpipe stops at 16384 and 256. The launcher loads it only where the
+host's own WebGL is llvmpipe (capabilities.json "softwareGl").
 
 scripts/data/mesa-bundle.json pins the asset by size and sha256, as the font
 bundle is pinned (scripts/fetch-fonts.py); a mismatched download fails here.

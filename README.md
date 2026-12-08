@@ -342,12 +342,23 @@ appropriate.
   llvmpipe takes 64 interleaved components; recorded Windows devices capture
   120 and Linux ones up to 128, so on a host rendering WebGL in software their
   programs failed to link. The Linux x86_64 build ships a llvmpipe built to
-  take 128 (release asset `mesa-llvmpipe-26.3.1-cf2`, Mesa 26.3.1 with one
-  patch), and the launcher loads it only where the host renders in software.
+  take 128 (release asset `mesa-llvmpipe-26.3.1-cf3`, Mesa 26.3.1 with the
+  patches in `browser/mesa/`), and the launcher loads it only where the host
+  renders in software.
   Captured values match stock Windows Firefox component for component.
   ([fec1827b4](https://github.com/coffeegrind123/camoufox-free/commit/fec1827b44cbcf22305e3c05e467d435d44975da), [bec6a1514](https://github.com/coffeegrind123/camoufox-free/commit/bec6a15146a4b75a8274796baf4b8d842b227a71), [d600da5e7](https://github.com/coffeegrind123/camoufox-free/commit/d600da5e7c655f7a5a324515d8d658d4e3da0c15), [ad9978dcc](https://github.com/coffeegrind123/camoufox-free/commit/ad9978dcc8c51ecbc72fece3de153485eca3b8c1), [afa6c52e7](https://github.com/coffeegrind123/camoufox-free/commit/afa6c52e7e3275e24b3095fb3c65183dc4c521b6), guard
   [webgl-transform-feedback-capacity.py](browser/tests/playwright/patches/webgl-transform-feedback-capacity.py);
   loader in [camoucore#21](https://github.com/coffeegrind123/camoucore/pull/21))
+- **WebGL points and viewports reach as far as the claimed device's.** Mesa's
+  llvmpipe caps the viewport at 16384 and points at 256 pixels; recorded
+  Windows devices take 32767 and 1024, so on a host rendering WebGL in
+  software a large point or viewport drew smaller than on the claimed device,
+  which an occlusion query shows without reading a pixel. The bundled
+  llvmpipe (release asset `mesa-llvmpipe-26.3.1-cf3`) takes 32768 and 8191,
+  surfaces stay at 16384, and the browser holds both to the identity's claim,
+  as stock Windows Firefox does.
+  ([ea99df84a](https://github.com/coffeegrind123/camoufox-free/commit/ea99df84a558be1d3748b7e5fc7328cbc295e3ea), [4c4d0c489](https://github.com/coffeegrind123/camoufox-free/commit/4c4d0c48983ae092d6dce5ea6facfbe68ac4b92b), guard
+  [webgl-viewport-point-limits.py](browser/tests/playwright/patches/webgl-viewport-point-limits.py))
 
 ### Kept here after upstream declined
 
