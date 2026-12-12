@@ -18,7 +18,10 @@ from importlib.resources import files
 import pytest
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
-PACKAGE = files("camoucore.camoufox")
+# The launcher's data: camoucore.camoucat since camoucore 0.8.0, whose
+# camoucore.camoufox is an alias folder holding none; camoucore.camoufox before.
+PACKAGE = next(files(f"camoucore.{name}") for name in ("camoucat", "camoufox")
+               if files(f"camoucore.{name}").joinpath("repos.yml").is_file())
 
 
 def _aliases():

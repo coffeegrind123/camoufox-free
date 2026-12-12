@@ -346,3 +346,16 @@ def subscribe_to_push(page) -> None:
     page.evaluate(
         "void navigator.serviceWorker.ready.then(r => r.pushManager.subscribe({ userVisibleOnly: true }))"
     )
+
+
+def launcher_files():
+    """The launcher's data folder in camoucore (importlib.resources): camoucore.camoucat
+    since camoucore 0.8.0, whose camoucore.camoufox is an alias folder holding no
+    data; camoucore.camoufox before. Its own folder holds its repos.yml."""
+    from importlib.resources import files
+
+    for name in ("camoucat", "camoufox"):
+        folder = files(f"camoucore.{name}")
+        if folder.joinpath("repos.yml").is_file():
+            return folder
+    raise SystemExit("no camoucore launcher with data installed")

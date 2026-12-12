@@ -1566,7 +1566,8 @@ def test_build_tester_accepts_every_core_count_the_driver_presents():
     presented = set()
     from importlib.resources import files
 
-    lib = files("camoucore.camoufox")
+    # The launcher's data: camoucore.camoucat (camoucore.camoufox before 0.8.0).
+    lib = next(files(f"camoucore.{n}") for n in ("camoucat", "camoufox") if files(f"camoucore.{n}").joinpath("repos.yml").is_file())
     for name in ("fingerprint-presets.json", "fingerprint-presets-v150.json"):
         data = json.loads((lib / name).read_text(encoding="utf-8"))
         for rows in data.get("presets", {}).values():

@@ -35,10 +35,22 @@ BROWSER = REPO_ROOT / "browser"
 # camoucore.camoufox (the release camoucore, or the camoucore source
 # ci/driver-ref selects); the `camoufox` package is only the wrapper's stubs.
 # Its TypeScript twin is held to the same rules by camoucore's own tests.
-# camoucore.camoufox is found as itself, not as camoucore's folder plus
-# camoufox/: an editable install of a camoucore checkout maps it from
-# python/camoufox/src.
-_SPEC = importlib.util.find_spec("camoucore.camoufox") if importlib.util.find_spec("camoucore") else None
+# The launcher is found as itself, not as camoucore's folder plus its name:
+# an editable install of a camoucore checkout maps it from python/<name>/src.
+# Its name is camoucat since camoucore 0.8.0 (camoucore.camoufox is then an
+# alias folder holding no code) and camoufox before; its own folder holds
+# its repos.yml.
+def _launcher_spec():
+    if importlib.util.find_spec("camoucore") is None:
+        return None
+    for name in ("camoucat", "camoufox"):
+        spec = importlib.util.find_spec(f"camoucore.{name}")
+        if spec and (Path(next(iter(spec.submodule_search_locations))) / "repos.yml").is_file():
+            return spec
+    return None
+
+
+_SPEC = _launcher_spec()
 PACKAGE = Path(next(iter(_SPEC.submodule_search_locations))) if _SPEC else None
 # Since camoucore 0.7 the code the launchers share lives in camoucore.launcher;
 # camoucore.camoufox binds it, so a rule about that code reads both.
@@ -116,7 +128,10 @@ def test_the_screen_size_override_still_exists():
 
     from camoufox.product import PRODUCT
 
-    assert PRODUCT.env_var(virtdisplay.SCREEN_KEY) == "CAMOUFOX_VIRTUAL_DISPLAY_SIZE", explain(
+    # CAMOUCAT_ since the launcher is Camoucat (camoucore 0.8.0), and the old
+    # CAMOUFOX_ name is still read when that is unset.
+    assert PRODUCT.env_var(virtdisplay.SCREEN_KEY) in (
+        "CAMOUFOX_VIRTUAL_DISPLAY_SIZE", "CAMOUCAT_VIRTUAL_DISPLAY_SIZE"), explain(
         "virtual-display-size-override-exists"
     )
 
@@ -147,7 +162,8 @@ def test_composite_extension_is_off_by_default():
 
     from camoufox.product import PRODUCT
 
-    assert PRODUCT.env_var(virtdisplay.COMPOSITE_KEY) == "CAMOUFOX_VIRTUAL_DISPLAY_COMPOSITE", explain(
+    assert PRODUCT.env_var(virtdisplay.COMPOSITE_KEY) in (
+        "CAMOUFOX_VIRTUAL_DISPLAY_COMPOSITE", "CAMOUCAT_VIRTUAL_DISPLAY_COMPOSITE"), explain(
         "composite-extension-off"
     )
     args = [str(a) for a in virtdisplay.VirtualDisplay(PRODUCT).xvfb_args]

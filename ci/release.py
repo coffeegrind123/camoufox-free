@@ -899,17 +899,24 @@ def installed_pin_files() -> List[Path]:
     pin_spec = PathFinder.find_spec(PIN_PACKAGE, search)
     if pin_spec is not None and pin_spec.submodule_search_locations:
         folders += pin_spec.submodule_search_locations
-    # camoucore.camoufox is not always inside camoucore's folder: an editable
-    # install of a camoucore checkout maps it from python/camoufox/src through
-    # setuptools' import finder, which PathFinder alone never consults. Each
-    # finder on sys.meta_path is asked, as an import would, without running
-    # camoucore's __init__.
+    # The launcher's folder (camoucore.camoucat; camoucore.camoufox before
+    # camoucore 0.8.0, after which that is an alias folder with no data) is
+    # not always inside camoucore's folder: an editable install of a camoucore
+    # checkout maps it from python/<launcher>/src through setuptools' import
+    # finder, which PathFinder alone never consults. Each finder on
+    # sys.meta_path is asked, as an import would, without running camoucore's
+    # __init__.
     driver = PathFinder.find_spec(DRIVER_PACKAGE, search) or importlib.util.find_spec(DRIVER_PACKAGE)
     if driver is not None and driver.submodule_search_locations:
-        for finder in sys.meta_path:
-            find = getattr(finder, "find_spec", None)
-            spec = find(f"{DRIVER_PACKAGE}.camoufox", list(driver.submodule_search_locations)) if find else None
-            if spec is not None and spec.submodule_search_locations:
+        for name in ("camoucat", "camoufox"):
+            spec = None
+            for finder in sys.meta_path:
+                find = getattr(finder, "find_spec", None)
+                spec = find(f"{DRIVER_PACKAGE}.{name}", list(driver.submodule_search_locations)) if find else None
+                if spec is not None and spec.submodule_search_locations:
+                    break
+            if spec is not None and spec.submodule_search_locations and \
+                    (Path(next(iter(spec.submodule_search_locations))) / "repos.yml").is_file():
                 folders += spec.submodule_search_locations
                 break
     found = []

@@ -2,8 +2,8 @@
 
 fonts.json, font-groups.json, font-bases.json, essential-fonts.json,
 font-prefs.json and launcher-constants.json ship inside the launcher,
-camoucore.camoufox (the `camoucore` package), whose source is
-python/camoufox/src in
+camoucore.camoucat (camoucore.camoufox before camoucore 0.8.0; the
+`camoucore` package), whose source is python/camoucat/src in
 https://github.com/coffeegrind123/camoucore. This repository does not carry
 them (its `camoufox` package is only the release wrapper's stubs).
 
@@ -24,8 +24,11 @@ from typing import Optional
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CAMOUCORE_ENV = "CAMOUCORE_DIR"
-# The driver package inside a camoucore checkout.
-DRIVER_SOURCE = Path("python") / "camoufox" / "src"
+# The launcher's names in camoucore, newest first: camoucat since camoucore
+# 0.8.0, whose camoucore.camoufox is an alias folder holding no data, and
+# camoufox before it. The launcher's own folder holds its repos.yml.
+LAUNCHER_NAMES = ("camoucat", "camoufox")
+LAUNCHER_MARKER = "repos.yml"
 
 
 def package_dir() -> Path:
@@ -33,7 +36,7 @@ def package_dir() -> Path:
     override = os.environ.get("CAMOUFOX_PACKAGE_DIR")
     if override:
         return Path(override).resolve()
-    # The launcher's data is in camoucore.camoufox; the `camoufox` package is
+    # The launcher's data is in camoucore's launcher folder; the `camoufox` package is
     # the release wrapper's stubs, which carry none.
     found = launcher_dir()
     if found is None:
@@ -45,21 +48,27 @@ def package_dir() -> Path:
 
 
 def launcher_dir() -> Optional[Path]:
-    """camoucore.camoufox's folder, found without importing camoucore.
+    """The launcher's folder in camoucore (camoucore.camoucat, or
+    camoucore.camoufox before the rename), found without importing camoucore.
 
     So this works before camoucore's own dependencies are installed. The
     subpackage is not always inside camoucore's folder: an editable install of
-    a camoucore checkout maps it from python/camoufox/src, through setuptools'
-    import finder. Each finder on sys.meta_path is asked, as an import would.
+    a camoucore checkout maps it from python/<launcher>/src, through
+    setuptools' import finder. Each finder on sys.meta_path is asked, as an
+    import would.
     """
     parent = importlib.util.find_spec("camoucore")
     if parent is None or not parent.submodule_search_locations:
         return None
-    for finder in sys.meta_path:
-        find = getattr(finder, "find_spec", None)
-        spec = find("camoucore.camoufox", list(parent.submodule_search_locations)) if find else None
-        if spec is not None and spec.submodule_search_locations:
-            return Path(next(iter(spec.submodule_search_locations)))
+    for name in LAUNCHER_NAMES:
+        for finder in sys.meta_path:
+            find = getattr(finder, "find_spec", None)
+            spec = find(f"camoucore.{name}", list(parent.submodule_search_locations)) if find else None
+            if spec is not None and spec.submodule_search_locations:
+                folder = Path(next(iter(spec.submodule_search_locations)))
+                if (folder / LAUNCHER_MARKER).is_file():
+                    return folder
+                break
     return None
 
 
@@ -84,12 +93,13 @@ def camoucore_package_dir(required: bool = True) -> Optional[Path]:
     """The driver package inside the camoucore checkout, or None when absent
     and not `required`."""
     root = camoucore_root()
-    pkg = root / DRIVER_SOURCE
-    if pkg.is_dir():
-        return pkg
+    for name in LAUNCHER_NAMES:
+        pkg = root / "python" / name / "src"
+        if (pkg / LAUNCHER_MARKER).is_file():
+            return pkg
     if required:
         raise SystemExit(
-            f"no camoucore checkout at {root} ({DRIVER_SOURCE} is missing). The "
+            f"no camoucore checkout at {root} (no python/<launcher>/src with a {LAUNCHER_MARKER}). The "
             "generators write the driver's data files into camoucore "
             "(https://github.com/coffeegrind123/camoucore): clone it and pass "
             f"--camoucore DIR or set {CAMOUCORE_ENV}, then open a camoucore pull request "

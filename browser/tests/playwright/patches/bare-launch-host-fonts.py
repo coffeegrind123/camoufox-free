@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from helpers import resolve_binary  # noqa: E402
+from helpers import launcher_files, resolve_binary  # noqa: E402
 
 
 STOCK_BUNDLED = "Twemoji Mozilla"
@@ -56,7 +56,7 @@ document.documentElement.dataset.probe = JSON.stringify({rendered, spans});
 
 
 def bundle_families() -> List[str]:
-    lists = json.loads((files("camoucore.camoufox") / "fonts.json").read_text())
+    lists = json.loads((launcher_files() / "fonts.json").read_text())
     return sorted(set().union(*lists.values()))
 
 

@@ -48,12 +48,12 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 dependencies = [
-    "camoucore @ git+https://github.com/coffeegrind123/camoucore@a2485d8474b6ebf4de98f07386cfed8c60e4814f#subdirectory=python",
+    "camoucore @ git+https://github.com/coffeegrind123/camoucore@0e1a1dcd7ff56e06a87b019f8e91f8febed6ff6e#subdirectory=python",
 ]
 
 [project.optional-dependencies]
 geoip = [
-    "camoucore[geoip] @ git+https://github.com/coffeegrind123/camoucore@a2485d8474b6ebf4de98f07386cfed8c60e4814f#subdirectory=python",
+    "camoucore[geoip] @ git+https://github.com/coffeegrind123/camoucore@0e1a1dcd7ff56e06a87b019f8e91f8febed6ff6e#subdirectory=python",
 ]
 
 [project.scripts]
