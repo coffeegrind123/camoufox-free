@@ -298,13 +298,16 @@ def test_kill_sigkills_reaps_and_unlinks():
 
 def _gpu_display(monkeypatch, tmp_path):
     """A GPU display whose config is installed, run as an unprivileged user."""
+    from camoucore.launcher import gpudisplay as shared
     from camoufox import gpudisplay
 
     gpu = gpudisplay.GpuDevice("0000:01:00.0", "/dev/dri/renderD129", None, "0x10de", "0x2c02", "nvidia")
-    monkeypatch.setattr(gpudisplay, "which", lambda name: f"/usr/bin/{name}")
-    monkeypatch.setattr(gpudisplay, "SYSTEM_CONFIG_DIR", tmp_path)
-    monkeypatch.setattr(gpudisplay.os, "geteuid", lambda: 1000)
-    monkeypatch.setattr(gpudisplay, "ACTIVE_VT", tmp_path / "no-vt")
+    # The display's code is camoucore's shared launcher module, so its lookups
+    # are patched there.
+    monkeypatch.setattr(shared, "which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr(shared, "SYSTEM_CONFIG_DIR", tmp_path)
+    monkeypatch.setattr(shared.os, "geteuid", lambda: 1000)
+    monkeypatch.setattr(shared, "ACTIVE_VT", tmp_path / "no-vt")
     (tmp_path / gpudisplay.config_name(gpu)).write_text(gpudisplay.xorg_config(gpu))
     return gpudisplay.GpuDisplay(gpu)
 
