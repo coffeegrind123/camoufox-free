@@ -88,6 +88,7 @@ GROUPS: Dict[str, Tuple[str, ...]] = {
         "worker-config-reads",
     ),
     "automation": (
+        "about-pages-load",
         "addons-install-once",
         "closed-page-released",
         "context-process-isolation",
@@ -110,6 +111,7 @@ GROUPS: Dict[str, Tuple[str, ...]] = {
         "occluded-window-active",
         "pointer-lock-offscreen",
         "proxy-auth-isolation",
+        "screencast-follows-scroll",
         "screenshot-canvas-release",
         "socks5-auth",
         "socks5-proxy-auth",
@@ -156,6 +158,7 @@ GROUPS: Dict[str, Tuple[str, ...]] = {
         "gfx-probes-packaged",
         "headless-software-webgl",
         "http2-frames-parity",
+        "home-directory-hidden",
         "juggler-initial-blank-context",
         "juggler-input-gate",
         "long-press-link-preview-parity",
