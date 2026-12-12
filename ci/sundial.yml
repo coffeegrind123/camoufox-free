@@ -13,6 +13,14 @@ schema: 1
 
 # Whether CI may run the stealth check at all.
 #
+# OFF in this fork since 2026-12-12. The check opens each build on a detection
+# service run by upstream's maintainers, so the build's full fingerprint reaches
+# that service whatever comes back; this fork keeps its builds off services it
+# does not run. It never ran here (no SUNDIAL_AUTOMATION_KEY is set), and the
+# job stays unscheduled even if one is.
+#
+# Upstream's history of the switch, kept for reference:
+#
 # ON as of 2026-09-12. sundial 0.5.0 is deployed and serving score mode --
 # verified by the version on the served page and by the successful "Deploy to
 # Cloudflare Pages" run for `d024d51 Bump Sundial to 0.5.0`. master now deploys
@@ -42,7 +50,7 @@ schema: 1
 # deployed; that makes step 2 server-enforced rather than a promise this repo
 # keeps. Until then the job needs SUNDIAL_AUTOMATION_KEY set on every repo whose
 # CI runs it; without it the job skips, which is the normal case for a fork PR.
-enabled: true
+enabled: false
 
 url: https://sundial.daijro.dev
 
