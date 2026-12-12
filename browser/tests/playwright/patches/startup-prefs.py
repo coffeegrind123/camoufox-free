@@ -8,13 +8,20 @@ reads while starting up raced or never applied -- intl.locale.requested lost the
 race against the parent's pre-created dom.properties bundle on Windows
 (fr-FR validation messages English in 3 of 4 launches), and mirror-once prefs
 were ignored. The launchers therefore also pass the prefs as CAMOU_PREFS_1..N,
-and browser/settings/camoufox.cfg (autoconfig, evaluated before any service
-reads prefs) applies them.
+which libpref applies right after user.js (startup-launcher-prefs.patch) and
+browser/settings/camoufox.cfg applies again, stopping the launch on a bad one.
 
 The guard passes a page-visible pref ONLY through CAMOU_PREFS_1 (not through
 firefox_user_prefs, so juggler never sets it): dom.gamepad.enabled=false removes
 navigator.getGamepads ([Pref="dom.gamepad.enabled"]). A control launch without
 it must still expose getGamepads, so the check is not vacuous.
+
+A `once` pref must take effect too. Autoconfig runs after Firefox has frozen
+every `once` mirror, so modules/libpref (startup-launcher-prefs.patch) applies
+CAMOU_PREFS right after user.js. dom.webgpu.external-texture.enabled is one:
+off Windows and macOS GPUDevice.importExternalTexture is absent by default, and
+passed through CAMOU_PREFS it must appear. WebGPU needs a secure context, so the
+probe runs on http://127.0.0.1, against a control launch without the pref.
 
 The loader used to return silently on JSON it could not parse and swallow each
 pref that failed to set, so a launch ran on with identity prefs missing. Three
@@ -25,11 +32,13 @@ must still start normally.
     python browser/tests/playwright/patches/startup-prefs.py
 """
 
+import http.server
 import json
 import os
 import subprocess
 import sys
 import tempfile
+import threading
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -50,6 +59,41 @@ def gamepads_type(binary: Path, env=None) -> str:
         page = b.new_page()
         page.goto("about:blank")
         return page.evaluate("typeof navigator.getGamepads")
+
+
+class _Blank(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        body = b"<!doctype html><title>blank</title>"
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+def external_texture(binary: Path, prefs: dict) -> str:
+    """Whether GPUDevice.prototype has importExternalTexture, with prefs only in CAMOU_PREFS_1."""
+    from camoufox.sync_api import Camoufox
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Blank)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        env = {**os.environ, "CAMOU_PREFS_1": json.dumps(prefs)}
+        # dom.webgpu.enabled also as a user pref: a Linux identity's launcher
+        # turns WebGPU off through juggler after startup, which hides GPUDevice.
+        with Camoufox(headless=True, executable_path=str(binary), env=env,
+                      firefox_user_prefs={"dom.webgpu.enabled": True},
+                      i_know_what_im_doing=True) as b:
+            page = b.new_page()
+            page.goto(f"http://127.0.0.1:{server.server_address[1]}/")
+            return page.evaluate(
+                "typeof GPUDevice == 'undefined' ? 'no GPUDevice'"
+                " : String('importExternalTexture' in GPUDevice.prototype)")
+    finally:
+        server.shutdown()
+        server.server_close()
 
 
 def bare_launch(binary: Path, prefs: str):
@@ -81,6 +125,17 @@ def main() -> int:
     if applied != "undefined":
         failures.append("a pref passed via CAMOU_PREFS was not applied at startup (camoufox.cfg block missing?)")
 
+    webgpu = {"dom.webgpu.enabled": True}
+    once_control = external_texture(binary, {**webgpu, "dom.webgpu.external-texture.enabled": False})
+    once_applied = external_texture(binary, {**webgpu, "dom.webgpu.external-texture.enabled": True})
+    print(f"  once pref, control    : importExternalTexture in GPUDevice.prototype = {once_control}")
+    print(f"  once pref, applied    : importExternalTexture in GPUDevice.prototype = {once_applied}")
+    if once_control != "false":
+        failures.append(f"once-pref control launch: {once_control} (expected false) -- check is vacuous")
+    if once_applied != "true":
+        failures.append("a `once` pref passed via CAMOU_PREFS did not take effect "
+                        "(applied after the once mirrors froze? startup-launcher-prefs.patch)")
+
     for label, prefs, should_start in LOADER_CASES:
         started, output = bare_launch(binary, prefs)
         reported = "CAMOU_PREFS could not be applied" in output
@@ -98,7 +153,7 @@ def main() -> int:
         for f in failures:
             print(f"FAIL: {f}")
         return 1
-    print("PASS: CAMOU_PREFS reaches camoufox.cfg at startup, and a pref it cannot apply stops the launch.")
+    print("PASS: CAMOU_PREFS applies at startup, `once` prefs included, and a pref it cannot apply stops the launch.")
     return 0
 
 
