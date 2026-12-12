@@ -455,6 +455,10 @@ out of scope for that repository.
 
 ### Build, releases and defaults
 
+- **The sundial stealth check is off.** It opens each build on a detection
+  service upstream's maintainers run; this fork keeps its builds off services
+  it does not run (`ci/sundial.yml`, `enabled: false`).
+  ([4fcfeca](https://github.com/coffeegrind123/camoufox-free/commit/4fcfecac6cdd4f3f1bf453e4bd96e5e0a1a15218))
 - **The build says its ARM64 emulation is fast.** It ships `capabilities.json`
   beside `properties.json` with `"armEmulation": "fast"`, so the launcher
   emulates a drawn ARM CPU (every Apple-GPU Mac) on this build and computes as
