@@ -6,4 +6,4 @@
 # .github/actions/driver override path and installs this commit. The root
 # pyproject.toml pins camoucore by git URL at the same commit (python3 -m
 # ci.release driver fails when the two differ). Raise both together.
-c3a4fa782ebac73e0ad1446b19a2e437affd1048
+e868e1e0fd8431b6f149f2a8cdb03a1350c31909
