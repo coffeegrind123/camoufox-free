@@ -39,6 +39,10 @@ BROWSER = REPO_ROOT / "browser"
 # python/camoufox/src.
 _SPEC = importlib.util.find_spec("camoucore.camoufox") if importlib.util.find_spec("camoucore") else None
 PACKAGE = Path(next(iter(_SPEC.submodule_search_locations))) if _SPEC else None
+# Since camoucore 0.7 the code the launchers share lives in camoucore.launcher;
+# camoucore.camoufox binds it, so a rule about that code reads both.
+_SHARED_SPEC = importlib.util.find_spec("camoucore.launcher") if _SPEC else None
+SHARED = Path(next(iter(_SHARED_SPEC.submodule_search_locations))) if _SHARED_SPEC else None
 
 RULES_PATH = REPO_ROOT / "ci" / "tribal-rules.yml"
 
@@ -483,6 +487,9 @@ def test_no_third_party_camoufox_distribution_is_installed():
 def test_launch_failure_tears_down_the_playwright_session(module_name):
     module = importlib.import_module(module_name)
     source = inspect.getsource(module)
+    shared = importlib.util.find_spec("camoucore.launcher." + module_name.rsplit(".", 1)[1])
+    if shared is not None:
+        source += inspect.getsource(importlib.import_module(shared.name))
     assert "__aexit__" in source or "__exit__" in source, module_name
     assert "except BaseException" in source, (
         f"{module_name} no longer catches a failing launch to tear the session down."
@@ -1171,6 +1178,9 @@ def test_the_launchers_take_the_smart_actions_page_reads_from_myuri():
     }
     for name, (root, pattern, import_line) in launchers.items():
         sources = {f.relative_to(root): f.read_text(encoding="utf-8") for f in root.rglob(pattern)}
+        if SHARED is not None:
+            sources.update({Path("launcher") / f.relative_to(SHARED): f.read_text(encoding="utf-8")
+                            for f in SHARED.rglob(pattern)})
         own = [str(f) for f, text in sources.items() if "elementFromPoint" in text or "elementsFromPoint" in text]
         assert not own, f"{name} hit-tests the page itself in {own}" + explain("humanize-smart-actions-are-myuris")
         assert any(import_line in text and "myuri" in text for text in sources.values()), (
