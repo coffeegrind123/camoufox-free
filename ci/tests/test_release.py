@@ -323,9 +323,10 @@ def test_stamp_names_the_repository_that_publishes(tmp_path):
     """npm refuses a package whose repository.url is not the repository its
     provenance names, so a release after a rename publishes nothing (0.5.10)."""
     root = _wrapper(tmp_path)
-    release.stamp_checkout("v156.0.1-beta.33", "0.5.8", "0.5.8", "someone/renamed", root)
+    # This fork's renamed repository: the stamp needs a repository repos.yml knows.
+    release.stamp_checkout("v156.0.1-beta.33", "0.5.8", "0.5.8", "coffeegrind123/camoucat-pro-free", root)
     pkg = json.loads((root / "npm/package.json").read_text())
-    assert pkg["repository"]["url"] == "git+https://github.com/someone/renamed.git"
+    assert pkg["repository"]["url"] == "git+https://github.com/coffeegrind123/camoucat-pro-free.git"
 
 
 def test_stamp_takes_both_versions_or_neither():

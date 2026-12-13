@@ -100,6 +100,7 @@ REGRESSION_LABEL = "regression"
 # (camoucore's camoucat/repos.yml; this fork's camoucore names CamoucatProFree,
 # which this repository was renamed to from camoufox-free).
 BROWSER_SOURCE_NAMES = {
+    "daijro/camoucat": "Official",
     "daijro/camoufox": "Official",
     "camoufox/camoufox": "Official",
     "coffeegrind123/camoucat-pro-free": "CamoucatProFree",
