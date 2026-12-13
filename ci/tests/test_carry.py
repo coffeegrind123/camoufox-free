@@ -39,7 +39,7 @@ def test_a_run_that_tested_mains_tree_is_carried(monkeypatch):
 def test_a_built_run_is_recognised_by_its_per_attempt_results_name(monkeypatch):
     # results-* artifacts carry the attempt that made them; build-tester's must
     # not pass for the build's.
-    monkeypatch.setenv("GITHUB_REPOSITORY", "daijro/camoufox")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "daijro/camoucat")
     tested = [f"tested-tree-{TREE}", "camoufox-dist"]
     found, _ = carry.find(SHA, TREE, _api([5], {5: tested + ["results-build-attempt2"]}))
     assert found == carry.Carry(5, built=True)
@@ -120,7 +120,7 @@ def _results_api(artifacts):
 
 
 def test_every_attempts_results_are_carried_past_the_first_page(tmp_path, monkeypatch):
-    monkeypatch.setenv("GITHUB_REPOSITORY", "daijro/camoufox")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "daijro/camoucat")
     # A job re-run on the pull request uploads its results again, so the
     # results only the first attempt wrote end up past the first 100 artifacts.
     first = [{"id": 1, "name": "results-build", "expired": False, "archive_download_url": "u/1"}]
