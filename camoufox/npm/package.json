@@ -1,0 +1,39 @@
+{
+  "name": "camoufox",
+  "version": "0.5.7",
+  "description": "Camoucat under its old name, camoufox: the same launcher, silent about the rename. Not served by coffeegrind123/camoucat-pro-free outside its CI.",
+  "type": "module",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "camoufox": "cli.js"
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "cli.js",
+    "LICENSE"
+  ],
+  "dependencies": {
+    "camoucat": "0.5.7"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/coffeegrind123/camoucat-pro-free.git",
+    "directory": "camoufox/npm"
+  },
+  "bugs": {
+    "url": "https://github.com/coffeegrind123/camoucat-pro-free/pulls"
+  },
+  "engines": {
+    "node": ">= 22.15"
+  },
+  "license": "MIT"
+}

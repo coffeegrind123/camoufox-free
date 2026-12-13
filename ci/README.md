@@ -85,8 +85,8 @@ with its `playwright-core` peer, and the two pin copies must agree;
 `ci/check_wrapper.py` checks an installed wrapper against the contract (every
 module aliased, the pin read is the wrapper's, both commands run, and the
 installed camoucore is the commit the wrapper pins); `.github/actions/driver`
-runs it, on `camoucat` and on the same wrapper under its old name, `camoufox`
-(`python3 -m ci.release alias`; this fork publishes neither). Raising the
+runs it, on `camoucat` and on the package under its old name, `camoufox`
+([its own package](#the-camoufox-packages); this fork publishes neither). Raising the
 driver is a pull request here that moves `ci/driver-ref` and both
 pyproject.toml pins to a newer coffeegrind123/camoucore `main` commit.
 
@@ -401,6 +401,21 @@ so a fresh profile's uBO starts warm. The test pipeline resolves its own pin onc
 per run, stages it into both built and restored browsers and seeds each
 (`browser/scripts/seed-ubo.sh`).
 
+### The camoufox packages
+
+Camoucat was called Camoufox. [`camoufox/`](../camoufox) holds the PyPI and npm
+packages under that name. They carry no launcher and no pins: each depends on
+`camoucat` at exactly this wrapper's version (`pyproject.toml`), a version the
+registries do not carry, so only this fork's wrapper satisfies it and a missing
+wrapper stops pip instead of fetching upstream's `camoucat`. Importing or
+running them is this fork's camoucore's `camoucore.camoufox`, which does not
+warn. `ci/tests/test_release.py` keeps the versions equal; raise them together
+with the wrapper's. This fork publishes neither: install the wrapper, then the
+package, from the same commit (`#subdirectory=camoufox`).
+
+The static job of every pull request installs both on the checkout's `camoucat`
+and runs `ci/check_wrapper.py --launcher camoufox` on them.
+
 ### Real pages
 
 [`real-pages.yml`](../.github/workflows/real-pages.yml) runs
@@ -440,7 +455,6 @@ check another release.
 | `python3 -m ci.release driver` | | The coffeegrind123/camoucore commit the wrapper pins, and that `ci/driver-ref` names it |
 | `<venv>/bin/python ci/check_wrapper.py [--launcher camoufox] [--npm-dir DIR]` | | An installed wrapper is camoucore's launcher (run outside the checkout); `--launcher camoufox` for the wrapper under its old name |
 | `python3 -m ci.check_no_driver` | | No launcher code in this repository, and no import of an unaliased `camoucat.<module>` |
-| `python3 -m ci.release alias --name camoufox --out <dir>` | | The wrapper under the `camoufox` name, as CI checks it |
 | `python3 -m ci.check_driver_ref --on-main` | | `ci/driver-ref` is empty or a full camoucore commit, as `main` requires |
 | `python3 browser/scripts/fetch-ubo.py resolve` | | The uBlock Origin release a cut would bundle |
 | `make -C browser stage-ubo` | | Bundle it into your build tree's `dist/bin`, as packaging does |

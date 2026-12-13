@@ -24,11 +24,11 @@
 # names (python3 -m ci.release driver checks). Launcher changes go to
 # coffeegrind123/camoucore, not here.
 #
-# `python3 -m ci.release alias --name camoufox` writes `camoufox`, the name
-# before Camoucat, from this one: the same wrapper under that name
-# (camoucore.camoufox, which in this fork's camoucore stays silent about the
-# rename), with a dependency on `camoucat` at the same version. CI installs
-# and checks both; this fork publishes neither.
+# `camoufox`, the name before Camoucat, is a package of its own (camoufox/):
+# camoucore.camoufox under its old name (in this fork's camoucore it stays
+# silent about the rename), depending on this wrapper by git URL from this
+# repository, so installing it never fetches upstream's registry camoucat.
+# This fork publishes neither; install either with `@<commit>`.
 #
 # The wrapper is MIT, like camoucore (camoucat/LICENSE); the browser sources in
 # this repository are under the repository's LICENSE (MPL-2.0), and none of
@@ -54,12 +54,12 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 dependencies = [
-    "camoucore @ git+https://github.com/coffeegrind123/camoucore@21a206cb1345e194fc6dafd6b097d75dc776724e#subdirectory=python",
+    "camoucore @ git+https://github.com/coffeegrind123/camoucore@e15619d8605daebf8d4c1450238521bc983a6f70#subdirectory=python",
 ]
 
 [project.optional-dependencies]
 geoip = [
-    "camoucore[geoip] @ git+https://github.com/coffeegrind123/camoucore@21a206cb1345e194fc6dafd6b097d75dc776724e#subdirectory=python",
+    "camoucore[geoip] @ git+https://github.com/coffeegrind123/camoucore@e15619d8605daebf8d4c1450238521bc983a6f70#subdirectory=python",
 ]
 
 [project.scripts]
@@ -67,7 +67,7 @@ camoucat = "camoucore.camoucat.__main__:cli"
 
 [project.urls]
 Homepage = "https://camoufox.com/python"
-Repository = "https://github.com/coffeegrind123/camoufox-free"
+Repository = "https://github.com/coffeegrind123/camoucat-pro-free"
 Launcher = "https://github.com/coffeegrind123/camoucore"
 
 [tool.poetry]
