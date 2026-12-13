@@ -43,9 +43,9 @@ async def clicks(browser):
 
 
 async def probe(binary):
-    from camoufox.async_api import AsyncCamoufox
+    from camoucat.async_api import AsyncCamoucat
 
-    async with AsyncCamoufox(executable_path=str(binary), headless=True, os="linux") as browser:
+    async with AsyncCamoucat(executable_path=str(binary), headless=True, os="linux") as browser:
         return await asyncio.gather(*(clicks(browser) for _ in range(PAGES)))
 
 

@@ -31,7 +31,7 @@ boundary column and lands on it exactly. Points *beyond* the edge are skipped
 safely by the `continue`; points *on* it are dispatched and hang.
 
 Run against a specific build:
-    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoufox-bin python3 browser/tests/playwright/patches/humanize-edge-deadlock.py
+    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoucat-bin python3 browser/tests/playwright/patches/humanize-edge-deadlock.py
 
 What PASS means:
     * repeated humanized moves toward the right and bottom edges all complete
@@ -45,7 +45,7 @@ Before the fix this times out on one of the edge moves. After it, all complete.
 import asyncio
 import sys
 
-from camoufox.async_api import AsyncCamoufox
+from camoucat.async_api import AsyncCamoucat
 from helpers import launch_kwargs
 
 VIEWPORT = {"width": 1000, "height": 700}
@@ -62,7 +62,7 @@ MOVE_TIMEOUT_S = 20
 
 
 async def main() -> int:
-    async with AsyncCamoufox(**launch_kwargs(os="linux", humanize=True)) as browser:
+    async with AsyncCamoucat(**launch_kwargs(os="linux", humanize=True)) as browser:
         page = await browser.new_page(no_viewport=True)
         await page.set_viewport_size(VIEWPORT)
         await page.set_content(

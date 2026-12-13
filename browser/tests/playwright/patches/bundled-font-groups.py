@@ -44,9 +44,9 @@ MEASURE = """([aliases, chars]) => {
 
 
 def main() -> int:
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
-    with Camoufox(**launch_kwargs(os="linux")) as browser:
+    with Camoucat(**launch_kwargs(os="linux")) as browser:
         page = browser.new_page()
         page.set_content("<p>fonts</p>")
         result = page.evaluate(MEASURE, [ALIASES, CHARS])

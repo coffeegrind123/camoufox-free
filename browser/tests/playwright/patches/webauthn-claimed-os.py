@@ -42,9 +42,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 
 def capabilities(os_name, url):
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
-    with Camoufox(**launch_kwargs(os=os_name)) as browser:
+    with Camoucat(**launch_kwargs(os=os_name)) as browser:
         page = browser.new_page()
         # 127.0.0.1 is a secure context, which PublicKeyCredential needs.
         page.goto(url)

@@ -52,9 +52,9 @@ LOADER_CASES = [
 
 
 def gamepads_type(binary: Path, env=None) -> str:
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
     # On top of the caller's environment: an env= replaces it whole.
-    with Camoufox(headless=True, executable_path=str(binary), env={**os.environ, **(env or {})},
+    with Camoucat(headless=True, executable_path=str(binary), env={**os.environ, **(env or {})},
                   i_know_what_im_doing=True) as b:
         page = b.new_page()
         page.goto("about:blank")
@@ -76,14 +76,14 @@ class _Blank(http.server.BaseHTTPRequestHandler):
 
 def external_texture(binary: Path, prefs: dict) -> str:
     """Whether GPUDevice.prototype has importExternalTexture, with prefs only in CAMOU_PREFS_1."""
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Blank)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         env = {**os.environ, "CAMOU_PREFS_1": json.dumps(prefs)}
         # dom.webgpu.enabled also as a user pref: a Linux identity's launcher
         # turns WebGPU off through juggler after startup, which hides GPUDevice.
-        with Camoufox(headless=True, executable_path=str(binary), env=env,
+        with Camoucat(headless=True, executable_path=str(binary), env=env,
                       firefox_user_prefs={"dom.webgpu.enabled": True},
                       i_know_what_im_doing=True) as b:
             page = b.new_page()

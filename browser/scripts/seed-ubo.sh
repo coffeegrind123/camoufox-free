@@ -5,7 +5,7 @@
 # libraries and the camoufox driver (the release wrapper at the repository root
 # and the camoucore it pins), in a venv of its own.
 #
-#     browser/scripts/seed-ubo.sh <dir with camoufox-bin>
+#     browser/scripts/seed-ubo.sh <dir with camoucat-bin>
 set -euo pipefail
 
 bin_dir="$1"
@@ -20,4 +20,4 @@ python3 -m venv "$venv"
 "$venv/bin/pip" install -q .
 # fpgen fetches its model on first import, unverified: install the pinned one.
 "$venv/bin/python" -c "from camoucore.fpgen_model import ensure_fpgen_model; ensure_fpgen_model()"
-"$venv/bin/python" browser/scripts/fetch-ubo.py seed "$bin_dir/camoufox-bin"
+"$venv/bin/python" browser/scripts/fetch-ubo.py seed "$bin_dir/camoucat-bin"

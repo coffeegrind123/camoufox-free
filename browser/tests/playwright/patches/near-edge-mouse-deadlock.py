@@ -57,7 +57,7 @@ Both dispatch paths reach the same conversion, so both are covered:
     whether the curve touches the row is random.
 
 Run against a specific build:
-    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoufox-bin python3 browser/tests/playwright/patches/near-edge-mouse-deadlock.py
+    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoucat-bin python3 browser/tests/playwright/patches/near-edge-mouse-deadlock.py
 
 What PASS means:
     * a move onto the top edge completes on every spoofed OS, and the page
@@ -72,7 +72,7 @@ Before the fix the first direct move times out; after it, every move completes.
 import asyncio
 import sys
 
-from camoufox.async_api import AsyncCamoufox
+from camoucat.async_api import AsyncCamoucat
 from helpers import launch_kwargs
 
 # The chrome height, and so whether the top row rounds into chrome, depends on
@@ -107,7 +107,7 @@ async def _direct_moves() -> bool:
     """A plain move onto the top edge must complete and be seen by the page."""
     print("\n=== direct moves onto the top edge (humanize off) ===")
     for spoofed_os in SPOOFED_OSES:
-        async with AsyncCamoufox(**launch_kwargs(os=spoofed_os, humanize=False)) as browser:
+        async with AsyncCamoucat(**launch_kwargs(os=spoofed_os, humanize=False)) as browser:
             page = await browser.new_page()
             await page.set_content('<body style="margin:0;height:1200px"></body>')
             await page.evaluate(RECORDER)
@@ -157,7 +157,7 @@ async def _humanized() -> bool:
     """The humanize path reaches the same conversion, by endpoint and by curve."""
     print("\n=== humanized moves (humanize on) ===")
     for spoofed_os in SPOOFED_OSES:
-        async with AsyncCamoufox(**launch_kwargs(os=spoofed_os, humanize=True)) as browser:
+        async with AsyncCamoucat(**launch_kwargs(os=spoofed_os, humanize=True)) as browser:
             # A humanized move whose destination IS the top edge: the trajectory's
             # explicit endpoint dispatch is unconditional, so this is the
             # deterministic half.

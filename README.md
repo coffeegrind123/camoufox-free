@@ -1,7 +1,7 @@
 # camoufox-free
 
-A fork of [Camoufox](https://github.com/daijro/camoufox), the Firefox build
-that spoofs device fingerprints in C++. For what Camoufox is, its features and
+A fork of [Camoucat](https://github.com/daijro/camoufox), the Firefox build
+that spoofs device fingerprints in C++. For what Camoucat is, its features and
 how to build it, read [upstream's README](https://github.com/daijro/camoufox#readme).
 
 This fork follows upstream `main` and pins Firefox `159.0.1` / Camoufox `beta.35`
@@ -603,7 +603,7 @@ Unpack the zip, check its sha256 against the release's `digest`, and point the
 launcher at it:
 
 ```python
-from camoufox.sync_api import Camoufox
+from camoucat.sync_api import Camoucat
 
 with Camoufox(executable_path="/opt/camoufox/camoufox-bin") as browser:
     page = browser.new_page()
@@ -638,5 +638,5 @@ The release zip can still be installed manually and passed through
 | The browser (`browser/`) | [MPL-2.0](LICENSE) |
 | Vendored Cursory trajectories | LGPLv3-or-later ([`NOTICE`](browser/additions/juggler/input/cursory/NOTICE)) |
 | mousecrack's model and its port | MIT (`browser/additions/juggler/input/mousecrack/LICENSE`) |
-| The `camoufox` release wrapper (`pyproject.toml`, `camoufox/`, `camoufox_pin/`, `npm/`) | MIT ([`camoufox/LICENSE`](camoufox/LICENSE)) |
+| The `camoucat` release wrapper (`pyproject.toml`, `camoucat/`, `camoucat_pin/`, `npm/`) | MIT ([`camoucat/LICENSE`](camoucat/LICENSE)) |
 | The Python and TypeScript launchers | MIT, in [coffeegrind123/camoucore](https://github.com/coffeegrind123/camoucore) |

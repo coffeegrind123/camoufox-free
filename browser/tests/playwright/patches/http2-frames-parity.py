@@ -223,10 +223,10 @@ def stock_connection(stock, ca: Path, cert: Path, key: Path) -> dict:
 
 
 def camoufox_connection(cert: Path, key: Path) -> dict:
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     catcher = FrameCatcher(cert, key)
-    with Camoufox(**launch_kwargs()) as browser:
+    with Camoucat(**launch_kwargs()) as browser:
         page = browser.new_page(ignore_https_errors=True)
         try:
             page.goto(catcher.url, timeout=TIMEOUT_S * 1000)

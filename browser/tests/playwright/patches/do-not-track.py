@@ -26,13 +26,13 @@ CASES = (
 
 
 def probe(value):
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     options = launch_kwargs(os="linux", i_know_what_im_doing=True)
     if value is not None:
         options["config"] = {"navigator.doNotTrack": value}
     headers = {}
-    with Camoufox(**options) as browser:
+    with Camoucat(**options) as browser:
         page = browser.new_page()
 
         def fulfill(route):

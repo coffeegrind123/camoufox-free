@@ -496,11 +496,11 @@ EXPECTED_PACKING = {'m2_alone_29': {'linked': False, 'log': 'Could not pack vary
                     'separate components (4).\n'}}
 
 def main() -> int:
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     failures = []
     kwargs = launch_kwargs(main_world_eval=True, i_know_what_im_doing=True, os="windows", webgl_config=GTX_980)
-    with Camoufox(**kwargs) as browser:
+    with Camoucat(**kwargs) as browser:
         page = browser.new_page()
         page.goto("about:blank")
         got = json.loads(page.evaluate(f"mw:({PAGE_JS})()"))
@@ -522,7 +522,7 @@ def main() -> int:
 
     # A Linux identity: the same limit, refused in Mesa's linker's words.
     kwargs = launch_kwargs(main_world_eval=True, i_know_what_im_doing=True, os="linux", webgl_config=INTEL_HD)
-    with Camoufox(**kwargs) as browser:
+    with Camoucat(**kwargs) as browser:
         page = browser.new_page()
         page.goto("about:blank")
         got = json.loads(page.evaluate(f"mw:({SAMPLERS_JS})()"))

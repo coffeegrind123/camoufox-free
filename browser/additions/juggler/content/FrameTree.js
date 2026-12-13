@@ -13,12 +13,18 @@ const helper = new Helper();
 
 // A page that loads in the parent process (about:config) has no frame tree
 // there until its window exists, which is after its load started. Keep each
-// such load's id for the frame that is made then.
-const parentProcessNavigations = new WeakMap();
+// such load's id for the frame that is made then, by browsing context id: a
+// map keyed by the docShell's JS object missed about one load in thirty on a
+// two-core machine, and the page's commit then carried no id, which the
+// driver reads as another navigation.
+const parentProcessNavigations = new Map();
 if (Services.appinfo.processType === Services.appinfo.PROCESS_TYPE_DEFAULT) {
   Services.obs.addObserver((docShell, topic, loadIdentifier) => {
-    parentProcessNavigations.set(docShell, helper.toProtocolNavigationId(loadIdentifier));
+    parentProcessNavigations.set(docShell.browsingContext.id, helper.toProtocolNavigationId(loadIdentifier));
   }, 'juggler-navigation-started-renderer');
+  Services.obs.addObserver(browsingContext => {
+    parentProcessNavigations.delete(browsingContext.id);
+  }, 'browsing-context-discarded');
 }
 
 // Camoufox: Playwright's InitScript constructor wraps every body it is given:
@@ -398,7 +404,7 @@ export class FrameTree {
     const docShell = browsingContext.docShell;
     if (docShell?.domWindow && docShell.QueryInterface(Ci.nsIWebNavigation).currentURI)
       frame._url = docShell.currentURI.spec;
-    frame._lastCommittedNavigationId = parentProcessNavigations.get(docShell) ?? null;
+    frame._lastCommittedNavigationId = parentProcessNavigations.get(browsingContext.id) ?? null;
     this.emit(FrameTree.Events.FrameAttached, frame);
     // Create execution context **after** reporting frame.
     // This is our protocol contract.
@@ -775,7 +781,7 @@ class Frame {
     // Trusting each setter to remove itself when called only ever covered the
     // setters a given fingerprint happened to set. A value the config left
     // alone (no timezone, no IPv6) left its setter sitting on window, and a
-    // launch that registers no init script at all -- Camoufox() +
+    // launch that registers no init script at all -- Camoucat() +
     // browser.new_page(), the documented default -- left all of them. Window
     // properties no other Firefox has are a sharper fingerprint than anything
     // they were hiding.

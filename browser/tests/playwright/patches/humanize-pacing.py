@@ -18,7 +18,7 @@ page's side and their median is checked, so one move delayed by something
 else (a GC, the host) does not decide the result.
 
 Run against a specific build:
-    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoufox-bin python browser/tests/playwright/patches/humanize-pacing.py
+    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoucat-bin python browser/tests/playwright/patches/humanize-pacing.py
 
 What PASS means:
     * the median humanized move on a busy page lasts at most 8% longer than
@@ -29,7 +29,7 @@ import asyncio
 import statistics
 import sys
 
-from camoufox.async_api import AsyncCamoufox
+from camoucat.async_api import AsyncCamoucat
 from helpers import launch_kwargs
 
 CAP_S = 0.5
@@ -44,7 +44,7 @@ BUSY_PAGE = """
 
 
 async def main() -> int:
-    async with AsyncCamoufox(**launch_kwargs(os="linux", humanize=CAP_S)) as browser:
+    async with AsyncCamoucat(**launch_kwargs(os="linux", humanize=CAP_S)) as browser:
         page = await browser.new_page()
         await page.set_content('<body style="margin:0;width:1400px;height:800px"></body>')
         await page.evaluate(BUSY_PAGE)

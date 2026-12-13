@@ -13,7 +13,7 @@ each OS's defines. Regenerate on a Firefox bump:
 
     python3 browser/scripts/gen-font-prefs.py <all.js of that release> [--camoucore DIR]
 
-The file ships in the driver, camoucore.camoufox, so it is written into a
+The file ships in the driver, camoucore.camoucat, so it is written into a
 camoucore checkout (--camoucore DIR, $CAMOUCORE_DIR, or ../camoucore beside this
 repository; see _camoufox_package.py). Commit it there, in a camoucore pull
 request.

@@ -70,7 +70,7 @@ def notched(n):
 # Any driven channel sets humanize:driver; the wheel itself is sent raw, so the
 # event the page gets is the browser's alone.
 def driver_mode():
-    from camoufox.humanize import myuri, raw
+    from camoucat.humanize import myuri, raw
 
     return {"mouse": myuri(), "keyboard": raw(), "scroll": raw()}
 
@@ -81,9 +81,9 @@ MAX_DRIVER_HOLD_MS = 30
 
 
 def click_hold(binary):
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
-    with Camoufox(executable_path=str(binary), headless=False, os="linux", window=(1280, 900),
+    with Camoucat(executable_path=str(binary), headless=False, os="linux", window=(1280, 900),
                   humanize=driver_mode()) as browser:
         page = browser.new_page()
         page.set_content('<button id="b" style="position:absolute;left:100px;top:100px;width:80px;height:30px">b</button>')
@@ -102,9 +102,9 @@ def click_hold(binary):
 
 
 def probe(binary, os, turns):
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
-    with Camoufox(executable_path=str(binary), headless=False, os=os, window=(1280, 900),
+    with Camoucat(executable_path=str(binary), headless=False, os=os, window=(1280, 900),
                   humanize=driver_mode()) as browser:
         page = browser.new_page()
         page.set_content(PAGE)

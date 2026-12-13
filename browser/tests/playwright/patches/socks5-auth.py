@@ -194,9 +194,9 @@ def page_fetch(page: object, url: str) -> Dict[str, object]:
 
 
 def direct_browser_fetch(host: str, port: int) -> Dict[str, object]:
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
-    with Camoufox(
+    with Camoucat(
         headless=True,
         executable_path=str(resolve_binary()),
         i_know_what_im_doing=True,
@@ -207,9 +207,9 @@ def direct_browser_fetch(host: str, port: int) -> Dict[str, object]:
 
 
 def authenticated_fetch(proxy: AuthenticatedSocks5) -> Dict[str, object]:
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
-    with Camoufox(
+    with Camoucat(
         headless=True,
         executable_path=str(resolve_binary()),
         proxy={
@@ -230,10 +230,10 @@ def authenticated_fetch(proxy: AuthenticatedSocks5) -> Dict[str, object]:
 
 def launch_wrong_password_fetch(proxy: AuthenticatedSocks5, target_host: str) -> Dict[str, object]:
     """A launch-level proxy whose password the proxy refuses (CAMOU_PROXY_AUTH)."""
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     try:
-        with Camoufox(
+        with Camoucat(
             headless=True,
             executable_path=str(resolve_binary()),
             geoip=False,
@@ -252,11 +252,11 @@ def launch_wrong_password_fetch(proxy: AuthenticatedSocks5, target_host: str) ->
 def context_fetches(proxy: AuthenticatedSocks5, direct_host: str) -> Dict[str, Dict[str, object]]:
     """Per-context SOCKS5 proxies on a launch with none: the right credentials
     reach the target through the proxy, a wrong password reaches nothing."""
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     server = f"socks5h://127.0.0.1:{proxy.port}"
     results: Dict[str, Dict[str, object]] = {}
-    with Camoufox(
+    with Camoucat(
         headless=True,
         executable_path=str(resolve_binary()),
         firefox_user_prefs={"network.proxy.no_proxies_on": ""},
@@ -280,10 +280,10 @@ def context_fetches(proxy: AuthenticatedSocks5, direct_host: str) -> Dict[str, D
 def fetch_with_overridden_credentials(
     proxy: AuthenticatedSocks5, credentials_value: str, target_host: str
 ) -> Dict[str, object]:
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     env = {**os.environ, PROXY_CREDENTIALS_ENV: credentials_value}
-    with Camoufox(
+    with Camoucat(
         headless=True,
         executable_path=str(resolve_binary()),
         proxy={"server": f"socks5://127.0.0.1:{proxy.port}"},

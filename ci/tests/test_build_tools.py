@@ -234,7 +234,7 @@ def test_sync_leaves_unchanged_files_and_patched_moz_build_alone(tmp_path):
         "settings/capabilities.json": "{}\n",
         "settings/defaults/pref/local-settings.js": "// pref\n",
         "settings/properties.json": "[]\n",
-        "additions/browser/branding/camoufox/Assets.car": "asset\n",
+        "additions/browser/branding/camoucat/Assets.car": "asset\n",
     }.items():
         target = fake / path
         target.parent.mkdir(parents=True, exist_ok=True)

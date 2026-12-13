@@ -172,9 +172,9 @@ def windows_font_files(binary):
 
 
 async def measure(binary):
-    from camoufox.async_api import AsyncCamoufox
+    from camoucat.async_api import AsyncCamoucat
 
-    async with AsyncCamoufox(headless=True, os="windows", executable_path=str(binary),
+    async with AsyncCamoucat(headless=True, os="windows", executable_path=str(binary),
                              i_know_what_im_doing=True) as browser:
         page = await browser.new_page()
         await page.set_content("<body></body>")

@@ -112,8 +112,8 @@ class Recording(http.server.SimpleHTTPRequestHandler):
 
 
 def main() -> int:
-    from camoufox.sync_api import Camoufox, NewContext
-    from camoufox.fingerprints import Screen
+    from camoucat.sync_api import Camoucat, NewContext
+    from camoucat.fingerprints import Screen
 
     with tempfile.TemporaryDirectory() as site:
         Path(site, "p.html").write_text(
@@ -127,11 +127,11 @@ def main() -> int:
         threading.Thread(target=srv.serve_forever, daemon=True).start()
 
         try:
-            with Camoufox(
+            with Camoucat(
                 **launch_kwargs(locale=LOCALE, i_know_what_im_doing=True)
             ) as browser:
                 expected_ui = browser.new_page().evaluate(UI)
-            with Camoufox(
+            with Camoucat(
                 **launch_kwargs(
                     os="windows",
                     # Its macOS and Linux contexts must hold the launch window

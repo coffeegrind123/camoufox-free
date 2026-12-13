@@ -40,10 +40,10 @@ VOICE_NAMES = """async () => {
 
 
 def main() -> int:
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     names = sorted(v["name"] for v in VOICES)
-    with Camoufox(**launch_kwargs(os="windows", config={"voices": VOICES},
+    with Camoucat(**launch_kwargs(os="windows", config={"voices": VOICES},
                                   i_know_what_im_doing=True)) as browser:
         launch_page = browser.new_page()
         launch_page.set_content("<p>voices</p>")

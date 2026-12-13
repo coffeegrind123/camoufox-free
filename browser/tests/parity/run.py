@@ -107,10 +107,10 @@ def plain(binary, tag):
 
 
 def cfx(path, tag, extra):
-    from camoufox.sync_api import Camoufox
-    kw = dict(headless=False, executable_path=os.path.join(path, "camoufox-bin"))
+    from camoucat.sync_api import Camoucat
+    kw = dict(headless=False, executable_path=os.path.join(path, "camoucat-bin"))
     kw.update(extra)
-    with Camoufox(**kw) as browser:
+    with Camoucat(**kw) as browser:
         page = browser.new_page()
         page.goto(url(tag))
         time.sleep(3.5)
@@ -133,7 +133,7 @@ def main():
     if mode == "stock":
         ok = plain(os.path.join(path, "firefox"), tag)
     elif mode == "raw":
-        ok = plain(os.path.join(path, "camoufox-bin"), tag)
+        ok = plain(os.path.join(path, "camoucat-bin"), tag)
     elif mode == "cfx":
         ok = cfx(path, tag, extra)
     else:

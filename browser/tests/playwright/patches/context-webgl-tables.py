@@ -111,9 +111,9 @@ def mismatches(label, out, want):
 def pick_gpus():
     """A launch GPU and a context GPU whose tables differ in the extension
     list and in at least one limit, so each half of the check can fail."""
-    from camoufox.coherence import gpu_fits_os
-    from camoufox.fingerprints import is_software_renderer
-    from camoufox.webgl import firefox_gpus, webgl_for_gpu
+    from camoucat.coherence import gpu_fits_os
+    from camoucat.fingerprints import is_software_renderer
+    from camoucat.webgl import firefox_gpus, webgl_for_gpu
 
     gpus = sorted(gpu for gpu in firefox_gpus("lin")
                   if not is_software_renderer(gpu[1]) and gpu_fits_os(gpu[1], "lin"))
@@ -130,9 +130,9 @@ async def run(binary, launch_gpu, device, port):
     import orjson
     from playwright.async_api import async_playwright
 
-    from camoufox.async_api import AsyncNewBrowser
-    from camoufox.utils import _camou_config_blob, launch_options
-    from camoucore.camoufox.product import PRODUCT
+    from camoucat.async_api import AsyncNewBrowser
+    from camoucat.utils import _camou_config_blob, launch_options
+    from camoucore.camoucat.product import PRODUCT
     from camoucore.virtdisplay import VirtualDisplay
 
     # A real WebGL context needs a display.

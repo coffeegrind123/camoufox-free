@@ -7,14 +7,14 @@ Every point is a mousemove event the page received, at the time it received
 it, so the figure shows what a site sees: the shape of each path, the spacing
 of its events (close together = slow), and the pauses, replayed in real time.
 
-    python3 scripts/cursor-demo.py /path/to/camoufox-bin
+    python3 scripts/cursor-demo.py /path/to/camoucat-bin
 """
 
 import asyncio
 import sys
 from pathlib import Path
 
-from camoufox.async_api import AsyncCamoufox
+from camoucat.async_api import AsyncCamoucat
 
 W, H = 900, 420
 # A tour of short and long moves in several directions, like a user working
@@ -31,7 +31,7 @@ PAUSE_MS = 600  # between moves in the replay; the recorded gap is Playwright ov
 
 async def record(executable):
     moves = []
-    async with AsyncCamoufox(
+    async with AsyncCamoucat(
         headless=True, os="linux", humanize=True, executable_path=executable,
         window=(W + 100, H + 200),
     ) as browser:

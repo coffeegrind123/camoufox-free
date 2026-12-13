@@ -44,7 +44,7 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 
 
 def main() -> int:
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     site = tempfile.mkdtemp()
     Path(site, "p.html").write_text("<!doctype html><body>x</body>")
@@ -63,7 +63,7 @@ def main() -> int:
     }
     failures = []
     try:
-        with Camoufox(**launch_kwargs(config=config, i_know_what_im_doing=True)) as browser:
+        with Camoucat(**launch_kwargs(config=config, i_know_what_im_doing=True)) as browser:
             for name, (options, expected) in cases.items():
                 context = browser.new_context(permissions=["geolocation"], **options)
                 page = context.new_page()

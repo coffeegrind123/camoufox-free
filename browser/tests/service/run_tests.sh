@@ -77,31 +77,31 @@ fi
 PYTHON=".venv/bin/python"
 PIP=".venv/bin/pip"
 
-# The launcher is camoucore.camoufox; this fork's comes from
+# The launcher is camoucore.camoucat; this fork's comes from
 # coffeegrind123/camoucore, which publishes no packages. By default this
-# repository's `camoufox` wrapper is installed, which pins that camoucore by
-# commit (PyPI's camoufox and camoucore are upstream's). CAMOUFOX_DRIVER picks
-# another one: a version ("camoufox==0.6.0", upstream's) or a camoucore
+# repository's `camoucat` wrapper is installed, which pins that camoucore by
+# commit (PyPI's camoucat and camoucore are upstream's). CAMOUFOX_DRIVER picks
+# another one: a version ("camoucat==0.6.0", upstream's) or a camoucore
 # checkout ("<camoucore>/python"), which gets this repository's
 # wrapper on top (without deps, so the checkout stays).
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
 DRIVER="${CAMOUFOX_DRIVER:-$REPO_ROOT}"
-echo "==> Installing the camoufox driver ($DRIVER)..."
-$PIP uninstall -y camoufox camoucore cloverlabs-camoufox >/dev/null 2>&1 || true
+echo "==> Installing the camoucat driver ($DRIVER)..."
+$PIP uninstall -y camoucat camoufox camoucore cloverlabs-camoufox >/dev/null 2>&1 || true
 $PIP install -q --force-reinstall "$DRIVER"
 if [[ -d "$DRIVER" && "$(cd "$DRIVER" && pwd)" != "$REPO_ROOT" ]]; then
     $PIP install -q --no-deps "$SCRIPT_DIR/../../.."
 fi
 
 # Locate locally compiled binary
-#  - macOS: Camoufox.app/Contents/MacOS/camoufox (bare bin/camoufox-bin can't find dylibs)
-#  - Linux: bin/camoufox-bin
+#  - macOS: Camoucat.app/Contents/MacOS/camoucat (bare bin/camoucat-bin can't find dylibs)
+#  - Linux: bin/camoucat-bin
 LOCAL_BIN=""
 if [[ "$BINARY_MODE" != "fetched" ]]; then
     if [[ "$(uname -s)" == "Darwin" ]]; then
-        LOCAL_GLOB=(../../camoufox-*/obj-*-apple-darwin/dist/Camoufox.app/Contents/MacOS/camoufox)
+        LOCAL_GLOB=(../../camoufox-*/obj-*-apple-darwin/dist/Camoucat.app/Contents/MacOS/camoucat)
     else
-        LOCAL_GLOB=(../../camoufox-*/obj-*-linux-*/dist/bin/camoufox-bin)
+        LOCAL_GLOB=(../../camoufox-*/obj-*-linux-*/dist/bin/camoucat-bin)
     fi
     # shellcheck disable=SC2012
     LOCAL_BIN=$(ls -1t "${LOCAL_GLOB[@]}" 2>/dev/null | head -1 || true)
@@ -154,9 +154,9 @@ if [[ "$BINARY_MODE" != "local" ]]; then
     echo "  PHASE 2/2 — Fetched binary: $VERSION"
     echo "════════════════════════════════════════════════════════════"
     echo "==> Setting browser version: $VERSION"
-    $PYTHON -m camoufox set "$VERSION"
+    $PYTHON -m camoucat set "$VERSION"
     echo "==> Fetching browser..."
-    $PYTHON -m camoufox fetch
+    $PYTHON -m camoucat fetch
     set +e
     $PYTHON run_tests.py \
         --browser-version "$VERSION" \

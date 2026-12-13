@@ -103,13 +103,13 @@ BATTERY = """async () => {
 
 
 def draw(narrow: bool) -> dict:
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     env = dict(os.environ)
     env.pop(NARROW, None)
     if narrow:
         env[NARROW] = "1"
-    with Camoufox(**launch_kwargs(os="linux", env=env,
+    with Camoucat(**launch_kwargs(os="linux", env=env,
                                   firefox_user_prefs={"general.cpu_identity": 3})) as browser:
         page = browser.new_page()
         page.goto("about:blank")

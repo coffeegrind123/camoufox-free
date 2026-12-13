@@ -128,9 +128,9 @@ addEventListener('mousedown', e => {
 
 
 def probe() -> dict:
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
-    with hidden_display(), Camoufox(**launch_kwargs(headless=False, os="windows",
+    with hidden_display(), Camoucat(**launch_kwargs(headless=False, os="windows",
                                                     config=SPOOFED,
                                                     i_know_what_im_doing=True)) as browser:
         page = browser.new_page()

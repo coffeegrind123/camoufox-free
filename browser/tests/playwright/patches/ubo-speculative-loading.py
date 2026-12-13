@@ -77,8 +77,8 @@ def counting_listener() -> tuple:
 
 def arm(ubo, with_ubo: bool) -> dict:
     """One launch: the same proxy and pages whether or not uBO is loaded."""
-    from camoufox import DefaultAddons
-    from camoufox.sync_api import Camoufox
+    from camoucat import DefaultAddons
+    from camoucat.sync_api import Camoucat
 
     requested: list = []
 
@@ -104,7 +104,7 @@ def arm(ubo, with_ubo: bool) -> dict:
     try:
         # The recording proxy refuses every CONNECT, as ubo-lists-frozen.py's does: uBO's
         # ad block is observable without a network, and geoip would fail through it.
-        with Camoufox(**launch_kwargs(i_know_what_im_doing=True, geoip=False,
+        with Camoucat(**launch_kwargs(i_know_what_im_doing=True, geoip=False,
                                       exclude_addons=[] if with_ubo else [DefaultAddons.UBO],
                                       proxy={"server": f"http://127.0.0.1:{proxy.getsockname()[1]}"})) as browser:
             page = browser.new_page()

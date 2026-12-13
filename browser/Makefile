@@ -14,14 +14,14 @@ help:
 	@echo "Available targets:"
 	@echo "  fetch               - Fetch the Firefox source code"
 	@echo "  setup-minimal       - Extract Firefox and copy additions, without a git repo (Docker)"
-	@echo "  setup               - Setup Camoufox & local git repo for development"
+	@echo "  setup               - Setup Camoucat & local git repo for development"
 	@echo "  bootstrap           - Install host dependencies and set up mach"
 	@echo "  mozbootstrap        - Sets up mach"
-	@echo "  dir                 - Prepare Camoufox source directory with BUILD_TARGET"
+	@echo "  dir                 - Prepare Camoucat source directory with BUILD_TARGET"
 	@echo "  revert              - Kill all working changes"
 	@echo "  clean               - Remove build artifacts"
 	@echo "  distclean           - Remove everything including downloads"
-	@echo "  build               - Build Camoufox"
+	@echo "  build               - Build Camoucat"
 	@echo "  sync                - Sync additions and settings without re-patching"
 	@echo "  build-js            - Sync, then rebuild JS, prefs and Juggler (mach build faster)"
 	@echo "  build-cpp           - Rebuild compiled code (mach build binaries)"
@@ -35,11 +35,11 @@ help:
 	@echo "  fonts-clean         - Remove the downloaded and extracted font bundle"
 	@echo "  stage-fonts         - Stage the font bundle into an unpackaged build"
 	@echo "  stage-ubo           - Bundle the newest uBlock Origin into an unpackaged build"
-	@echo "  package-linux       - Package Camoufox for Linux"
-	@echo "  package-macos       - Package Camoufox for macOS"
-	@echo "  package-windows     - Package Camoufox for Windows"
-	@echo "  run                 - Run Camoufox"
-	@echo "  path                - Print the path of the built camoufox-bin"
+	@echo "  package-linux       - Package Camoucat for Linux"
+	@echo "  package-macos       - Package Camoucat for macOS"
+	@echo "  package-windows     - Package Camoucat for Windows"
+	@echo "  run                 - Run Camoucat"
+	@echo "  path                - Print the path of the built camoucat-bin"
 	@echo "  edit-cfg            - Edit camoufox.cfg"
 	@echo "  ff-dbg              - Setup vanilla Firefox with minimal patches"
 	@echo "  patch               - Apply a patch"
@@ -227,7 +227,7 @@ package-windows: fonts-extract
 
 run:
 	cd $(cf_source_dir) \
-	&& rm -rf ~/.camoufox obj-x86_64-pc-linux-gnu/tmp/profile-default \
+	&& rm -rf ~/.camoucat obj-x86_64-pc-linux-gnu/tmp/profile-default \
 	&& CAMOU_CONFIG=$$(python3 -c 'import json, os; print(json.dumps({**json.loads(os.environ.get("CAMOU_CONFIG") or "{}"), "debug": True}))') \
 	&& export CAMOU_CONFIG \
 	&& ./mach run $(args)
@@ -273,7 +273,7 @@ workspace:
 # .ci-work/ and is slow; later runs reuse it.
 tests:
 	cd .. && python3 -m ci.run_playwright \
-		--binary browser/$(cf_source_dir)/obj-x86_64-pc-linux-gnu/dist/bin/camoufox-bin \
+		--binary browser/$(cf_source_dir)/obj-x86_64-pc-linux-gnu/dist/bin/camoucat-bin \
 		$(if $(filter true,$(headful)),--headful,)
 
 # Lets tests/playwright/patches/*.py run against an unpackaged build. A fresh
@@ -287,11 +287,11 @@ stage-ubo:
 	python3 scripts/fetch-ubo.py stage $(cf_source_dir)/obj-x86_64-pc-linux-gnu/dist/bin
 
 unbusy:
-	rm -rf $(cf_source_dir)/obj-x86_64-pc-linux-gnu/dist/bin/camoufox-bin \
-		$(cf_source_dir)/obj-x86_64-pc-linux-gnu/dist/bin/camoufox
+	rm -rf $(cf_source_dir)/obj-x86_64-pc-linux-gnu/dist/bin/camoucat-bin \
+		$(cf_source_dir)/obj-x86_64-pc-linux-gnu/dist/bin/camoucat
 
 path:
-	@realpath $(cf_source_dir)/obj-x86_64-pc-linux-gnu/dist/bin/camoufox-bin
+	@realpath $(cf_source_dir)/obj-x86_64-pc-linux-gnu/dist/bin/camoucat-bin
 
 generate-assets-car:
 	bash ./scripts/generate-assets-car.sh

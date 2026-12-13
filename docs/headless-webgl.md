@@ -74,7 +74,7 @@ Run it without a display:
 
 ```sh
 env -u DISPLAY -u WAYLAND_DISPLAY \
-  python3 -m ci.run_patch_guards --binary /path/to/camoufox-bin \
+  python3 -m ci.run_patch_guards --binary /path/to/camoucat-bin \
   --only webgl-headless-parity
 ```
 

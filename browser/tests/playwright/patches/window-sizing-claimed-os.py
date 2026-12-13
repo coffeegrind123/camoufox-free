@@ -117,7 +117,7 @@ def measure(page) -> dict:
 def maximized_fingerprint() -> dict:
     """A drawn Windows identity whose window is maximized, as fpgen records one:
     outer the available area plus 16x16, at -8,-8."""
-    from camoufox.fingerprints import generate_fingerprint
+    from camoucat.fingerprints import generate_fingerprint
 
     fp = generate_fingerprint(os="windows")
     width, height = SCREEN
@@ -129,9 +129,9 @@ def maximized_fingerprint() -> dict:
 
 
 def probe(resize: bool = False, **kwargs) -> dict:
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
-    with hidden_display(), Camoufox(**launch_kwargs(headless=False, i_know_what_im_doing=True,
+    with hidden_display(), Camoucat(**launch_kwargs(headless=False, i_know_what_im_doing=True,
                                                     **kwargs)) as browser:
         page = browser.new_page()
         # A context route: the cross-site iframe loads in another process.

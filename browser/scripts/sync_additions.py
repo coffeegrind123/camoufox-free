@@ -54,7 +54,7 @@ def read_upstream() -> dict:
 
 def sync(tree: Path, baseline: bool) -> list[str]:
     changed = []
-    assets = REPO / "additions/browser/branding/camoufox/Assets.car"
+    assets = REPO / "additions/browser/branding/camoucat/Assets.car"
     if not assets.is_file():
         subprocess.run(
             ["bash", str(REPO / "scripts/generate-assets-car.sh")],

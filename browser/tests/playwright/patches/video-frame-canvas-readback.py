@@ -87,9 +87,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 
 def probe(url, covered):
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
-    with Camoufox(**launch_kwargs(os="windows", canvas_noise=covered, main_world_eval=True,
+    with Camoucat(**launch_kwargs(os="windows", canvas_noise=covered, main_world_eval=True,
                                   i_know_what_im_doing=True)) as browser:
         page = browser.new_page()
         page.goto(url)
