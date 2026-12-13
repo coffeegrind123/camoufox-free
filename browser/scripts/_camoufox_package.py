@@ -2,7 +2,7 @@
 
 fonts.json, font-groups.json, font-bases.json, essential-fonts.json,
 font-prefs.json and launcher-constants.json ship inside the launcher,
-camoucore.camoucat (camoucore.camoufox before camoucore 0.8.0; the
+camoucore.camoucat (camoucore.camoucat before camoucore 0.8.0; the
 `camoucore` package), whose source is python/camoucat/src in
 https://github.com/coffeegrind123/camoucore. This repository does not carry
 them (its `camoufox` package is only the release wrapper's stubs).
@@ -49,7 +49,7 @@ def package_dir() -> Path:
 
 def launcher_dir() -> Optional[Path]:
     """The launcher's folder in camoucore (camoucore.camoucat, or
-    camoucore.camoufox before the rename), found without importing camoucore.
+    camoucore.camoucat before the rename), found without importing camoucore.
 
     So this works before camoucore's own dependencies are installed. The
     subpackage is not always inside camoucore's folder: an editable install of

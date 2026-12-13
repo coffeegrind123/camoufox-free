@@ -43,10 +43,10 @@ def gaps(events):
 
 
 def probe(binary):
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     results = {}
-    with Camoufox(executable_path=str(binary), headless=True, os="linux", i_know_what_im_doing=True) as browser:
+    with Camoucat(executable_path=str(binary), headless=True, os="linux", i_know_what_im_doing=True) as browser:
         page = browser.new_page()
         page.set_content(PAGE)
         box = page.locator("#b").bounding_box()

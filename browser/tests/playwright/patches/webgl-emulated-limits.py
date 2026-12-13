@@ -139,7 +139,7 @@ PAGE_JS = r"""() => {
 def identity_config() -> dict:
     """A recorded draw of the Radeon R9 200 whose combined uniform blocks fall
     below its per-stage sum, as the launcher would draw it."""
-    from camoufox.webgl import webgl_for_gpu
+    from camoucat.webgl import webgl_for_gpu
 
     for seed in SEEDS:
         device = webgl_for_gpu("win", *RADEON_R9, seed=seed)
@@ -157,12 +157,12 @@ def identity_config() -> dict:
 
 
 def main() -> int:
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     failures = []
     config = identity_config()
     kwargs = launch_kwargs(main_world_eval=True, i_know_what_im_doing=True, os="windows", config=config)
-    with Camoufox(**kwargs) as browser:
+    with Camoucat(**kwargs) as browser:
         page = browser.new_page()
         page.goto("about:blank")
         got = json.loads(page.evaluate(f"mw:({PAGE_JS})()"))

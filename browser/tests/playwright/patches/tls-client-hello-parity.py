@@ -149,10 +149,10 @@ def stock_hello(stock) -> dict:
 
 
 def camoufox_hello() -> dict:
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     catcher = HelloCatcher()
-    with Camoufox(**launch_kwargs()) as browser:
+    with Camoucat(**launch_kwargs()) as browser:
         page = browser.new_page()
         try:
             page.goto(catcher.url, timeout=TIMEOUT_S * 1000)

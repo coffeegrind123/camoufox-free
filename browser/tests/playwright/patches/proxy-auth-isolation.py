@@ -17,7 +17,7 @@ The proxy here is in-process and answers plain-HTTP requests itself, echoing the
 username it was sent, so no network access is needed.
 
 Run against a specific build:
-    python browser/tests/playwright/patches/proxy-auth-isolation.py --binary /path/to/camoufox-bin
+    python browser/tests/playwright/patches/proxy-auth-isolation.py --binary /path/to/camoucat-bin
 (or CAMOUFOX_EXECUTABLE_PATH, or the in-tree build; see helpers.resolve_binary.)
 
 What PASS means:
@@ -40,8 +40,8 @@ from typing import Dict, List, Tuple
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import resolve_binary  # noqa: E402
 
-from camoufox.addons import DefaultAddons  # noqa: E402
-from camoufox.async_api import AsyncCamoufox, AsyncNewContext  # noqa: E402
+from camoucat.addons import DefaultAddons  # noqa: E402
+from camoucat.async_api import AsyncCamoucat, AsyncNewContext  # noqa: E402
 from playwright.async_api import TimeoutError as PlaywrightTimeoutError  # noqa: E402
 
 CONTEXTS = 6
@@ -131,7 +131,7 @@ async def _run() -> bool:
     try:
         # Without uBlock Origin. Its blocking webRequest listener holds pages
         # opened while it starts; that delay is unrelated to proxy auth.
-        async with AsyncCamoufox(
+        async with AsyncCamoucat(
             headless=True,
             executable_path=str(resolve_binary()),
             exclude_addons=[DefaultAddons.UBO],

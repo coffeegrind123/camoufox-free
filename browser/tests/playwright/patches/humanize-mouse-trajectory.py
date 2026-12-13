@@ -29,10 +29,10 @@ recording paused (Cursory replays recorded hands, hesitations included), and
 never less than a frame, which only the generator's own clock gives.
 
 Run against a specific build:
-    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoufox-bin python browser/tests/playwright/patches/humanize-mouse-trajectory.py
+    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoucat-bin python browser/tests/playwright/patches/humanize-mouse-trajectory.py
 (without the env var it uses the camoufox-managed browser download.)
 Against an unpackaged objdir build, run `make -C browser stage-fonts` first: these launch
-through AsyncCamoufox, which sets FONTCONFIG_FILE, and a build with no bundled
+through AsyncCamoucat, which sets FONTCONFIG_FILE, and a build with no bundled
 fonts fails startup in a way that surfaces as a confusing TargetClosedError.
 
 Both cursor generators are checked: Cursory (the default) and mousecrack
@@ -61,7 +61,7 @@ import bisect
 import statistics
 import sys
 
-from camoufox.async_api import AsyncCamoufox
+from camoucat.async_api import AsyncCamoucat
 from helpers import launch_kwargs
 
 # The far corner of the move, clamped to the viewport the identity happened to
@@ -128,7 +128,7 @@ def _launch_kwargs(humanize, engine=None, prefs=None):
 
 
 async def _collect_moves(humanize, engine=None):
-    async with AsyncCamoufox(**_launch_kwargs(humanize, engine)) as browser:
+    async with AsyncCamoucat(**_launch_kwargs(humanize, engine)) as browser:
         page = await browser.new_page()
         await page.set_content(BODY)
         await page.evaluate(RECORDER)
@@ -144,7 +144,7 @@ async def _collect_moves(humanize, engine=None):
 
 async def _first_move_start(engine):
     """The first two mousemoves a fresh page sees, and the viewport they were in."""
-    async with AsyncCamoufox(**_launch_kwargs(True, engine)) as browser:
+    async with AsyncCamoucat(**_launch_kwargs(True, engine)) as browser:
         page = await browser.new_page()
         await page.set_content(BODY)
         await page.evaluate(RECORDER)
@@ -195,7 +195,7 @@ EDGE_PREFS = ({}, {"ui.textScaleFactor": 105})
 async def _edge_sweeps(engine, prefs):
     """Events of humanized moves back and forth just inside the top edge, then
     the left one, and the viewport's size."""
-    async with AsyncCamoufox(**_launch_kwargs(True, engine, prefs)) as browser:
+    async with AsyncCamoucat(**_launch_kwargs(True, engine, prefs)) as browser:
         page = await browser.new_page()
         await page.set_content(BODY)
         await page.evaluate(EDGE_RECORDER)
@@ -217,7 +217,7 @@ OUTSIDE_PAST_PX = 60
 async def _moves_to_outside(engine):
     """Events of humanized moves from rest inside the page to a point outside
     it, one gesture each, and the viewport's size."""
-    async with AsyncCamoufox(**_launch_kwargs(True, engine)) as browser:
+    async with AsyncCamoucat(**_launch_kwargs(True, engine)) as browser:
         page = await browser.new_page()
         await page.set_content(BODY)
         viewport = await page.evaluate("({w: innerWidth, h: innerHeight})")
@@ -275,7 +275,7 @@ def _unannounced_moves(events):
 
 
 async def _humanized_click_hits_target(engine):
-    async with AsyncCamoufox(**_launch_kwargs(True, engine)) as browser:
+    async with AsyncCamoucat(**_launch_kwargs(True, engine)) as browser:
         page = await browser.new_page()
         await page.set_content(
             '<button id="b" style="position:absolute;left:600px;top:400px">go</button>'

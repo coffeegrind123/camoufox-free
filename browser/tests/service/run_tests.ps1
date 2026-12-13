@@ -91,18 +91,18 @@ if (-not (Test-Path $VenvDir)) {
 # --- Install the driver ---
 # This fork's driver is coffeegrind123/camoucore, which publishes no packages:
 # by default this repository's wrapper is installed, which pins it by commit
-# (PyPI's camoufox and camoucore are upstream's). CAMOUFOX_DRIVER picks another
-# one: a version ("camoufox==0.6.0", upstream's) or a camoucore checkout
-# ("<camoucore>\python\camoucore").
-Write-Host "==> Installing the camoufox driver ($Driver)..."
-try { & $PipExe uninstall -y camoufox cloverlabs-camoufox 2>&1 | Out-Null } catch {}
+# (PyPI's camoucat and camoucore are upstream's). CAMOUFOX_DRIVER picks another
+# one: a version ("camoucat==0.6.0", upstream's) or a camoucore checkout
+# ("<camoucore>\python").
+Write-Host "==> Installing the camoucat driver ($Driver)..."
+try { & $PipExe uninstall -y camoucat camoufox cloverlabs-camoufox 2>&1 | Out-Null } catch {}
 & $PipExe install -q --force-reinstall $Driver
 
 # --- Locate locally compiled Windows binary ---
-# Build output: ../../camoufox-*/obj-*-windows-msvc/dist/bin/camoufox.exe
+# Build output: ../../camoufox-*/obj-*-windows-msvc/dist/bin/camoucat.exe
 $LocalBin = $null
 if ($Binary -ne "fetched") {
-    $GlobPattern = [IO.Path]::Combine($ScriptDir, "..", "..", "camoufox-*", "obj-*-windows-msvc", "dist", "bin", "camoufox.exe")
+    $GlobPattern = [IO.Path]::Combine($ScriptDir, "..", "..", "camoufox-*", "obj-*-windows-msvc", "dist", "bin", "camoucat.exe")
     $Candidates  = Get-ChildItem $GlobPattern -ErrorAction SilentlyContinue |
                    Sort-Object LastWriteTime -Descending
     if ($Candidates) {
@@ -151,9 +151,9 @@ if ($Binary -ne "local") {
     Write-Host ("=" * 60)
 
     Write-Host "==> Setting browser version: $BrowserVersion"
-    & $PythonExe -m camoufox set $BrowserVersion
+    & $PythonExe -m camoucat set $BrowserVersion
     Write-Host "==> Fetching browser..."
-    & $PythonExe -m camoufox fetch
+    & $PythonExe -m camoucat fetch
 
     $Phase2Args = [System.Collections.Generic.List[string]]::new()
     $Phase2Args.Add([IO.Path]::Combine($ScriptDir, "run_tests.py"))

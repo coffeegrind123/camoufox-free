@@ -37,9 +37,9 @@ addEventListener('resize', () => window.__sizes.push([innerWidth, innerHeight]))
 
 
 def probe(binary, scale, window):
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
-    with Camoufox(executable_path=str(binary), headless=True, os="windows", window=window,
+    with Camoucat(executable_path=str(binary), headless=True, os="windows", window=window,
                   config={"window.devicePixelRatio": scale}, i_know_what_im_doing=True) as browser:
         page = browser.new_page()
         page.add_init_script(RECORDER)

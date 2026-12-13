@@ -187,9 +187,9 @@ HTML = """<!doctype html><p>x</p><script>
 
 
 def measure(pref: int) -> dict:
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
-    with Camoufox(**launch_kwargs(os="linux", firefox_user_prefs={"general.cpu_identity": pref})) as browser:
+    with Camoucat(**launch_kwargs(os="linux", firefox_user_prefs={"general.cpu_identity": pref})) as browser:
         page = browser.new_page()
         # WebCodecs needs a secure context; about:blank is not one.
         page.route(PAGE, lambda route: route.fulfill(body=HTML, content_type="text/html"))

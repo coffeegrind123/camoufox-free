@@ -43,8 +43,8 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 
 
 def main():
-    from camoufox.sync_api import Camoufox, NewContext  # noqa: F401
-    from camoufox.fingerprints import generate_context_fingerprint
+    from camoucat.sync_api import Camoucat, NewContext  # noqa: F401
+    from camoucat.fingerprints import generate_context_fingerprint
 
     site = tempfile.mkdtemp()
     Path(site, "p.html").write_text("<!doctype html><meta charset=utf-8><body>x</body>")
@@ -59,8 +59,8 @@ def main():
     fp_b = generate_context_fingerprint(os="windows", timezone="Asia/Tokyo", config_overrides={"fonts": fonts + [PROBE]})
 
     out = {"ok": True}
-    exe = os.path.join(sys.argv[1], "camoufox-bin")
-    with Camoufox(os="windows", fonts=fonts + [PROBE], headless=False, executable_path=exe) as browser:
+    exe = os.path.join(sys.argv[1], "camoucat-bin")
+    with Camoucat(os="windows", fonts=fonts + [PROBE], headless=False, executable_path=exe) as browser:
         ctx_b = browser.new_context(**fp_b["context_options"])
         ctx_b.add_init_script(fp_b["init_script"])
         pb = ctx_b.new_page()

@@ -1,7 +1,7 @@
 # camoufox-free
 
-A fork of [Camoufox](https://github.com/daijro/camoufox), the Firefox build
-that spoofs device fingerprints in C++. For what Camoufox is, its features and
+A fork of [Camoucat](https://github.com/daijro/camoufox), the Firefox build
+that spoofs device fingerprints in C++. For what Camoucat is, its features and
 how to build it, read [upstream's README](https://github.com/daijro/camoufox#readme).
 
 This fork follows upstream `main` and pins Firefox `159.0.1` / Camoufox `beta.35`
@@ -28,12 +28,12 @@ appropriate.
   is the record of the launcher side: launch options and defaults, fingerprint
   data, downloads, proxies, humanize and the CLI. Items below
   that also changed the launcher keep their browser half here.
-- **The wrapper installs this fork's camoucore, by commit.** The `camoufox`
+- **The wrapper installs this fork's camoucore, by commit.** The `camoucat`
   wrapper at the repository root pins camoucore by git URL at one
   coffeegrind123/camoucore commit, never upstream's PyPI release, which ships
   telemetry and none of this fork's launcher changes. This fork's camoucore
   removed the telemetry (the wrapper drops its alias), upstream's MCP server
-  with its SDK (so `camoufox mcp` is gone), and the Camouwolf (Chromium)
+  with its SDK (so `camoucat mcp` is gone), and the Camouwolf (Chromium)
   launcher, which this fork does not maintain. `ci/driver-ref` names
   the same commit permanently, so CI tests the driver users install, and
   `python3 -m ci.release driver` and `ci/check_wrapper.py` fail when the two
@@ -45,10 +45,12 @@ appropriate.
   silent.** Upstream moved the CI both browser repositories share into
   camoucore's `browser-ci/` (#1186); `ci/_bootstrap.py` fetches it from
   coffeegrind123/camoucore at `ci/browser-ci-ref`, where it checks this
-  fork's wrapper rules. camoucore 0.8.0 renames the launcher Camoucat; the
-  `camoufox` wrapper stays the one this fork's users install, with its own
-  pins, and importing or running it warns of no rename.
-  ([e223990](https://github.com/coffeegrind123/camoufox-free/commit/e223990bd7a240e4327d3eeeab951361bb19c268), [4fe6b8b](https://github.com/coffeegrind123/camoufox-free/commit/4fe6b8bd5a6a7dbf66f6fcdad08b4ffb532f5e47))
+  fork's wrapper rules. Upstream renamed the launcher (camoucore 0.8.0) and
+  the browser (#1196) Camoucat, and this fork follows: the wrapper is
+  `camoucat`, the binary `camoucat-bin`, the zip `camoucat-*.zip`. The old
+  `camoufox` name still imports and runs the same launcher, and warns of no
+  rename.
+  ([e223990](https://github.com/coffeegrind123/camoufox-free/commit/e223990bd7a240e4327d3eeeab951361bb19c268), [4fe6b8b](https://github.com/coffeegrind123/camoufox-free/commit/4fe6b8bd5a6a7dbf66f6fcdad08b4ffb532f5e47), [243a0fe](https://github.com/coffeegrind123/camoufox-free/commit/243a0fea6942f9c363e3f6ed5cbda1813f3f0a32), [0fa1d08](https://github.com/coffeegrind123/camoufox-free/commit/0fa1d08d93e14a71236e198c70e3c69a664abc34))
 
 ### Offered upstream, still open
 
@@ -595,25 +597,27 @@ Each [release](https://github.com/coffeegrind123/camoufox-free/releases) is one
 Linux x86_64 browser zip. There is no separate checksum asset; GitHub exposes
 the zip's SHA-256 in the release asset's `digest` field. Install the launcher
 from the commit the release tag points at, so the two agree about config
-properties. It is the `camoufox` wrapper at the repository root, which brings
-the coffeegrind123/camoucore commit it pins; PyPI's `camoufox` and
-`camoucore` are upstream's, and this fork publishes neither:
+properties. It is the `camoucat` wrapper at the repository root, which brings
+the coffeegrind123/camoucore commit it pins; PyPI's `camoucat`, `camoufox` and
+`camoucore` are upstream's, and this fork publishes none of them:
 
 ```bash
-pip install --force-reinstall "camoufox[geoip] @ git+https://github.com/coffeegrind123/camoufox-free.git@<release commit>"
+pip install --force-reinstall "camoucat[geoip] @ git+https://github.com/coffeegrind123/camoufox-free.git@<release commit>"
 ```
 
-Releases up to `cg.19` predate the wrapper: install their launcher with
-`#subdirectory=python` appended. Every commit reports the same package
+Releases up to `cg.21` predate the rename: their zip holds `camoufox-bin` and
+their wrapper is `camoufox` (`"camoufox[geoip] @ git+..."`, imported as
+`camoufox`). Releases up to `cg.19` predate the wrapper: install their launcher
+with `#subdirectory=python` appended. Every commit reports the same package
 version, hence `--force-reinstall`. There is no npm package: the npm wrapper in
 `npm/` is not served outside CI.
 Unpack the zip, check its sha256 against the release's `digest`, and point the
 launcher at it:
 
 ```python
-from camoufox.sync_api import Camoufox
+from camoucat.sync_api import Camoucat
 
-with Camoufox(executable_path="/opt/camoufox/camoufox-bin") as browser:
+with Camoucat(executable_path="/opt/camoucat/camoucat-bin") as browser:
     page = browser.new_page()
     page.goto("https://example.com")
 ```
@@ -625,15 +629,15 @@ install it ahead of time, for example while building an image:
 python -c "from camoucore.fpgen_model import ensure_fpgen_model; ensure_fpgen_model()"
 ```
 
-`camoufox fetch` first consults a non-empty browser pin. This repository and
-its source installs have an empty `browser-pin.json`, so bare `camoufox fetch`
+`camoucat fetch` first consults a non-empty browser pin. This repository and
+its source installs have an empty `browser-pin.json`, so bare `camoucat fetch`
 falls back to the default source in the driver's
-[`repos.yml`](https://github.com/coffeegrind123/camoucore/blob/main/python/camoufox/src/repos.yml),
+[`repos.yml`](https://github.com/coffeegrind123/camoucore/blob/main/python/camoucat/src/repos.yml),
 which this fork's camoucore sets to `CamoufoxFree`. A stamped pin names its
 fork tag. The source is also available explicitly:
 
 ```bash
-camoufox fetch camoufoxfree/159.0.1-beta.35-cg.21
+camoucat fetch camoufoxfree/159.0.1-beta.35-cg.21
 ```
 
 The release zip can still be installed manually and passed through
@@ -646,5 +650,5 @@ The release zip can still be installed manually and passed through
 | The browser (`browser/`) | [MPL-2.0](LICENSE) |
 | Vendored Cursory trajectories | LGPLv3-or-later ([`NOTICE`](browser/additions/juggler/input/cursory/NOTICE)) |
 | mousecrack's model and its port | MIT (`browser/additions/juggler/input/mousecrack/LICENSE`) |
-| The `camoufox` release wrapper (`pyproject.toml`, `camoufox/`, `camoufox_pin/`, `npm/`) | MIT ([`camoufox/LICENSE`](camoufox/LICENSE)) |
+| The `camoucat` release wrapper (`pyproject.toml`, `camoucat/`, `camoucat_pin/`, `npm/`) | MIT ([`camoucat/LICENSE`](camoucat/LICENSE)) |
 | The Python and TypeScript launchers | MIT, in [coffeegrind123/camoucore](https://github.com/coffeegrind123/camoucore) |

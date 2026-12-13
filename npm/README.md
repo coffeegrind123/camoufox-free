@@ -1,23 +1,27 @@
-# camoufox
+# camoucat
 
-The Node.js launcher for [Camoufox](https://camoufox.com), the anti-detect
+The Node.js launcher for [Camoucat](https://camoufox.com), the anti-detect
 Firefox build.
 
 ```sh
-npm install camoufox playwright-core
-npx camoufox fetch
+npm install camoucat playwright-core
+npx camoucat fetch
 ```
 
 ```js
-import { Camoufox } from "camoufox";
+import { Camoucat } from "camoucat";
 ```
 
-This package is the `camoucore/camoufox` launcher from
+This package is the `camoucore/camoucat` launcher from
 [camoucore](https://github.com/coffeegrind123/camoucore) under its own name, at
 one exact camoucore version, plus the browser release it was tested with
-(`camoufox/camoufox_pin/browser-pin.json`).
+(`camoucat/camoucat_pin/browser-pin.json`).
 
-- Usage and launch options: [camoucore's camoufox docs](https://github.com/coffeegrind123/camoucore/blob/main/typescript/camoufox/docs/README.md)
+Camoucat was called Camoufox. `python3 -m ci.release alias --name camoufox`
+writes a `camoufox` package that depends on this one at the same version and
+exports the same launcher.
+
+- Usage and launch options: [camoucore's camoucat docs](https://github.com/coffeegrind123/camoucore/blob/main/typescript/camoucat/docs/README.md)
 - The browser: [coffeegrind123/camoufox-free](https://github.com/coffeegrind123/camoufox-free)
 
 coffeegrind123/camoufox-free does not serve this npm wrapper outside its CI:

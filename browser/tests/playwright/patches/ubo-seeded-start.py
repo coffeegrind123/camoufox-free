@@ -145,8 +145,8 @@ def verdicts(name: str, got: dict) -> list:
 
 
 def main() -> int:
-    from camoufox.addons import DefaultAddons, get_addon_path
-    from camoufox.sync_api import Camoufox
+    from camoucat.addons import DefaultAddons, get_addon_path
+    from camoucat.sync_api import Camoucat
 
     binary = resolve_binary()
     seed = Path(get_addon_path(DefaultAddons.UBO.name, binary), "camoufox-seed", "index.json")
@@ -165,10 +165,10 @@ def main() -> int:
     results = {}
     try:
         started = time.monotonic()
-        with Camoufox(**kwargs) as context:
+        with Camoucat(**kwargs) as context:
             results["fresh"] = observe(context, url, reports)
             time.sleep(max(0.0, KEEP_OPEN_S - (time.monotonic() - started)))
-        with Camoufox(**kwargs) as context:
+        with Camoucat(**kwargs) as context:
             results["kept"] = observe(context, url, reports)
     finally:
         proxy.close()

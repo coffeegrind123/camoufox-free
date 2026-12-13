@@ -84,9 +84,9 @@ def spoken_uris(logdir: Path) -> dict:
 
 
 def main() -> int:
-    from camoufox import sync_api
-    from camoufox.fingerprints import _generate_random_voice_subset, voice_pool
-    from camoufox.sync_api import Camoufox, NewContext
+    from camoucat import sync_api
+    from camoucat.fingerprints import _generate_random_voice_subset, voice_pool
+    from camoucat.sync_api import Camoucat, NewContext
 
     launch_voices = _generate_random_voice_subset("windows", "en-US", seed=1)
     launch_names = [[v["name"], v["lang"]] for v in launch_voices]
@@ -117,7 +117,7 @@ def main() -> int:
     try:
         common = dict(os="windows", canvas_noise=True, locale="en-US", env=env,
                       i_know_what_im_doing=True)
-        with Camoufox(**launch_kwargs(**common, config={"voices": launch_voices})) as browser:
+        with Camoucat(**launch_kwargs(**common, config={"voices": launch_voices})) as browser:
             launch_page = browser.new_page()
             german_page = NewContext(browser, os="windows", locale="de-DE").new_page()
             plain_page = browser.new_context().new_page()
@@ -133,7 +133,7 @@ def main() -> int:
                 "german-de": german_page.evaluate(SPEAK, dict(text="german-de", lang="de-DE", forced=False)),
             }
 
-        with Camoufox(**launch_kwargs(**common, config={"voices": []})) as browser:
+        with Camoucat(**launch_kwargs(**common, config={"voices": []})) as browser:
             empty_page = browser.new_page()
             seen["launch with no voices"] = empty_page.evaluate(VOICES)
             spoke["empty"] = empty_page.evaluate(SPEAK, dict(text="empty", lang="de-DE", forced=False))

@@ -62,7 +62,7 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 def main() -> int:
     # The launcher's data ships in camoucore (launcher_files); `camoufox` is
     # only the release wrapper's alias.
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     binary = resolve_binary()
     reference = json.loads((ASSETS / "font-fallback-windows.json").read_text(encoding="utf-8"))
@@ -72,7 +72,7 @@ def main() -> int:
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{srv.server_address[1]}/fb.html"
     try:
-        with Camoufox(os="windows", headless=True, executable_path=str(binary),
+        with Camoucat(os="windows", headless=True, executable_path=str(binary),
                       config={"fonts": json.loads((launcher_files() / "fonts.json")
                                                   .read_text(encoding="utf-8"))["win"]},
                       firefox_user_prefs={"layout.css.devPixelsPerPx": "1"},

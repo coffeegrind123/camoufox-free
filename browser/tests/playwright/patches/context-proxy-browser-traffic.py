@@ -42,9 +42,9 @@ CREDENTIALS = ("camoufox", "secret")
 
 
 def launch():
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
-    return Camoufox(
+    return Camoucat(
         headless=True,
         os="linux",
         executable_path=str(resolve_binary()),

@@ -52,9 +52,9 @@ NOTCH_PX = 120
 
 
 def probe(binary, os, turns):
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
-    with Camoufox(executable_path=str(binary), headless=False, os=os, window=(1280, 900)) as browser:
+    with Camoucat(executable_path=str(binary), headless=False, os=os, window=(1280, 900)) as browser:
         page = browser.new_page()
         page.set_content(PAGE)
         page.mouse.move(190, 140)
@@ -70,9 +70,9 @@ def probe(binary, os, turns):
 
 async def contended_wheel(binary):
     """Click in one context while another scrolls. The stamps are the wheel's."""
-    from camoufox.async_api import AsyncCamoufox
+    from camoucat.async_api import AsyncCamoucat
 
-    async with AsyncCamoufox(executable_path=str(binary), headless=False, os="linux", window=(1280, 900)) as browser:
+    async with AsyncCamoucat(executable_path=str(binary), headless=False, os="linux", window=(1280, 900)) as browser:
         pages = []
         for _ in range(2):
             page = await (await browser.new_context()).new_page()

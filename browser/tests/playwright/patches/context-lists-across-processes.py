@@ -93,7 +93,7 @@ def context_origins(logdir: Path, port: int):
 
 
 async def main() -> int:
-    from camoufox.async_api import AsyncCamoufox
+    from camoucat.async_api import AsyncCamoucat
 
     candidates = sorted(set(json.loads((CAMOUFOX / "fonts.json").read_text())["win"]))
     root = Path(__file__).resolve().parent / "assets"
@@ -111,7 +111,7 @@ async def main() -> int:
 
     try:
         # The launch level allows every candidate; the context narrows both lists.
-        async with AsyncCamoufox(headless=True, os="windows", config={"fonts": candidates},
+        async with AsyncCamoucat(headless=True, os="windows", config={"fonts": candidates},
                                  i_know_what_im_doing=True,
                                  executable_path=str(resolve_binary())) as browser:
             launch_page = await browser.new_page()

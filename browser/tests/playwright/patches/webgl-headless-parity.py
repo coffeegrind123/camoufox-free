@@ -34,7 +34,7 @@ also probes a virtual display and compares the two key for key; where it is
 not, that half is skipped and says so.
 
 Run against a specific build:
-    python browser/tests/playwright/patches/webgl-headless-parity.py --binary /path/to/camoufox-bin
+    python browser/tests/playwright/patches/webgl-headless-parity.py --binary /path/to/camoucat-bin
 (or CAMOUFOX_EXECUTABLE_PATH, or the in-tree build; see helpers.resolve_binary.)
 
 What PASS means:
@@ -69,8 +69,8 @@ from typing import Any, Dict
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import resolve_binary  # noqa: E402
 
-from camoufox.async_api import AsyncCamoufox  # noqa: E402
-from camoufox.webgl import recorded_devices, webgl_for_gpu  # noqa: E402
+from camoucat.async_api import AsyncCamoucat  # noqa: E402
+from camoucat.webgl import recorded_devices, webgl_for_gpu  # noqa: E402
 
 # Pinned rather than sampled at random, so a failure names one GPU and is
 # reproducible. fpgen records exactly one Firefox-on-Linux device behind this
@@ -224,7 +224,7 @@ def _check(results: Dict[str, Any], label: str, got: Any, expected: Any) -> None
 
 
 async def _probe(headless: Any) -> Dict[str, Any]:
-    async with AsyncCamoufox(**_launch_kwargs(headless)) as browser:
+    async with AsyncCamoucat(**_launch_kwargs(headless)) as browser:
         page = await browser.new_page()
         await page.goto("data:text/html,<html><body>probe</body></html>")
         await page.evaluate(

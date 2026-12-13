@@ -93,12 +93,12 @@ def in_place_failures(os_name, presses):
 
 
 def probe(binary, os_name, scale=None, window=None):
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     pinned = {}
     if scale:
         pinned = {"config": {"window.devicePixelRatio": scale}, "window": window}
-    with Camoufox(executable_path=str(binary), headless=False, os=os_name, i_know_what_im_doing=True,
+    with Camoucat(executable_path=str(binary), headless=False, os=os_name, i_know_what_im_doing=True,
                   **pinned) as browser:
         page = browser.new_page()
         page.set_content(PAGE)

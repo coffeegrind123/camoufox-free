@@ -128,10 +128,10 @@ EXPECTED_WINDOWS = {
 
 
 def evaluate(js: str, **identity) -> dict:
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     kwargs = launch_kwargs(main_world_eval=True, i_know_what_im_doing=True, **identity)
-    with Camoufox(**kwargs) as browser:
+    with Camoucat(**kwargs) as browser:
         page = browser.new_page()
         page.goto("about:blank")
         return json.loads(page.evaluate(f"mw:({js.strip()})()"))

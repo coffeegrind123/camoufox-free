@@ -402,7 +402,7 @@ def package(tmp_path, manifest_name, version="1.76.0"):
     path = tmp_path / "camoufox.zip"
     with zipfile.ZipFile(path, "w") as z:
         z.writestr(manifest_name, json.dumps({"version": version}))
-        z.writestr("camoufox-bin", "")
+        z.writestr("camoucat-bin", "")
     return path
 
 
@@ -414,7 +414,7 @@ def seed_dir(tmp_path):
 
 
 @pytest.mark.parametrize("manifest", ["addons/UBO/manifest.json",
-                                      "Camoufox.app/Contents/Resources/addons/UBO/manifest.json"])
+                                      "Camoucat.app/Contents/Resources/addons/UBO/manifest.json"])
 def test_a_release_carries_the_seed_beside_its_ubo(tmp_path, manifest, monkeypatch):
     monkeypatch.syspath_prepend(str(BROWSER_ROOT / "scripts"))
     spec = importlib.util.spec_from_file_location("camoufox_package", BROWSER_ROOT / "scripts" / "package.py")
@@ -465,4 +465,4 @@ def test_every_browser_ci_tests_or_ships_carries_the_seed():
         "the guards check the zip after the seed went in"
     assert "ubo-lists-frozen.py --binary" in run
     seed_sh = (BROWSER_ROOT / "scripts" / "seed-ubo.sh").read_text(encoding="utf-8")
-    assert 'fetch-ubo.py seed "$bin_dir/camoufox-bin"' in seed_sh
+    assert 'fetch-ubo.py seed "$bin_dir/camoucat-bin"' in seed_sh

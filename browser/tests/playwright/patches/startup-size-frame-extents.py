@@ -95,7 +95,7 @@ class X11:
 
 
 def probe() -> tuple:
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     with hidden_display(screen="1400x900"):
         x11 = X11()
@@ -104,7 +104,7 @@ def probe() -> tuple:
         # one could reach the page. A Windows identity on this host reports
         # Windows' frame around the content area (window-sizing-claimed-os.py),
         # which a window manager's frame does not change.
-        with Camoufox(**launch_kwargs(headless=False, os="linux", config=OUTER,
+        with Camoucat(**launch_kwargs(headless=False, os="linux", config=OUTER,
                                       i_know_what_im_doing=True)) as browser:
             page = browser.new_page()
             started = time.monotonic()
