@@ -1,6 +1,6 @@
 """This launcher, from camoucore, under its own name.
 
-The launcher lives in https://github.com/CamouBrowser/camoucore; this package
+The launcher lives in https://github.com/coffeegrind123/camoucore; this package
 carries none of its code. `import <name>` is camoucore.<name>, and every
 `<name>.<module>` is camoucore.<name>.<module>, the same module object, so a
 module camoucore adds needs nothing here. The file is camoucore's
