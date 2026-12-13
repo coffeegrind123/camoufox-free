@@ -50,7 +50,7 @@ appropriate.
   `camoucat`, the binary `camoucat-bin`, the zip `camoucat-*.zip`. The old
   `camoufox` name still imports and runs the same launcher, and warns of no
   rename.
-  ([e223990](https://github.com/coffeegrind123/camoufox-free/commit/e223990bd7a240e4327d3eeeab951361bb19c268), [4fe6b8b](https://github.com/coffeegrind123/camoufox-free/commit/4fe6b8bd5a6a7dbf66f6fcdad08b4ffb532f5e47))
+  ([e223990](https://github.com/coffeegrind123/camoufox-free/commit/e223990bd7a240e4327d3eeeab951361bb19c268), [4fe6b8b](https://github.com/coffeegrind123/camoufox-free/commit/4fe6b8bd5a6a7dbf66f6fcdad08b4ffb532f5e47), [243a0fe](https://github.com/coffeegrind123/camoufox-free/commit/243a0fea6942f9c363e3f6ed5cbda1813f3f0a32), [0fa1d08](https://github.com/coffeegrind123/camoufox-free/commit/0fa1d08d93e14a71236e198c70e3c69a664abc34))
 
 ### Offered upstream, still open
 
