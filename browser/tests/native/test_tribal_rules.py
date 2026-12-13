@@ -16,6 +16,7 @@ build.
 
 from __future__ import annotations
 
+import contextlib
 import importlib
 import importlib.util
 import inspect
@@ -34,10 +35,22 @@ BROWSER = REPO_ROOT / "browser"
 # camoucore.camoufox (the release camoucore, or the camoucore source
 # ci/driver-ref selects); the `camoufox` package is only the wrapper's stubs.
 # Its TypeScript twin is held to the same rules by camoucore's own tests.
-# camoucore.camoufox is found as itself, not as camoucore's folder plus
-# camoufox/: an editable install of a camoucore checkout maps it from
-# python/camoufox/src.
-_SPEC = importlib.util.find_spec("camoucore.camoufox") if importlib.util.find_spec("camoucore") else None
+# The launcher is found as itself, not as camoucore's folder plus its name:
+# an editable install of a camoucore checkout maps it from python/<name>/src.
+# Its name is camoucat since camoucore 0.8.0 (camoucore.camoufox is then an
+# alias folder holding no code) and camoufox before; its own folder holds
+# its repos.yml.
+def _launcher_spec():
+    if importlib.util.find_spec("camoucore") is None:
+        return None
+    for name in ("camoucat", "camoufox"):
+        spec = importlib.util.find_spec(f"camoucore.{name}")
+        if spec and (Path(next(iter(spec.submodule_search_locations))) / "repos.yml").is_file():
+            return spec
+    return None
+
+
+_SPEC = _launcher_spec()
 PACKAGE = Path(next(iter(_SPEC.submodule_search_locations))) if _SPEC else None
 # Since camoucore 0.7 the code the launchers share lives in camoucore.launcher;
 # camoucore.camoufox binds it, so a rule about that code reads both.
@@ -115,7 +128,10 @@ def test_the_screen_size_override_still_exists():
 
     from camoufox.product import PRODUCT
 
-    assert PRODUCT.env_var(virtdisplay.SCREEN_KEY) == "CAMOUFOX_VIRTUAL_DISPLAY_SIZE", explain(
+    # CAMOUCAT_ since the launcher is Camoucat (camoucore 0.8.0), and the old
+    # CAMOUFOX_ name is still read when that is unset.
+    assert PRODUCT.env_var(virtdisplay.SCREEN_KEY) in (
+        "CAMOUFOX_VIRTUAL_DISPLAY_SIZE", "CAMOUCAT_VIRTUAL_DISPLAY_SIZE"), explain(
         "virtual-display-size-override-exists"
     )
 
@@ -146,7 +162,8 @@ def test_composite_extension_is_off_by_default():
 
     from camoufox.product import PRODUCT
 
-    assert PRODUCT.env_var(virtdisplay.COMPOSITE_KEY) == "CAMOUFOX_VIRTUAL_DISPLAY_COMPOSITE", explain(
+    assert PRODUCT.env_var(virtdisplay.COMPOSITE_KEY) in (
+        "CAMOUFOX_VIRTUAL_DISPLAY_COMPOSITE", "CAMOUCAT_VIRTUAL_DISPLAY_COMPOSITE"), explain(
         "composite-extension-off"
     )
     args = [str(a) for a in virtdisplay.VirtualDisplay(PRODUCT).xvfb_args]
@@ -303,11 +320,12 @@ def test_kill_sigkills_reaps_and_unlinks():
 def _gpu_display(monkeypatch, tmp_path):
     """A GPU display whose config is installed, run as an unprivileged user."""
     from camoucore.launcher import gpudisplay as shared
+
     from camoufox import gpudisplay
 
+    # The display's code is camoucore's (camoucore.launcher.gpudisplay), so the
+    # host is patched there; camoufox binds its config and messages to it.
     gpu = gpudisplay.GpuDevice("0000:01:00.0", "/dev/dri/renderD129", None, "0x10de", "0x2c02", "nvidia")
-    # The display's code is camoucore's shared launcher module, so its lookups
-    # are patched there.
     monkeypatch.setattr(shared, "which", lambda name: f"/usr/bin/{name}")
     monkeypatch.setattr(shared, "SYSTEM_CONFIG_DIR", tmp_path)
     monkeypatch.setattr(shared.os, "geteuid", lambda: 1000)
@@ -352,7 +370,7 @@ def test_the_gpu_display_shares_the_vt(monkeypatch, tmp_path):
 
 
 def test_the_gpu_display_terminates_with_its_last_client(monkeypatch, tmp_path):
-    from camoufox import gpudisplay
+    from camoucore.launcher import gpudisplay
 
     argv = _gpu_display(monkeypatch, tmp_path)._command()
     assert "-terminate" in argv and "-noreset" not in argv, (
@@ -398,12 +416,9 @@ def _dependency_files(root=REPO_ROOT):
     for pattern in ("**/requirements*.txt", "**/pyproject.toml", "**/setup.cfg"):
         for path in root.glob(pattern):
             parts = set(path.relative_to(root).parts)
-            if "node_modules" in parts or ".venv" in parts or "venv" in parts or ".claude" in parts:
-                continue
-            # CI's work directory: its fetched checkouts (the camoucore that
-            # ci/driver-ref names, whose own pyproject maps camoucore.camoufox
-            # to a source folder) are not this repository's dependencies.
-            if ".ci-work" in parts:
+            # .ci-work holds CI's own checkouts, such as the camoucore that
+            # ci/driver-ref names, whose metadata is camoucore's, not ours.
+            if parts & {"node_modules", ".venv", "venv", ".claude", ".ci-work"}:
                 continue
             # Skip the generated Firefox tree and any fetched upstream checkout.
             if any(p.startswith("camoufox-1") or p.startswith("playwright-python-") for p in path.parts):
@@ -483,13 +498,19 @@ def test_no_third_party_camoufox_distribution_is_installed():
 # ---------------------------------------------------------------------------
 
 
+def _launcher_source(module_name):
+    """The launcher module's source and that of camoucore's shared base it
+    builds on (camoucore.launcher.<module>), where the session's teardown is."""
+    sources = [inspect.getsource(importlib.import_module(module_name))]
+    shared = f"camoucore.launcher.{module_name.rsplit('.', 1)[1]}"
+    with contextlib.suppress(ModuleNotFoundError):
+        sources.append(inspect.getsource(importlib.import_module(shared)))
+    return "\n".join(sources)
+
+
 @pytest.mark.parametrize("module_name", ["camoufox.async_api", "camoufox.sync_api"])
 def test_launch_failure_tears_down_the_playwright_session(module_name):
-    module = importlib.import_module(module_name)
-    source = inspect.getsource(module)
-    shared = importlib.util.find_spec("camoucore.launcher." + module_name.rsplit(".", 1)[1])
-    if shared is not None:
-        source += inspect.getsource(importlib.import_module(shared.name))
+    source = _launcher_source(module_name)
     assert "__aexit__" in source or "__exit__" in source, module_name
     assert "except BaseException" in source, (
         f"{module_name} no longer catches a failing launch to tear the session down."
@@ -499,8 +520,7 @@ def test_launch_failure_tears_down_the_playwright_session(module_name):
 
 @pytest.mark.parametrize("module_name", ["camoufox.async_api", "camoufox.sync_api"])
 def test_close_failure_still_tears_down(module_name):
-    module = importlib.import_module(module_name)
-    source = inspect.getsource(module)
+    source = _launcher_source(module_name)
     assert "finally:" in source, (
         f"{module_name} no longer guarantees teardown when close() raises -- which is "
         "precisely the path a crashed browser takes." + explain("close-failure-still-tears-down")
@@ -1173,14 +1193,15 @@ def test_fc_activates_only_firefox_own_bundled_fonts():
 
 def test_the_launchers_take_the_smart_actions_page_reads_from_myuri():
     """Rule: humanize-smart-actions-are-myuris."""
+    # The launcher's package and camoucore's shared launcher code, where the
+    # humanize Playwright layer is (camoucore.launcher._humanize_playwright).
+    shared = importlib.util.find_spec("camoucore.launcher")
+    roots = [PACKAGE] + ([Path(next(iter(shared.submodule_search_locations)))] if shared else [])
     launchers = {
-        "python": (PACKAGE, "*.py", "from myuri.page_functions import HIT_TEST_JS"),
+        "python": (roots, "*.py", "from myuri.page_functions import HIT_TEST_JS"),
     }
-    for name, (root, pattern, import_line) in launchers.items():
-        sources = {f.relative_to(root): f.read_text(encoding="utf-8") for f in root.rglob(pattern)}
-        if SHARED is not None:
-            sources.update({Path("launcher") / f.relative_to(SHARED): f.read_text(encoding="utf-8")
-                            for f in SHARED.rglob(pattern)})
+    for name, (dirs, pattern, import_line) in launchers.items():
+        sources = {f: f.read_text(encoding="utf-8") for root in dirs for f in root.rglob(pattern)}
         own = [str(f) for f, text in sources.items() if "elementFromPoint" in text or "elementsFromPoint" in text]
         assert not own, f"{name} hit-tests the page itself in {own}" + explain("humanize-smart-actions-are-myuris")
         assert any(import_line in text and "myuri" in text for text in sources.values()), (

@@ -41,6 +41,15 @@ appropriate.
   subdirectory, so its camoucore pin would resolve upstream's registry package
   outside CI. ([44ace60](https://github.com/coffeegrind123/camoufox-free/commit/44ace603f7d1eb65d08f5bcd40c652318557cd57), [f3f8384](https://github.com/coffeegrind123/camoufox-free/commit/f3f838449e2f6f2d60270bfa87760aa5992a93cb), [384f154](https://github.com/coffeegrind123/camoufox-free/commit/384f154cb65520663f802327fb30c4eda1222c5e))
 
+- **The shared CI comes from this fork's camoucore, and `camoufox` stays
+  silent.** Upstream moved the CI both browser repositories share into
+  camoucore's `browser-ci/` (#1186); `ci/_bootstrap.py` fetches it from
+  coffeegrind123/camoucore at `ci/browser-ci-ref`, where it checks this
+  fork's wrapper rules. camoucore 0.8.0 renames the launcher Camoucat; the
+  `camoufox` wrapper stays the one this fork's users install, with its own
+  pins, and importing or running it warns of no rename.
+  ([e223990](https://github.com/coffeegrind123/camoufox-free/commit/e223990bd7a240e4327d3eeeab951361bb19c268), [4fe6b8b](https://github.com/coffeegrind123/camoufox-free/commit/4fe6b8bd5a6a7dbf66f6fcdad08b4ffb532f5e47))
+
 ### Offered upstream, still open
 
 - **uBlock Origin starts warm on a fresh profile.** Every launch is a fresh

@@ -34,7 +34,7 @@ jobs:
 
       - name: Dependencies
         run: |
-          sudo apt-get update -q
+          bash ci/apt-update.sh -q
           sudo apt-get install -yq --no-install-recommends \
             llvm-15-dev libclang-15-dev zlib1g-dev libzstd-dev libexpat1-dev libdrm-dev \
             libx11-dev libx11-xcb-dev libxext-dev libxfixes-dev libxcb1-dev libxcb-glx0-dev \

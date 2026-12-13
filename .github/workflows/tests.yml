@@ -156,6 +156,15 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - run: pip install -r ci/requirements.txt
+      - name: On main, ci/driver-ref names a commit
+        # Here, in the one job every run starts with, a carried push included,
+        # and before the driver is installed from the ref. A pull request names
+        # the camoucore branch it is paired with; that branch is deleted when
+        # its pull request merges, so main names a commit (ci/README.md, "A
+        # paired change").
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 -m ci.check_driver_ref ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) && '--on-main' || '' }}
       # ci.versions reads the Playwright ceiling the driver declares.
       - uses: ./.github/actions/driver
         with:
@@ -333,6 +342,15 @@ jobs:
       - name: The release wrapper pins one exact driver
         # pyproject.toml and npm/package.json must name the same camoucore.
         run: python3 -m ci.release driver
+      # The wrapper under the launcher's new name, camoucat (ci.release
+      # alias; upstream publishes it, this fork publishes nothing): install
+      # it on the same driver, in a virtualenv of its own, and check it
+      # against camoucore's contract. Before the camoufox
+      # install, so `python3` in the steps below is camoufox's.
+      - uses: ./.github/actions/driver
+        with:
+          wrapper: camoucat
+          extras: ""
       # The settled-decisions tests and ci/tests read the driver's data files
       # and import camoufox.* to assert against it. No browser involved.
       - uses: ./.github/actions/driver
@@ -588,7 +606,7 @@ jobs:
         # in the same source directory land at different depths.
         run: |
           set -euo pipefail
-          command -v zstd >/dev/null 2>&1 || { sudo apt-get update -qq && sudo apt-get install -y zstd; }
+          command -v zstd >/dev/null 2>&1 || { bash ci/apt-update.sh -qq && sudo apt-get install -y zstd; }
           mkdir -p restored
           zstd -d -c camoufox-dist.tar.zst | tar -C restored -xf -
           python3 -m ci.browser_inputs --overlay restored/bin
@@ -822,7 +840,7 @@ jobs:
         # windows-keyboard sends real X11 key events. libegl1: a display-less
         # headless launch probes Mesa through EGL (headless-software-webgl.patch).
         # This image has GLX for Xvfb but not libEGL or the software rasterizer.
-        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends xdotool x11-xkb-utils libegl1 libgles2 libgl1-mesa-dri
+        run: bash ci/apt-update.sh -qq && sudo apt-get install -y --no-install-recommends xdotool x11-xkb-utils libegl1 libgles2 libgl1-mesa-dri
       - if: matrix.leg != 'skiplist'
         run: xvfb-run -a python3 -m ci.run_patch_guards --group "${{ matrix.leg }}" --binary "$CAMOUFOX_BINARY"
       - name: Every skiplist entry is still failing

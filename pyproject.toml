@@ -8,8 +8,8 @@
 # telemetry. This package is that launcher under its own name, laid out as
 # camoucore's RELEASING.md, "The wrapper packages", says:
 #
-#   * camoufox/: `import camoufox` re-exports camoucore.camoufox, and one stub
-#     per public submodule replaces itself with camoucore's, so
+#   * camoufox/: `import camoufox` re-exports camoucore.camoufox, and its
+#     __init__.py resolves every submodule to camoucore's, so
 #     `camoufox.sync_api is camoucore.camoufox.sync_api`;
 #   * an exact pin of the camoucore it was tested with: here a git URL at one
 #     coffeegrind123/camoucore commit, never a registry version, because
@@ -48,12 +48,12 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 dependencies = [
-    "camoucore @ git+https://github.com/coffeegrind123/camoucore@a2485d8474b6ebf4de98f07386cfed8c60e4814f#subdirectory=python",
+    "camoucore @ git+https://github.com/coffeegrind123/camoucore@df7fddafdf39ac421f5f50f3da28d2895dd5a7c7#subdirectory=python",
 ]
 
 [project.optional-dependencies]
 geoip = [
-    "camoucore[geoip] @ git+https://github.com/coffeegrind123/camoucore@a2485d8474b6ebf4de98f07386cfed8c60e4814f#subdirectory=python",
+    "camoucore[geoip] @ git+https://github.com/coffeegrind123/camoucore@df7fddafdf39ac421f5f50f3da28d2895dd5a7c7#subdirectory=python",
 ]
 
 [project.scripts]

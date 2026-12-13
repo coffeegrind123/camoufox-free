@@ -40,9 +40,9 @@ from importlib.resources import files
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from helpers import resolve_binary  # noqa: E402
+from helpers import launcher_files, resolve_binary  # noqa: E402
 
-CAMOUFOX = files("camoucore.camoufox")
+CAMOUFOX = launcher_files()
 
 HOSTS = [f"127.0.0.{n}" for n in range(1, 9)]
 

@@ -57,10 +57,10 @@ publishes no PyPI or npm packages. Driver and launcher changes
 (Python and TypeScript, fingerprints, the CLI) go to
 coffeegrind123/camoucore:
 the static job's `python3 -m ci.check_no_driver` fails a pull request that adds
-`python/`, `typescript/`, a `camoufox/` module that is more than an alias stub,
-or Python or TypeScript outside `browser/`, `ci/` and `.github/`. It also fails
-a test that imports `camoufox.<module>` for a module the wrapper does not alias:
-core modules such as `virtdisplay`, `fpgen_model` and `_warnings` are
+`python/`, `typescript/`, any `camoufox/` module but its `__init__.py` (camoucore's
+`wrapper-init.py`, byte for byte) and `__main__.py`, or Python or TypeScript
+outside `browser/`, `ci/` and `.github/`. It also fails a test that imports
+`camoufox.<module>` for a module camoucore.camoufox does not have: core modules such as `virtdisplay`, `fpgen_model` and `_warnings` are
 `camoucore.<module>`.
 
 What this repository still carries is the `camoufox` package, a **release
@@ -72,7 +72,7 @@ publishes it nowhere, and the Python wrapper is installed from git:
 | File | What it is |
 |---|---|
 | [`pyproject.toml`](../pyproject.toml) | The Python `camoufox`: depends on `camoucore @ git+https://github.com/coffeegrind123/camoucore@<commit>#subdirectory=python` (and `camoucore[geoip] @` the same for the `geoip` extra), never a registry version, since PyPI's camoucore is upstream's; the `camoufox` console script is `camoucore.camoufox.__main__:cli` |
-| [`camoufox/`](../camoufox) | `import camoufox` re-exports `camoucore.camoufox`; one stub per public submodule makes `camoufox.<m>` the same module as `camoucore.camoufox.<m>`; `__main__.py` makes `python -m camoufox` the CLI. A new camoucore module needs a stub here (`ci/check_wrapper.py` fails without one) |
+| [`camoufox/`](../camoufox) | `import camoufox` re-exports `camoucore.camoufox`, and `__init__.py` (camoucore's `browser-ci/src/camou_browser_ci/wrapper-init.py`, byte for byte) makes every `camoufox.<m>` the same module as `camoucore.camoufox.<m>`, so a new camoucore module needs nothing here; `__main__.py` makes `python -m camoufox` the CLI |
 | [`npm/`](../npm) | The npm `camoufox` (packed from `npm/`, so its LICENSE is the wrapper's): depends on `camoucore` `X.Y.Z` with a `playwright-core` peer; `index.js` re-exports `camoucore/camoufox` and the `camoufox` bin imports `camoucore/camoufox/cli.js`. npm cannot install from a git subdirectory, so that pin stays a version: CI installs the pinned commit's camoucore into the npm directory first, which satisfies it. Outside CI it would resolve upstream's npm camoucore, so this fork does not serve the npm wrapper |
 | [`camoufox_pin/browser-pin.json`](../camoufox_pin/browser-pin.json) and `npm/camoufox_pin/browser-pin.json` | The browser release this wrapper was tested with, byte-identical copies. `{}` in the checkout; `ci.release stamp` writes both. The launcher reads it before its own as `importlib.resources.files("camoufox_pin") / "browser-pin.json"` (Python) or `camoufox/camoufox_pin/browser-pin.json` (npm) |
 | `camoufox/LICENSE`, `npm/LICENSE` | MIT, the wrapper's licence (camoucore's too). The browser sources stay under the root [LICENSE](../LICENSE) (MPL-2.0), which neither package ships |
@@ -84,7 +84,8 @@ with its `playwright-core` peer, and the two pin copies must agree;
 `ci/check_wrapper.py` checks an installed wrapper against the contract (every
 module aliased, the pin read is the wrapper's, both commands run, and the
 installed camoucore is the commit the wrapper pins); `.github/actions/driver`
-runs it. Raising the driver is a pull request here that moves `ci/driver-ref`
+runs it, on `camoufox` and on the same wrapper under the launcher's new name,
+`camoucat` (`python3 -m ci.release alias`; this fork publishes neither). Raising the driver is a pull request here that moves `ci/driver-ref`
 and both pyproject.toml pins to a newer coffeegrind123/camoucore `main`
 commit.
 
@@ -112,7 +113,10 @@ lands through a camoucore pull request. The drift checks here
 browser declares ([`browser/INTERFACE`](../browser/INTERFACE), copied into each
 release's `manifest.json`) and launches only builds inside its own
 `MIN_INTERFACE`..`INTERFACE` range. A change to what the browser reads or
-accepts from a launcher therefore lands in this order:
+accepts from a launcher bumps `browser/INTERFACE` here and raises the driver's
+`INTERFACE` in camoucore, as a pair of pull requests. A change that neither
+side reads (a patch fix, a new spoofed value inside an existing key) keeps the
+interface and needs no driver change.
 
 1. Bump `browser/INTERFACE` here, with the browser change, in a pull request
    whose `ci/driver-ref` and pyproject.toml pins name the coffeegrind123/camoucore
@@ -123,8 +127,37 @@ accepts from a launcher therefore lands in this order:
 3. Merge the driver change to coffeegrind123/camoucore `main`, raising its
    `INTERFACE`, and pin that `main` commit here.
 
-A change that neither side reads (a patch fix, a new spoofed value inside an
-existing key) keeps the interface and needs no driver change.
+### A paired change
+
+A change that needs both the browser and the driver is one pull request here
+and one in camoucore. Each names the other and is tested on the other's head:
+`ci/driver-ref` here names the camoucore branch, and camoucore's
+`python/camoucat/browser-ref` names this pull request (`pull/<number>`), which
+makes camoucore's CI run the `camoufox-dist` build this pull request's `build`
+job uploaded. That build is kept for three days; camoucore's CI uses it only
+from a branch of this repository or of a fork its
+[`.github/browser-fork-owners`](https://github.com/coffeegrind123/camoucore/blob/main/.github/browser-fork-owners)
+lists.
+
+They land in this order, written once in camoucore's
+[RELEASING.md](https://github.com/coffeegrind123/camoucore/blob/main/RELEASING.md#a-paired-change).
+From a camoucore checkout, `scripts/pair.py <this pull request> <the camoucore
+one>` checks the pair and prints the next step; it never merges or pushes
+here.
+
+1. Open both, each naming the other, and work until both are green on each
+   other's head.
+2. Write the camoucore pull request's head commit to `ci/driver-ref`, so `main`
+   never names a branch. The camoucore branch is not force-pushed after this.
+3. Merge the pull request here.
+4. Release the browser (`release.yml`): with `ci/driver-ref` set, the browser
+   alone. Published drivers keep launching the builds they already accept.
+5. In camoucore, delete `browser-ref`, so its pull request is tested on that
+   release, and merge it.
+6. Release camoucore.
+7. Here, in one pull request, empty `ci/driver-ref` and pin the wrapper to that
+   camoucore (`pyproject.toml` and `npm/package.json`). The next release
+   publishes the wrapper.
 
 ## Which browser, which suite
 
@@ -392,6 +425,11 @@ per run, stages it into both built and restored browsers and seeds each
 | `python3 -m ci.release driver` | | The coffeegrind123/camoucore commit the wrapper pins, and that `ci/driver-ref` names it |
 | `<venv>/bin/python ci/check_wrapper.py [--npm-dir DIR]` | | An installed wrapper is camoucore's launcher (run outside the checkout) |
 | `python3 -m ci.check_no_driver` | | No launcher code in this repository, and no import of an unaliased `camoufox.<module>` |
+| `<venv>/bin/python ci/check_wrapper.py --launcher camoucat [--npm-dir DIR]` | | The same, for the wrapper under the `camoucat` name |
+| `python3 -m ci.release alias --name camoucat --out <dir>` | | The wrapper under the `camoucat` name, as CI checks it |
+| `python3 -m ci.check_driver_ref --on-main` | | `ci/driver-ref` is empty or a full camoucore commit, as `main` requires |
+| `python3 browser/scripts/fetch-ubo.py resolve` | | The uBlock Origin release a cut would bundle |
+| `make -C browser stage-ubo` | | Bundle it into your build tree's `dist/bin`, as packaging does |
 | `python3 -m pytest ci/tests -q` | | The pipeline's own tests |
 
 `<bin>` is a `camoufox-bin`; `make -C browser path` prints the one in your

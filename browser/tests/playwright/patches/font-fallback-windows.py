@@ -39,7 +39,7 @@ import threading
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from helpers import resolve_binary  # noqa: E402
+from helpers import launcher_files, resolve_binary  # noqa: E402
 
 ASSETS = Path(__file__).resolve().parent / "assets"
 TOLERANCE_PX = 0.5
@@ -60,9 +60,8 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 
 
 def main() -> int:
-    # The launcher's data ships in camoucore.camoufox; `camoufox` is only the
-    # release wrapper's alias stubs.
-    import camoucore.camoufox as driver
+    # The launcher's data ships in camoucore (launcher_files); `camoufox` is
+    # only the release wrapper's alias.
     from camoufox.sync_api import Camoufox
 
     binary = resolve_binary()
@@ -74,7 +73,7 @@ def main() -> int:
     url = f"http://127.0.0.1:{srv.server_address[1]}/fb.html"
     try:
         with Camoufox(os="windows", headless=True, executable_path=str(binary),
-                      config={"fonts": json.loads((Path(driver.__file__).parent / "fonts.json")
+                      config={"fonts": json.loads((launcher_files() / "fonts.json")
                                                   .read_text(encoding="utf-8"))["win"]},
                       firefox_user_prefs={"layout.css.devPixelsPerPx": "1"},
                       i_know_what_im_doing=True) as browser:

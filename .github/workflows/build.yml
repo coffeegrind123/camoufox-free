@@ -133,7 +133,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          sudo apt-get update
+          bash ci/apt-update.sh
           # ccache: the mozconfig enables --with-ccache, but the runner image no
           # longer ships it, so configure fails with "Cannot find ccache".
           # fontconfig: the font bundle check below resolves every reportable family
