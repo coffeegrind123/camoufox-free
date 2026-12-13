@@ -48,8 +48,9 @@ appropriate.
   fork's wrapper rules. Upstream renamed the launcher (camoucore 0.8.0) and
   the browser (#1196) Camoucat, and this fork follows: the wrapper is
   `camoucat`, the binary `camoucat-bin`, the zip `camoucat-*.zip`. The old
-  `camoufox` name still imports and runs the same launcher, and warns of no
-  rename.
+  `camoufox` name still runs the same launcher and warns of no rename:
+  `camoucore.camoufox` is always installed, and the top-level `camoufox`
+  package is written by `python3 -m ci.release alias --name camoufox`.
   ([e223990](https://github.com/coffeegrind123/camoufox-free/commit/e223990bd7a240e4327d3eeeab951361bb19c268), [4fe6b8b](https://github.com/coffeegrind123/camoufox-free/commit/4fe6b8bd5a6a7dbf66f6fcdad08b4ffb532f5e47), [243a0fe](https://github.com/coffeegrind123/camoufox-free/commit/243a0fea6942f9c363e3f6ed5cbda1813f3f0a32), [0fa1d08](https://github.com/coffeegrind123/camoufox-free/commit/0fa1d08d93e14a71236e198c70e3c69a664abc34), [53e302a](https://github.com/coffeegrind123/camoufox-free/commit/53e302a1a2054b4fcfc93ce2f178387b4422485b), [527b2c2](https://github.com/coffeegrind123/camoufox-free/commit/527b2c2241e70cf63b95a3f035226efa078da201))
 
 ### Offered upstream, still open
@@ -603,6 +604,15 @@ the coffeegrind123/camoucore commit it pins; PyPI's `camoucat`, `camoufox` and
 
 ```bash
 pip install --force-reinstall "camoucat[geoip] @ git+https://github.com/coffeegrind123/camoufox-free.git@<release commit>"
+```
+
+Code that imports `camoufox` needs the alias package too. It is not served
+either: in a checkout of the release commit, write it, then install it after
+the wrapper, which satisfies its `camoucat==<version>` pin:
+
+```bash
+python3 -m ci.release alias --name camoufox --out /tmp/camoufox-alias
+pip install /tmp/camoufox-alias
 ```
 
 Releases up to `cg.21` predate the rename: their zip holds `camoufox-bin` and
