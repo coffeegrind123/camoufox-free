@@ -1,7 +1,7 @@
 {
   "name": "camoucat",
   "version": "0.5.7",
-  "description": "Camoucat: the anti-detect Firefox build and its Playwright launcher. The camoucore/camoucat launcher under its own name. Not served by coffeegrind123/camoucat-free outside its CI: npm cannot install camoucore from a git subdirectory, so this camoucore pin resolves upstream's registry package unless coffeegrind123/camoucore is installed first.",
+  "description": "Camoucat: the anti-detect Firefox build and its Playwright launcher. The camoucore/camoucat launcher under its own name. Not served by coffeegrind123/camoucat-pro-free outside its CI: npm cannot install camoucore from a git subdirectory, so this camoucore pin resolves upstream's registry package unless coffeegrind123/camoucore is installed first.",
   "//": "A release wrapper, not the launcher: everything comes from camoucore/camoucat in the one camoucore package, laid out as camoucore's RELEASING.md, 'The wrapper packages', says. This fork's driver is coffeegrind123/camoucore (https://github.com/coffeegrind123/camoucore), which the root pyproject.toml pins by commit; it publishes no npm package and npm cannot install one from a git subdirectory, so the camoucore dependency below stays a version number. CI's ci/driver-ref path installs that commit's camoucore into the npm directory first, which satisfies it (keep it equal to that commit's typescript version). Outside CI it would resolve upstream's npm camoucore, so this fork does not serve the npm wrapper. This adds camoucat_pin/browser-pin.json, written by ci/release.py stamp (a copy of the root camoucat_pin/browser-pin.json), read as camoucat/camoucat_pin/browser-pin.json. Packed from this directory, so the tarball carries this directory's MIT LICENSE, not the repository's.",
   "type": "module",
   "main": "index.js",
@@ -41,11 +41,11 @@
   "homepage": "https://camoufox.com",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/coffeegrind123/camoufox-free.git",
+    "url": "git+https://github.com/coffeegrind123/camoucat-pro-free.git",
     "directory": "npm"
   },
   "bugs": {
-    "url": "https://github.com/coffeegrind123/camoufox-free/pulls"
+    "url": "https://github.com/coffeegrind123/camoucat-pro-free/pulls"
   },
   "engines": {
     "node": ">= 22.15"

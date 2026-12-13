@@ -272,11 +272,11 @@ def _wrapper(tmp_path):
 
 def test_stamp_writes_the_pin_and_every_version(tmp_path):
     root = _wrapper(tmp_path)
-    release.stamp_checkout("v156.0.1-beta.33", "0.5.8b2", "0.5.8-beta.2", "daijro/camoufox", root)
+    release.stamp_checkout("v156.0.1-beta.33", "0.5.8b2", "0.5.8-beta.2", "daijro/camoucat", root)
 
     for rel in release.PIN_PATHS:  # the PyPI package's and the npm package's
         assert json.loads((root / rel).read_text()) == {
-            "tag": "v156.0.1-beta.33", "repo": "daijro/camoufox", "repo_name": "Official",
+            "tag": "v156.0.1-beta.33", "repo": "daijro/camoucat", "repo_name": "Official",
             "version": "156.0.1", "build": "beta.33",
         }, rel
     assert 'version = "0.5.8b2"' in (root / "pyproject.toml").read_text()
@@ -318,6 +318,15 @@ def test_every_release_source_name_exists_in_the_launcher_config():
         assert repository in (name.lower() for name in config.repos), (repository, config.repos)
 
 
+def test_stamp_names_the_repository_that_publishes(tmp_path):
+    """npm refuses a package whose repository.url is not the repository its
+    provenance names, so a release after a rename publishes nothing (0.5.10)."""
+    root = _wrapper(tmp_path)
+    release.stamp_checkout("v156.0.1-beta.33", "0.5.8", "0.5.8", "someone/renamed", root)
+    pkg = json.loads((root / "npm/package.json").read_text())
+    assert pkg["repository"]["url"] == "git+https://github.com/someone/renamed.git"
+
+
 def test_stamp_takes_both_versions_or_neither():
     with pytest.raises(SystemExit):
         release.cmd_stamp(argparse.Namespace(browser_tag="v156.0.1-beta.33", py_version="0.5.8",
@@ -328,7 +337,7 @@ def test_the_pin_and_the_driver_agree_on_its_format(tmp_path):
     """What stamp writes is what the installed driver's loader reads."""
     browser_pin = pytest.importorskip("camoucat.browser_pin")
     root = _wrapper(tmp_path)
-    release.stamp_checkout("v156.0.1-beta.33", "0.5.8", "0.5.8", "daijro/camoufox", root)
+    release.stamp_checkout("v156.0.1-beta.33", "0.5.8", "0.5.8", "daijro/camoucat", root)
     pin = browser_pin.load_pin(root / "camoucat_pin" / "browser-pin.json")
     assert (pin.repo_name, pin.version, pin.build, pin.tag) == \
         ("official", "156.0.1", "beta.33", "v156.0.1-beta.33")
@@ -548,91 +557,25 @@ def test_tested_reads_the_gate_on_the_commit(monkeypatch):
     assert not release.gate_passed("a" * 40)
 
 
-def _alias(tmp_path, stamp=None):
-    src = tmp_path / "camoucat"
-    for rel in ("pyproject.toml", "README.md"):
-        (src / rel).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy(release.REPO_ROOT / rel, src / rel)
-    for d in ("camoucat", release.PIN_PACKAGE, release.NPM_DIR):
-        shutil.copytree(release.REPO_ROOT / d, src / d, ignore=shutil.ignore_patterns("__pycache__", "node_modules"))
-    if stamp:
-        release.stamp_checkout(*stamp, "daijro/camoufox", src)
-    out = tmp_path / "camoufox"
-    written = release.alias_wrapper("camoufox", out, src)
-    return src, out, written
+def test_the_camoufox_package_depends_on_this_forks_camoucat_alone():
+    """camoufox/ (Camoucat's old name) depends on camoucat at exactly the
+    wrapper's version, which PyPI and npm do not carry, so only this fork's
+    wrapper satisfies it: with it missing pip stops instead of fetching
+    upstream's camoucat. Its __init__.py and licences are the wrapper's."""
+    import tomllib
 
-
-def test_the_camoufox_wrapper_is_the_camoucat_wrapper_under_its_old_name(tmp_path):
-    src, out, written = _alias(tmp_path, ("v156.0.1-beta.33", "0.5.8b2", "0.5.8-beta.2"))
-    # No pin: an old name's wrapper depends on camoucat's, which has it.
-    assert sorted(p.relative_to(out).as_posix() for p in written) == [
-        "README.md", "camoufox/LICENSE", "camoufox/__init__.py", "camoufox/__main__.py",
-        "npm/LICENSE", "npm/README.md", "npm/cli.js", "npm/index.d.ts",
-        "npm/index.js", "npm/package.json", "pyproject.toml",
-    ]
-    # camoucore's wrapper-init.py names no package, so it is the same file.
-    assert (out / "camoufox/__init__.py").read_bytes() == (src / "camoucat/__init__.py").read_bytes()
-    # What camoucore's check_no_driver holds a wrapper's __main__.py to, for camoufox.
-    assert (out / "camoufox/__main__.py").read_text() == check_no_driver.MAIN.replace("camoucat", "camoufox")
-    assert 'import "camoucore/camoufox/cli.js";' in (out / "npm/cli.js").read_text()
-    assert 'export * from "camoucore/camoufox";' in (out / "npm/index.js").read_text()
-    for rel in ("README.md", "npm/README.md", "camoucat/LICENSE"):
-        assert (out / rel.replace("camoucat/", "camoufox/")).read_bytes() == (src / rel).read_bytes(), rel
-
-    pyproject = (out / "pyproject.toml").read_text()
-    assert re.search(r'^name = "camoufox"$', pyproject, re.M)
-    assert re.search(r'^version = "0.5.8b2"$', pyproject, re.M)
-    assert 'camoufox = "camoucore.camoufox.__main__:cli"' in pyproject
-    # camoucat at exactly this version, with each extra, in place of camoucore.
-    requirement = r'"(camou\w+)((?:\[[^\]]*\])?)==([^"]*)"'
-    assert re.findall(requirement, pyproject) == [
-        ("camoucat", extra, "0.5.8b2")
-        # Each camoucore requirement, pinned by version or (this fork) by git URL.
-        for extra in re.findall(r'"camoucore((?:\[[^\]]*\])?)(?:==| @ )', (src / "pyproject.toml").read_text())]
-    assert '"camoufox_pin' not in pyproject
-    pkg = json.loads((out / "npm/package.json").read_text())
-    theirs = json.loads((src / "npm/package.json").read_text())
-    assert (pkg["name"], pkg["version"], pkg["bin"]) == ("camoufox", "0.5.8-beta.2", {"camoufox": "cli.js"})
-    assert pkg["dependencies"] == {"camoucat": "0.5.8-beta.2"}
-    assert pkg["peerDependencies"] == theirs["peerDependencies"]
-    assert not [k for k in [*pkg["exports"], *pkg["files"]] if "_pin" in k]
-    # The repository and the website keep their names.
-    assert pkg["repository"] == theirs["repository"] and pkg["homepage"] == theirs["homepage"]
-    assert 'Repository = "https://github.com/coffeegrind123/camoufox-free"' in pyproject
-    for f in written:
-        if f.name not in release.VERBATIM:
-            text = re.sub(r"https?://\S+", "", f.read_text())
-            names = set(re.findall(r"\bcamoucat", text))
-            assert not names or f.name in ("pyproject.toml", "package.json"), f"{f.relative_to(out)} names camoucat"
-
-
-def test_alias_is_written_into_a_fresh_directory(tmp_path):
-    (tmp_path / "stale.txt").write_text("x")
-    with pytest.raises(SystemExit):
-        release.cmd_alias(argparse.Namespace(name="camoufox", out=str(tmp_path)))
-
-
-def test_a_version_any_wrapper_name_has_is_never_reused(monkeypatch):
-    registries = {
-        "https://pypi.org/pypi/camoucat/json": {"releases": {"0.5.8b1": []}},
-        "https://registry.npmjs.org/camoucat": {"versions": {"0.5.8-beta.1": {}}},
-        "https://pypi.org/pypi/camoufox/json": {"releases": {"0.5.7": [], "0.5.8b2": []}},
-        "https://registry.npmjs.org/camoufox": {"versions": {"0.5.7": {}}},
-    }
-    monkeypatch.setattr(release, "http_json", lambda url, **_: registries[url])
-    pypi, npm = release.registry_versions(("camoucat", *release.ALIASES))
-    assert plan_prerelease("0.5.8", pypi, npm).py == "0.5.8b3"
-    assert release.registry_versions() == (["0.5.8b1"], ["0.5.8-beta.1"])
-
-
-def test_the_old_name_depends_on_camoucat_alone_when_the_wrapper_pins_camoucore_by_git(tmp_path):
-    """This fork pins camoucore by git URL, not by version; the old name's
-    wrapper must still depend on camoucat at its own version and nothing else,
-    as camoucore's check_wrapper requires of an old name."""
-    _, out, _ = _alias(tmp_path)
-    pyproject = (out / "pyproject.toml").read_text()
-    deps = tomllib.loads(pyproject)["project"]
-    version = deps["version"]
-    assert "git+" not in pyproject and "camoucore" not in str(deps.get("dependencies"))
-    assert deps["dependencies"] == [f"camoucat=={version}"]
-    assert deps["optional-dependencies"]["geoip"] == [f"camoucat[geoip]=={version}"]
+    old = release.REPO_ROOT / "camoufox"
+    project = tomllib.loads((old / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    pkg = json.loads((old / "npm/package.json").read_text(encoding="utf-8"))
+    ours = tomllib.loads(release.PYPROJECT.read_text(encoding="utf-8"))["project"]
+    version = ours["version"]
+    assert project["version"] == pkg["version"] == version
+    assert project["dependencies"] == [f"camoucat=={version}"]
+    assert pkg["dependencies"] == {"camoucat": version}
+    assert project["optional-dependencies"] == {
+        extra: [f"camoucat[{extra}]=={version}"] for extra in ours["optional-dependencies"]}
+    # Silent, as this fork's camoucore.camoufox: no npm rename warning either.
+    assert not (old / "npm/renamed.js").exists() and "renamed" not in json.dumps(pkg)
+    for copy, of in (("camoufox/__init__.py", "camoucat/__init__.py"), ("camoufox/LICENSE", "camoucat/LICENSE"),
+                     ("npm/LICENSE", "npm/LICENSE")):
+        assert (old / copy).read_bytes() == (release.REPO_ROOT / of).read_bytes(), copy
