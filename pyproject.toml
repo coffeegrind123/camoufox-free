@@ -40,7 +40,7 @@ build-backend = "poetry.core.masonry.api"
 
 [project]
 name = "camoucat"
-version = "0.5.10"
+version = "0.5.7"
 description = "Camoucat: the anti-detect Firefox build and its Playwright launcher"
 authors = [{ name = "daijro", email = "daijro.dev@gmail.com" }]
 license = "MIT"
@@ -54,12 +54,12 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 dependencies = [
-    "camoucore @ git+https://github.com/coffeegrind123/camoucore@21a206cb1345e194fc6dafd6b097d75dc776724e#subdirectory=python",
+    "camoucore @ git+https://github.com/coffeegrind123/camoucore@6a0ccf691b702c540deb655d123a101918f58939#subdirectory=python",
 ]
 
 [project.optional-dependencies]
 geoip = [
-    "camoucore[geoip] @ git+https://github.com/coffeegrind123/camoucore@21a206cb1345e194fc6dafd6b097d75dc776724e#subdirectory=python",
+    "camoucore[geoip] @ git+https://github.com/coffeegrind123/camoucore@6a0ccf691b702c540deb655d123a101918f58939#subdirectory=python",
 ]
 
 [project.scripts]
