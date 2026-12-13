@@ -22,9 +22,9 @@ depends on this one at the same version and exports the same launcher, with no
 warning.
 
 - Usage and launch options: [camoucore's camoucat docs](https://github.com/coffeegrind123/camoucore/blob/main/typescript/camoucat/docs/README.md)
-- The browser: [coffeegrind123/camoufox-free](https://github.com/coffeegrind123/camoufox-free)
+- The browser: [coffeegrind123/camoucat-pro-free](https://github.com/coffeegrind123/camoucat-pro-free)
 
-coffeegrind123/camoufox-free does not serve this npm wrapper outside its CI:
+coffeegrind123/camoucat-pro-free does not serve this npm wrapper outside its CI:
 its driver, coffeegrind123/camoucore, publishes no npm package and npm cannot
 install one from a git subdirectory, so the `camoucore` version pinned here
 would resolve upstream's registry package. Use the Python wrapper, or install

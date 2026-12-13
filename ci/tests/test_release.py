@@ -286,16 +286,17 @@ def test_stamp_writes_the_pin_and_every_version(tmp_path):
     assert release.driver_version(root) == release.driver_version()
 
 
-def test_a_fork_release_stamps_the_fork_source(tmp_path):
+@pytest.mark.parametrize("repo", ["coffeegrind123/camoucat-pro-free", "coffeegrind123/camoufox-free"])
+def test_a_fork_release_stamps_the_fork_source(tmp_path, repo):
+    """Under its current name or the one before the rename (camoufox-free)."""
     root = _wrapper(tmp_path)
-    release.stamp_checkout("v158.0-beta.33-cg.10", "0.5.8b2", "0.5.8-beta.2",
-                           "coffeegrind123/camoufox-free", root)
+    release.stamp_checkout("v158.0-beta.33-cg.10", "0.5.8b2", "0.5.8-beta.2", repo, root)
 
     for rel in release.PIN_PATHS:
         assert json.loads((root / rel).read_text()) == {
             "tag": "v158.0-beta.33-cg.10",
-            "repo": "coffeegrind123/camoufox-free",
-            "repo_name": "CamoufoxFree",
+            "repo": repo,
+            "repo_name": "CamoucatProFree",
             "version": "158.0",
             "build": "beta.33",
         }, rel
@@ -531,7 +532,7 @@ def test_the_installed_driver_accepts_the_interface_this_tree_builds():
 
 
 def test_this_fork_releases_by_tag_and_publishes_to_no_registry():
-    """coffeegrind123/camoufox-free ships one browser zip per tag (build.yml).
+    """coffeegrind123/camoucat-pro-free ships one browser zip per tag (build.yml).
 
     Upstream's release.yml cuts on a schedule and publishes to PyPI and npm;
     merged in from upstream it would run here. Keep it out.

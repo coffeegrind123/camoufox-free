@@ -3,8 +3,8 @@
  "asset": "fonts-bundle-cf1.tar.xz",
  "size": 833195116,
  "sha256": "6fc8943da1107817f79e3be4e839cf3ac4907122119db6c2e22b29f494e0408c",
- "url": "https://github.com/coffeegrind123/camoufox-free/releases/download/font-bundle-cf1/fonts-bundle-cf1.tar.xz",
- "repo": "coffeegrind123/camoufox-free",
+ "url": "https://github.com/coffeegrind123/camoucat-pro-free/releases/download/font-bundle-cf1/fonts-bundle-cf1.tar.xz",
+ "repo": "coffeegrind123/camoucat-pro-free",
  "urlTemplate": "https://github.com/{repo}/releases/download/{tag}/{asset}",
  "note": "The font bundle is a release asset, not repo content. font-bundle-cf1 is upstream's font-bundle-v1 plus Ubuntu 24.04's xfonts-scalable Type 1 faces, published by this fork (daijro/camoufox#1148). See scripts/fetch-fonts.py. Regenerate with --write-spec after rebuilding it."
 }
