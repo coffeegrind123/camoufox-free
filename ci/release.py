@@ -10,8 +10,8 @@ when reproducing a build. The train and promotion helpers below remain
 upstream-compatible tooling; this fork does not run the upstream release train
 and publishes no packages to PyPI or npm.
 
-The "library" here is the `camoucat` release wrapper (pyproject.toml,
-camoucat/ and camoucat_pin/ at the repository root for PyPI; npm/ for npm): the
+The "library" here is the `camoucat` release wrapper (packages/camoucat/pypi
+and packages/camoucat/npm): the
 camoucore.camoucat launcher from the one `camoucore` package under its own
 name, plus camoucat_pin/browser-pin.json. This fork's wrapper pins
 https://github.com/coffeegrind123/camoucore by git URL at one commit, the commit
@@ -24,7 +24,7 @@ importlib.resources.files("camoucat_pin"); npm:
 camoucat/camoucat_pin/browser-pin.json). A library therefore never runs a
 browser it was not released with unless its user explicitly chooses another.
 
-`camoufox`, the name before Camoucat, is a package of its own (camoufox/):
+`camoufox`, the name before Camoucat, is a package of its own (packages/camoufox/):
 camoucore.camoufox (silent in this fork's camoucore) over this wrapper, at
 the wrapper's own version. No release builds or publishes it.
 
@@ -66,7 +66,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, List, Optional, Sequence, Tuple
 
-from ._util import BROWSER_ROOT, REPO_ROOT, die, gh_headers, http_json, log, read_upstream_sh, run, set_output
+from ._util import BROWSER, BROWSER_ROOT, REPO_ROOT, die, gh_headers, http_json, log, read_upstream_sh, run, set_output
 from .browser_inputs import BROWSER_DIRS, BROWSER_FILES, NON_NATIVE_SCRIPTS, source_digest
 
 PYPI_PROJECT = "camoucat"
@@ -75,14 +75,13 @@ NPM_PACKAGE = "camoucat"
 # launcher in it is camoucore.camoucat (npm: camoucore/camoucat).
 DRIVER_PACKAGE = "camoucore"
 PIN_PACKAGE = "camoucat_pin"
-PIN_FILE = REPO_ROOT / PIN_PACKAGE / "browser-pin.json"
-PYPROJECT = REPO_ROOT / "pyproject.toml"
-# The npm wrapper is packed from npm/, so its tarball carries npm/LICENSE (MIT)
-# rather than the repository's LICENSE, which npm adds from a package's root.
-NPM_DIR = "npm"
+# The wrapper's packages, from the repository's root.
+PYPI_DIR = BROWSER.pypi_dir
+NPM_DIR = BROWSER.npm_dir
+PYPROJECT = REPO_ROOT / PYPI_DIR / "pyproject.toml"
 PACKAGE_JSON = REPO_ROOT / NPM_DIR / "package.json"
 # The browser pin, once per package; stamp writes both, and they must agree.
-PIN_PATHS = (f"{PIN_PACKAGE}/browser-pin.json", f"{NPM_DIR}/{PIN_PACKAGE}/browser-pin.json")
+PIN_PATHS = (f"{PYPI_DIR}/{PIN_PACKAGE}/browser-pin.json", f"{NPM_DIR}/{PIN_PACKAGE}/browser-pin.json")
 # A camoucore git ref CI installs the driver from instead of the pinned release.
 DRIVER_REF = REPO_ROOT / "ci" / "driver-ref"
 
@@ -114,8 +113,7 @@ STABLE_TAG = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
 # prerelease (PEP 440 spelling, so it never reads as a browser tag).
 LIBRARY_TAG = re.compile(r"^v(\d+)\.(\d+)\.(\d+)(?:b(\d+))?$")
 # What a library (wrapper) release ships besides the browser it pairs with.
-LIBRARY_FILES = ("pyproject.toml",)
-LIBRARY_DIRS = (PYPI_PROJECT, PIN_PACKAGE, NPM_DIR)
+LIBRARY_DIRS = (f"{PYPI_DIR}/", f"{NPM_DIR}/")
 _BROWSER_TAG = re.compile(
     r"^v(?P<version>[^-]+)-(?P<prefix>[a-z]+)\.(?P<n>\d+)(?:-cg\.(?P<cg>\d+))?$"
 )
@@ -247,7 +245,7 @@ def driver_version(root: Path = REPO_ROOT) -> str:
     install) and its playwright-core peer. The two copies of the browser pin
     must agree too.
     """
-    pins = [m[1].strip() for m in _PY_DRIVER_PIN.finditer((root / "pyproject.toml").read_text(encoding="utf-8"))]
+    pins = [m[1].strip() for m in _PY_DRIVER_PIN.finditer((root / PYPI_DIR / "pyproject.toml").read_text(encoding="utf-8"))]
     if not pins:
         raise ValueError(f"pyproject.toml does not depend on {DRIVER_PACKAGE}")
     bad = [p or "(no version)" for p in pins if not _GIT_DRIVER_PIN.fullmatch(p)]
@@ -399,7 +397,7 @@ def train_promotion(tags: Iterable[str]) -> Optional[Tuple[str, str]]:
 
 def is_library_source(rel: str) -> bool:
     """Whether a change to `rel` changes what a library release would ship."""
-    return (rel in LIBRARY_FILES or rel.split("/", 1)[0] in LIBRARY_DIRS
+    return (rel.startswith(LIBRARY_DIRS)
             or is_browser_source(rel))
 
 
@@ -872,7 +870,13 @@ def stamp_checkout(browser_tag: str, py_version: str, npm_version: str, repo: st
     pin = pin_json(browser_tag, repo)
     for rel in PIN_PATHS:
         (root / rel).write_text(pin)
-    pyproject = root / "pyproject.toml"
+    # The PyPI page is the repository's README. A link to it does not survive
+    # into the sdist, so a release carries a copy.
+    readme = root / PYPI_DIR / "README.md"
+    text = readme.read_bytes()
+    readme.unlink()
+    readme.write_bytes(text)
+    pyproject = root / PYPI_DIR / "pyproject.toml"
     pyproject.write_text(re.sub(r'^version = "[^"]+"', f'version = "{py_version}"',
                                 pyproject.read_text(), count=1, flags=re.M))
     package_json = root / NPM_DIR / "package.json"
@@ -892,21 +896,16 @@ def installed_pin_files() -> List[Path]:
     """
     from importlib.machinery import PathFinder
 
-    # `python3 -m ci.release` puts the checkout first on sys.path, and the
-    # checkout's own camoucat_pin is not what the launcher reads.
-    search = [p for p in sys.path if Path(p or ".").resolve() != REPO_ROOT.resolve()]
     folders = []
-    pin_spec = PathFinder.find_spec(PIN_PACKAGE, search)
+    pin_spec = PathFinder.find_spec(PIN_PACKAGE)
     if pin_spec is not None and pin_spec.submodule_search_locations:
         folders += pin_spec.submodule_search_locations
-    # The launcher's folder (camoucore.camoucat; camoucore.camoucat before
-    # camoucore 0.8.0, after which that is an alias folder with no data) is
-    # not always inside camoucore's folder: an editable install of a camoucore
-    # checkout maps it from python/<launcher>/src through setuptools' import
-    # finder, which PathFinder alone never consults. Each finder on
-    # sys.meta_path is asked, as an import would, without running camoucore's
-    # __init__.
-    driver = PathFinder.find_spec(DRIVER_PACKAGE, search) or importlib.util.find_spec(DRIVER_PACKAGE)
+    # camoucore.camoucat is not always inside camoucore's folder: an editable
+    # install of a camoucore checkout maps it from python/camoucat/src through
+    # setuptools' import finder, which PathFinder alone never consults. Each
+    # finder on sys.meta_path is asked, as an import would, without running
+    # camoucore's __init__.
+    driver = PathFinder.find_spec(DRIVER_PACKAGE) or importlib.util.find_spec(DRIVER_PACKAGE)
     if driver is not None and driver.submodule_search_locations:
         for name in ("camoucat", "camoufox"):
             spec = None
@@ -922,7 +921,7 @@ def installed_pin_files() -> List[Path]:
     found = []
     for loc in folders:
         pin = Path(loc) / "browser-pin.json"
-        if pin.exists() and pin.resolve() != PIN_FILE.resolve():
+        if pin.exists():
             found.append(pin)
     return found
 

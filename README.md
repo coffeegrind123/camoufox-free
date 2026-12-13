@@ -602,23 +602,26 @@ Each [release](https://github.com/coffeegrind123/camoucat-pro-free/releases) is 
 Linux x86_64 browser zip. There is no separate checksum asset; GitHub exposes
 the zip's SHA-256 in the release asset's `digest` field. Install the launcher
 from the commit the release tag points at, so the two agree about config
-properties. It is the `camoucat` wrapper at the repository root, which brings
+properties. It is the `camoucat` wrapper in `packages/camoucat/pypi`, which brings
 the coffeegrind123/camoucore commit it pins; PyPI's `camoucat`, `camoufox` and
 `camoucore` are upstream's, and this fork publishes none of them:
 
 ```bash
-pip install --force-reinstall "camoucat[geoip] @ git+https://github.com/coffeegrind123/camoucat-pro-free.git@<release commit>"
+pip install --force-reinstall "camoucat[geoip] @ git+https://github.com/coffeegrind123/camoucat-pro-free.git@<release commit>#subdirectory=packages/camoucat/pypi"
 ```
+
+Up to `cg.22` the wrapper sits at the repository root: leave out the
+`#subdirectory=`.
 
 Code that imports `camoufox` needs the package under that name too, from the
 same commit and after the wrapper, which satisfies its `camoucat==<version>`
 pin (without the wrapper, pip stops rather than fetch upstream's):
 
 ```bash
-pip install "camoufox @ git+https://github.com/coffeegrind123/camoucat-pro-free.git@<release commit>#subdirectory=camoufox"
+pip install "camoufox @ git+https://github.com/coffeegrind123/camoucat-pro-free.git@<release commit>#subdirectory=packages/camoufox/pypi"
 ```
 
-Up to `cg.22` there is no `camoufox/`: write that package from the release
+Up to `cg.22` there is no `camoufox` package: write that package from the release
 commit's checkout with `python3 -m ci.release alias --name camoufox --out DIR`
 and install `DIR` after the wrapper.
 
@@ -627,7 +630,7 @@ their wrapper is `camoufox` (`"camoufox[geoip] @ git+..."`, imported as
 `camoufox`). Releases up to `cg.19` predate the wrapper: install their launcher
 with `#subdirectory=python` appended. Every commit reports the same package
 version, hence `--force-reinstall`. There is no npm package: the npm wrapper in
-`npm/` is not served outside CI.
+`packages/camoucat/npm` is not served outside CI.
 Unpack the zip, check its sha256 against the release's `digest`, and point the
 launcher at it:
 
@@ -668,5 +671,5 @@ The release zip can still be installed manually and passed through
 | The browser (`browser/`) | [MPL-2.0](LICENSE) |
 | Vendored Cursory trajectories | LGPLv3-or-later ([`NOTICE`](browser/additions/juggler/input/cursory/NOTICE)) |
 | mousecrack's model and its port | MIT (`browser/additions/juggler/input/mousecrack/LICENSE`) |
-| The `camoucat` release wrapper (`pyproject.toml`, `camoucat/`, `camoucat_pin/`, `npm/`) | MIT ([`camoucat/LICENSE`](camoucat/LICENSE)) |
+| The `camoucat` release wrapper (`packages/camoucat/`) | MIT ([`LICENSE`](packages/camoucat/pypi/camoucat/LICENSE)) |
 | The Python and TypeScript launchers | MIT, in [coffeegrind123/camoucore](https://github.com/coffeegrind123/camoucore) |

@@ -442,7 +442,7 @@ def test_no_third_party_camoufox_distribution_is_installed():
     That is `camoufox` from PyPI (this repository's release wrapper) or the
     package it pins, `camoucore` (whose camoucore.camoucat is the launcher),
     optionally with extras and a version, or camoucore's source (an editable
-    python/ folder). The root pyproject.toml's dependency lines are checked
+    python/ folder). The packages' dependency lines are checked
     like any requirement, quotes and trailing commas aside. This fork pins
     camoucore by git URL, and that URL may only be this fork's driver,
     coffeegrind123/camoucore.

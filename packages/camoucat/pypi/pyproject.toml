@@ -24,7 +24,7 @@
 # names (python3 -m ci.release driver checks). Launcher changes go to
 # coffeegrind123/camoucore, not here.
 #
-# `camoufox`, the name before Camoucat, is a package of its own (camoufox/):
+# `camoufox`, the name before Camoucat, is a package of its own (packages/camoufox/pypi):
 # camoucore.camoufox under its old name (in this fork's camoucore it stays
 # silent about the rename), depending on this wrapper by git URL from this
 # repository, so installing it never fetches upstream's registry camoucat.
@@ -54,12 +54,12 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 dependencies = [
-    "camoucore @ git+https://github.com/coffeegrind123/camoucore@e15619d8605daebf8d4c1450238521bc983a6f70#subdirectory=python",
+    "camoucore @ git+https://github.com/coffeegrind123/camoucore@eb4bb020b7d22b3dad8e10347c948a8e20959132#subdirectory=python",
 ]
 
 [project.optional-dependencies]
 geoip = [
-    "camoucore[geoip] @ git+https://github.com/coffeegrind123/camoucore@e15619d8605daebf8d4c1450238521bc983a6f70#subdirectory=python",
+    "camoucore[geoip] @ git+https://github.com/coffeegrind123/camoucore@eb4bb020b7d22b3dad8e10347c948a8e20959132#subdirectory=python",
 ]
 
 [project.scripts]

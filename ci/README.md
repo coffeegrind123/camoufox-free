@@ -60,7 +60,7 @@ coffeegrind123/camoucore:
 the static job's `python3 -m ci.check_no_driver` fails a pull request that adds
 `python/`, `typescript/`, any `camoucat/` module but its `__init__.py` (camoucore's
 `wrapper-init.py`, byte for byte) and `__main__.py`, or Python or TypeScript
-outside `browser/`, `ci/` and `.github/`. It also fails a test that imports
+outside `browser/`, `ci/`, `.github/` and `packages/camoufox/`. It also fails a test that imports
 `camoucat.<module>` for a module camoucore.camoucat does not have: core modules such as `virtdisplay`, `fpgen_model` and `_warnings` are
 `camoucore.<module>`.
 
@@ -68,15 +68,17 @@ What this repository still carries is the `camoucat` package, a **release
 wrapper** with no launcher code of its own, laid out as camoucore's
 [RELEASING.md](https://github.com/coffeegrind123/camoucore/blob/main/RELEASING.md)
 ("The wrapper packages") says. Upstream publishes it to PyPI and npm; this fork
-publishes it nowhere, and the Python wrapper is installed from git:
+publishes it nowhere, and the Python wrapper is installed from git. It lives in
+[`packages/camoucat/`](../packages/camoucat):
 
 | File | What it is |
 |---|---|
-| [`pyproject.toml`](../pyproject.toml) | The Python `camoucat`: depends on `camoucore @ git+https://github.com/coffeegrind123/camoucore@<commit>#subdirectory=python` (and `camoucore[geoip] @` the same for the `geoip` extra), never a registry version, since PyPI's camoucore is upstream's; the `camoucat` console script is `camoucore.camoucat.__main__:cli` |
-| [`camoucat/`](../camoucat) | `import camoucat` re-exports `camoucore.camoucat`, and `__init__.py` (camoucore's `browser-ci/src/camou_browser_ci/wrapper-init.py`, byte for byte) makes every `camoucat.<m>` the same module as `camoucore.camoucat.<m>`, so a new camoucore module needs nothing here; `__main__.py` makes `python -m camoucat` the CLI |
-| [`npm/`](../npm) | The npm `camoucat` (packed from `npm/`, so its LICENSE is the wrapper's): depends on `camoucore` `X.Y.Z` with a `playwright-core` peer; `index.js` re-exports `camoucore/camoucat` and the `camoucat` bin imports `camoucore/camoucat/cli.js`. npm cannot install from a git subdirectory, so that pin stays a version: CI installs the pinned commit's camoucore into the npm directory first, which satisfies it. Outside CI it would resolve upstream's npm camoucore, so this fork does not serve the npm wrapper |
-| [`camoucat_pin/browser-pin.json`](../camoucat_pin/browser-pin.json) and `npm/camoucat_pin/browser-pin.json` | The browser release this wrapper was tested with, byte-identical copies. `{}` in the checkout; `ci.release stamp` writes both. The launcher reads it before its own as `importlib.resources.files("camoucat_pin") / "browser-pin.json"` (Python) or `camoucat/camoucat_pin/browser-pin.json` (npm) |
-| `camoucat/LICENSE`, `npm/LICENSE` | MIT, the wrapper's licence (camoucore's too). The browser sources stay under the root [LICENSE](../LICENSE) (MPL-2.0), which neither package ships |
+| [`pypi/pyproject.toml`](../packages/camoucat/pypi/pyproject.toml) | The Python `camoucat`: depends on `camoucore @ git+https://github.com/coffeegrind123/camoucore@<commit>#subdirectory=python` (and `camoucore[geoip] @` the same for the `geoip` extra), never a registry version, since PyPI's camoucore is upstream's; the `camoucat` console script is `camoucore.camoucat.__main__:cli` |
+| [`pypi/camoucat/`](../packages/camoucat/pypi/camoucat) | `import camoucat` re-exports `camoucore.camoucat`, and `__init__.py` (camoucore's `browser-ci/src/camou_browser_ci/wrapper-init.py`, byte for byte) makes every `camoucat.<m>` the same module as `camoucore.camoucat.<m>`, so a new camoucore module needs nothing here; `__main__.py` makes `python -m camoucat` the CLI |
+| [`npm/`](../packages/camoucat/npm) | The npm `camoucat` (packed from `npm/`, so its LICENSE is the wrapper's): depends on `camoucore` `X.Y.Z` with a `playwright-core` peer; `index.js` re-exports `camoucore/camoucat` and the `camoucat` bin imports `camoucore/camoucat/cli.js`. npm cannot install from a git subdirectory, so that pin stays a version: CI installs the pinned commit's camoucore into the npm directory first, which satisfies it. Outside CI it would resolve upstream's npm camoucore, so this fork does not serve the npm wrapper |
+| [`pypi/camoucat_pin/browser-pin.json`](../packages/camoucat/pypi/camoucat_pin/browser-pin.json) and `npm/camoucat_pin/browser-pin.json` | The browser release this wrapper was tested with, byte-identical copies. `{}` in the checkout; `ci.release stamp` writes both. The launcher reads it before its own as `importlib.resources.files("camoucat_pin") / "browser-pin.json"` (Python) or `camoucat/camoucat_pin/browser-pin.json` (npm) |
+| [`pypi/README.md`](../packages/camoucat/pypi/README.md) | A link to the repository's README; `ci.release stamp` replaces it with a copy |
+| `pypi/camoucat/LICENSE`, `npm/LICENSE` | MIT, the wrapper's licence (camoucore's too). The browser sources stay under the root [LICENSE](../LICENSE) (MPL-2.0), which neither package ships |
 
 Both pyproject.toml pins must name one full coffeegrind123/camoucore commit,
 `ci/driver-ref` must name the same commit, the npm pin must be an exact version
@@ -95,8 +97,8 @@ Every job that drives the browser installs the driver the same way, through
 
 | `ci/driver-ref` | What the jobs install |
 |---|---|
-| missing or empty | The wrapper from this checkout, `pip install ".[<extras>]"`, which resolves the camoucore it pins; where a job asks for npm, `npm/` packed and installed with its pinned camoucore (upstream's, from npm) |
-| a camoucore branch, tag or commit (this fork: always the pinned commit) | That commit of coffeegrind123/camoucore, checked out into `.ci-work/camoucore` and installed by its `scripts/install-driver.sh <wrapper> <venv> <npm-dir>` (`camoucat`, or `camoufox` for the static job's second install), then this checkout's wrapper on top without dependencies (`pip install --no-deps`, and `npm/` packed and installed), so `camoucat` is that commit's launcher with this repository's pin. `check_wrapper.py --camoucore-commit` fails unless it is the commit the wrapper pins |
+| missing or empty | The wrapper from this checkout, `pip install "./packages/camoucat/pypi[<extras>]"`, which resolves the camoucore it pins; where a job asks for npm, `packages/camoucat/npm` packed and installed with its pinned camoucore (upstream's, from npm) |
+| a camoucore branch, tag or commit (this fork: always the pinned commit) | That commit of coffeegrind123/camoucore, checked out into `.ci-work/camoucore` and installed by its `scripts/install-driver.sh <wrapper> <venv> <npm-dir>` (`camoucat`, or `camoufox` for the static job's second install), then this checkout's wrapper on top without dependencies (`pip install --no-deps`, and `packages/camoucat/npm` packed and installed), so `camoucat` is that commit's launcher with this repository's pin. `check_wrapper.py --camoucore-commit` fails unless it is the commit the wrapper pins |
 
 The file holds one ref; lines starting with `#` are ignored. Upstream sets it
 only on a branch that needs unreleased driver code. This fork sets it
@@ -157,7 +159,7 @@ here.
    release, and merge it.
 6. Release camoucore.
 7. Here, in one pull request, empty `ci/driver-ref` and pin the wrapper to that
-   camoucore (`pyproject.toml` and `npm/package.json`). The next release
+   camoucore (`pyproject.toml` and `package.json` in `packages/camoucat/`). The next release
    publishes the wrapper.
 
 ## Which browser, which suite
@@ -403,15 +405,16 @@ per run, stages it into both built and restored browsers and seeds each
 
 ### The camoufox packages
 
-Camoucat was called Camoufox. [`camoufox/`](../camoufox) holds the PyPI and npm
+Camoucat was called Camoufox. [`packages/camoufox/`](../packages/camoufox) holds the PyPI and npm
 packages under that name. They carry no launcher and no pins: each depends on
-`camoucat` at exactly this wrapper's version (`pyproject.toml`), a version the
+`camoucat` at exactly this wrapper's version (`packages/camoucat/pypi/pyproject.toml`), a version the
 registries do not carry, so only this fork's wrapper satisfies it and a missing
 wrapper stops pip instead of fetching upstream's `camoucat`. Importing or
 running them is this fork's camoucore's `camoucore.camoufox`, which does not
 warn. `ci/tests/test_release.py` keeps the versions equal; raise them together
 with the wrapper's. This fork publishes neither: install the wrapper, then the
-package, from the same commit (`#subdirectory=camoufox`).
+package, from the same commit (`#subdirectory=packages/camoucat/pypi`, then
+`#subdirectory=packages/camoufox/pypi`).
 
 The static job of every pull request installs both on the checkout's `camoucat`
 and runs `ci/check_wrapper.py --launcher camoufox` on them.
@@ -466,7 +469,7 @@ build tree. Each runner writes one result file to `.ci-work/results/`
 **failure**, never a skip.
 
 The runners, and `ci/tests`, import the `camoucat` driver: install it first,
-through the wrapper (`pip install ".[geoip]"` at the root) or from a camoucore
+through the wrapper (`pip install "./packages/camoucat/pypi[geoip]"`) or from a camoucore
 checkout (`scripts/install-driver.sh camoucat <venv> -`).
 
 ## Self-tests

@@ -228,7 +228,7 @@ jobs:
           done
           sudo "$python" -m venv /opt/cf-guard/venv
           # The release wrapper and the camoucore it pins, as a user installs it.
-          sudo /opt/cf-guard/venv/bin/pip install -q .
+          sudo /opt/cf-guard/venv/bin/pip install -q ./packages/camoucat/pypi
           sudo /opt/cf-guard/venv/bin/python -c \
             "from camoucore.fpgen_model import ensure_fpgen_model; ensure_fpgen_model()"
           sudo cp browser/scripts/fetch-ubo.py \
