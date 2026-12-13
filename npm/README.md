@@ -17,8 +17,9 @@ This package is the `camoucore/camoucat` launcher from
 one exact camoucore version, plus the browser release it was tested with
 (`camoucat/camoucat_pin/browser-pin.json`).
 
-Camoucat was called Camoufox. The `camoufox` package is still published: it
-depends on this one at the same version and exports the same launcher.
+Camoucat was called Camoufox. `python3 -m ci.release alias --name camoufox`
+writes a `camoufox` package that depends on this one at the same version and
+exports the same launcher.
 
 - Usage and launch options: [camoucore's camoucat docs](https://github.com/coffeegrind123/camoucore/blob/main/typescript/camoucat/docs/README.md)
 - The browser: [coffeegrind123/camoufox-free](https://github.com/coffeegrind123/camoufox-free)
