@@ -82,6 +82,14 @@ appropriate.
 
 ### Other browser fixes
 
+- **Launcher prefs apply before Firefox freezes its read-once prefs.** The
+  launcher's per-identity prefs (`CAMOU_PREFS_*`) were applied by
+  `camoufox.cfg`, but autoconfig runs after the JS engine starts, and a
+  `mirror: once` pref read by then keeps its default: on an unpackaged build a
+  Windows identity on Linux lacked `GPUDevice.importExternalTexture`. libpref
+  now applies them right after `user.js`; `startup-prefs.py` checks a once pref
+  against a control launch.
+  ([7f9c8ef](https://github.com/coffeegrind123/camoufox-free/commit/7f9c8efaea73720754bffada86d5432024fa2f61))
 - **A configured position follows the permission.** With `geolocation:*` set,
   every request was answered at once while `permissions.query` still read
   "prompt", which stock Firefox never does. Now a page gets the position where it
