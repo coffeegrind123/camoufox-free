@@ -1007,6 +1007,9 @@ def alias_wrapper(name: str, out: Path, root: Path = REPO_ROOT) -> List[Path]:
                         f"# `python3 -m ci.release alias` from the {PYPI_PROJECT} wrapper's pyproject.toml.\n"
                         + rename(re.sub(r"\A(#.*\n)+", "", text)))
                 text = re.sub(r'"camoucore(\[[^\]]*\])?==[^"]*"', rf'"{PYPI_PROJECT}\1=={py_version}"', text)
+                # This fork pins camoucore by git URL; the old name depends on
+                # camoucat at its own version all the same.
+                text = re.sub(r'"camoucore(\[[^\]]*\])? @ git\+[^"]*"', rf'"{PYPI_PROJECT}\1=={py_version}"', text)
             elif rel == f"{NPM_DIR}/package.json":
                 pkg = json.loads(text)
                 pkg["exports"] = {k: v for k, v in pkg["exports"].items() if PIN_PACKAGE not in k}

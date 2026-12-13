@@ -4,6 +4,7 @@ import argparse
 import json
 import re
 import shutil
+import tomllib
 
 import pytest
 import yaml
@@ -585,7 +586,9 @@ def test_the_camoufox_wrapper_is_the_camoucat_wrapper_under_its_old_name(tmp_pat
     # camoucat at exactly this version, with each extra, in place of camoucore.
     requirement = r'"(camou\w+)((?:\[[^\]]*\])?)==([^"]*)"'
     assert re.findall(requirement, pyproject) == [
-        ("camoucat", extra, "0.5.8b2") for _, extra, _ in re.findall(requirement, (src / "pyproject.toml").read_text())]
+        ("camoucat", extra, "0.5.8b2")
+        # Each camoucore requirement, pinned by version or (this fork) by git URL.
+        for extra in re.findall(r'"camoucore((?:\[[^\]]*\])?)(?:==| @ )', (src / "pyproject.toml").read_text())]
     assert '"camoufox_pin' not in pyproject
     pkg = json.loads((out / "npm/package.json").read_text())
     theirs = json.loads((src / "npm/package.json").read_text())
@@ -620,3 +623,16 @@ def test_a_version_any_wrapper_name_has_is_never_reused(monkeypatch):
     pypi, npm = release.registry_versions(("camoucat", *release.ALIASES))
     assert plan_prerelease("0.5.8", pypi, npm).py == "0.5.8b3"
     assert release.registry_versions() == (["0.5.8b1"], ["0.5.8-beta.1"])
+
+
+def test_the_old_name_depends_on_camoucat_alone_when_the_wrapper_pins_camoucore_by_git(tmp_path):
+    """This fork pins camoucore by git URL, not by version; the old name's
+    wrapper must still depend on camoucat at its own version and nothing else,
+    as camoucore's check_wrapper requires of an old name."""
+    _, out, _ = _alias(tmp_path)
+    pyproject = (out / "pyproject.toml").read_text()
+    deps = tomllib.loads(pyproject)["project"]
+    version = deps["version"]
+    assert "git+" not in pyproject and "camoucore" not in str(deps.get("dependencies"))
+    assert deps["dependencies"] == [f"camoucat=={version}"]
+    assert deps["optional-dependencies"]["geoip"] == [f"camoucat[geoip]=={version}"]
