@@ -85,12 +85,13 @@ PIP=".venv/bin/pip"
 # checkout ("<camoucore>/python"), which gets this repository's
 # wrapper on top (without deps, so the checkout stays).
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
-DRIVER="${CAMOUFOX_DRIVER:-$REPO_ROOT}"
+WRAPPER="$REPO_ROOT/packages/camoucat/pypi"
+DRIVER="${CAMOUFOX_DRIVER:-$WRAPPER}"
 echo "==> Installing the camoucat driver ($DRIVER)..."
 $PIP uninstall -y camoucat camoufox camoucore cloverlabs-camoufox >/dev/null 2>&1 || true
 $PIP install -q --force-reinstall "$DRIVER"
-if [[ -d "$DRIVER" && "$(cd "$DRIVER" && pwd)" != "$REPO_ROOT" ]]; then
-    $PIP install -q --no-deps "$SCRIPT_DIR/../../.."
+if [[ -d "$DRIVER" && "$(cd "$DRIVER" && pwd)" != "$WRAPPER" ]]; then
+    $PIP install -q --no-deps "$WRAPPER"
 fi
 
 # Locate locally compiled binary
