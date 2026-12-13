@@ -6,9 +6,9 @@ how to build it, read [upstream's README](https://github.com/daijro/camoufox#rea
 
 This fork follows upstream `main` and pins Firefox `159.0.1` / Camoufox `beta.35`
 in [`browser/upstream.sh`](browser/upstream.sh). The current release is
-[`v159.0.1-beta.35-cg.21`](https://github.com/coffeegrind123/camoufox-free/releases/tag/v159.0.1-beta.35-cg.21),
-built from [6091f80](https://github.com/coffeegrind123/camoufox-free/commit/6091f800230b87764f7418eaf33e35ac6106727a),
-which includes upstream ab137593; `cg.20` stays published as the rollback.
+[`v159.0.1-beta.35-cg.22`](https://github.com/coffeegrind123/camoufox-free/releases/tag/v159.0.1-beta.35-cg.22),
+built from [d46822f](https://github.com/coffeegrind123/camoufox-free/commit/d46822f5f233cd55f1e1c9535b6715664c7b1677),
+which includes upstream 85b24af60; `cg.21` stays published as the rollback.
 Fixes are offered upstream when
 appropriate.
 
@@ -50,7 +50,7 @@ appropriate.
   `camoucat`, the binary `camoucat-bin`, the zip `camoucat-*.zip`. The old
   `camoufox` name still imports and runs the same launcher, and warns of no
   rename.
-  ([e223990](https://github.com/coffeegrind123/camoufox-free/commit/e223990bd7a240e4327d3eeeab951361bb19c268), [4fe6b8b](https://github.com/coffeegrind123/camoufox-free/commit/4fe6b8bd5a6a7dbf66f6fcdad08b4ffb532f5e47), [243a0fe](https://github.com/coffeegrind123/camoufox-free/commit/243a0fea6942f9c363e3f6ed5cbda1813f3f0a32), [0fa1d08](https://github.com/coffeegrind123/camoufox-free/commit/0fa1d08d93e14a71236e198c70e3c69a664abc34))
+  ([e223990](https://github.com/coffeegrind123/camoufox-free/commit/e223990bd7a240e4327d3eeeab951361bb19c268), [4fe6b8b](https://github.com/coffeegrind123/camoufox-free/commit/4fe6b8bd5a6a7dbf66f6fcdad08b4ffb532f5e47), [243a0fe](https://github.com/coffeegrind123/camoufox-free/commit/243a0fea6942f9c363e3f6ed5cbda1813f3f0a32), [0fa1d08](https://github.com/coffeegrind123/camoufox-free/commit/0fa1d08d93e14a71236e198c70e3c69a664abc34), [53e302a](https://github.com/coffeegrind123/camoufox-free/commit/53e302a1a2054b4fcfc93ce2f178387b4422485b), [527b2c2](https://github.com/coffeegrind123/camoufox-free/commit/527b2c2241e70cf63b95a3f035226efa078da201))
 
 ### Offered upstream, still open
 
@@ -637,7 +637,7 @@ which this fork's camoucore sets to `CamoufoxFree`. A stamped pin names its
 fork tag. The source is also available explicitly:
 
 ```bash
-camoucat fetch camoufoxfree/159.0.1-beta.35-cg.21
+camoucat fetch camoufoxfree/159.0.1-beta.35-cg.22
 ```
 
 The release zip can still be installed manually and passed through
