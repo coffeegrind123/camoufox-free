@@ -31,7 +31,7 @@ appropriate.
   data, downloads, proxies, humanize and the CLI. Items below
   that also changed the launcher keep their browser half here.
 - **The wrapper installs this fork's camoucore, by commit.** The `camoucat`
-  wrapper at the repository root pins camoucore by git URL at one
+  wrapper in `packages/camoucat/` pins camoucore by git URL at one
   coffeegrind123/camoucore commit, never upstream's PyPI release, which ships
   telemetry and none of this fork's launcher changes. This fork's camoucore
   removed the telemetry (the wrapper drops its alias), upstream's MCP server
@@ -52,7 +52,7 @@ appropriate.
   `camoucat`, the binary `camoucat-bin`, the zip `camoucat-*.zip`. The old
   `camoufox` name still runs the same launcher and warns of no rename:
   `camoucore.camoufox` is always installed, and the top-level `camoufox`
-  package is upstream's `camoufox/`, made this fork's: silent, and pinned to
+  package is upstream's `packages/camoufox/`, made this fork's: silent, and pinned to
   this wrapper's own version, which no registry carries, so it never pulls
   upstream's `camoucat`.
   ([a903406](https://github.com/coffeegrind123/camoucat-pro-free/commit/a9034067325ca054fc2c25aabaa88fc17c0de0fb),
