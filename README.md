@@ -55,7 +55,9 @@ appropriate.
   package is upstream's `camoufox/`, made this fork's: silent, and pinned to
   this wrapper's own version, which no registry carries, so it never pulls
   upstream's `camoucat`.
-  ([e223990](https://github.com/coffeegrind123/camoucat-pro-free/commit/e223990bd7a240e4327d3eeeab951361bb19c268), [4fe6b8b](https://github.com/coffeegrind123/camoucat-pro-free/commit/4fe6b8bd5a6a7dbf66f6fcdad08b4ffb532f5e47), [243a0fe](https://github.com/coffeegrind123/camoucat-pro-free/commit/243a0fea6942f9c363e3f6ed5cbda1813f3f0a32), [0fa1d08](https://github.com/coffeegrind123/camoucat-pro-free/commit/0fa1d08d93e14a71236e198c70e3c69a664abc34), [53e302a](https://github.com/coffeegrind123/camoucat-pro-free/commit/53e302a1a2054b4fcfc93ce2f178387b4422485b), [527b2c2](https://github.com/coffeegrind123/camoucat-pro-free/commit/527b2c2241e70cf63b95a3f035226efa078da201))
+  ([a903406](https://github.com/coffeegrind123/camoucat-pro-free/commit/a9034067325ca054fc2c25aabaa88fc17c0de0fb),
+  [ce47a95](https://github.com/coffeegrind123/camoucat-pro-free/commit/ce47a95cca82560747c53137c02c87bcdfc10a17),
+  [e223990](https://github.com/coffeegrind123/camoucat-pro-free/commit/e223990bd7a240e4327d3eeeab951361bb19c268), [4fe6b8b](https://github.com/coffeegrind123/camoucat-pro-free/commit/4fe6b8bd5a6a7dbf66f6fcdad08b4ffb532f5e47), [243a0fe](https://github.com/coffeegrind123/camoucat-pro-free/commit/243a0fea6942f9c363e3f6ed5cbda1813f3f0a32), [0fa1d08](https://github.com/coffeegrind123/camoucat-pro-free/commit/0fa1d08d93e14a71236e198c70e3c69a664abc34), [53e302a](https://github.com/coffeegrind123/camoucat-pro-free/commit/53e302a1a2054b4fcfc93ce2f178387b4422485b), [527b2c2](https://github.com/coffeegrind123/camoucat-pro-free/commit/527b2c2241e70cf63b95a3f035226efa078da201))
 
 ### Offered upstream, still open
 
@@ -519,6 +521,14 @@ out of scope for that repository.
   Upstream's tests of its `release.yml` (from
   [#1038](https://github.com/daijro/camoufox/pull/1038)) are dropped, since
   that file is not here. ([a0b9c5f7](https://github.com/coffeegrind123/camoucat-pro-free/commit/a0b9c5f7823fce58f8a2d4f6329de63431f4792b))
+- **Releases name this repository under either of its names.** The
+  repository was renamed from camoufox-free to camoucat-pro-free with
+  upstream's Camoucat rename. The release source map stamps a pin from either
+  name as `CamoucatProFree`, the source this fork's camoucore defaults to, and
+  maps upstream's new daijro/camoucat to `Official` as well as the old name.
+  ([446760e](https://github.com/coffeegrind123/camoucat-pro-free/commit/446760e75c514b9253e45e76806ad797cf2f6304),
+  [0ad6947](https://github.com/coffeegrind123/camoucat-pro-free/commit/0ad6947b7b44cf1f9ff2ea27bd97cff5109e07b2),
+  [c74eea1](https://github.com/coffeegrind123/camoucat-pro-free/commit/c74eea1d55700f60304d1911da835b5d009b8a69))
 - **Releases are tag-driven and do not wait for Tests.** Pushing a matching
   `v<version>-<release>-cg.<n>` tag starts the release workflow; pushing to
   `main` does not create a release. The release workflow fails before building
