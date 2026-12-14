@@ -77,6 +77,13 @@ appropriate.
 
 ### Other browser fixes
 
+- **Characters outside a context's font list fall back inside it.** Under
+  `setFontList`, a character none of the listed families has (CJK, Devanagari,
+  Tamil, ...) was drawn from any host font, so a page measuring it saw families
+  the list hides. Fallback now answers to the context's list, and one context's
+  fallback answer is not cached for another.
+  ([49ee963fe](https://github.com/coffeegrind123/camoucat-pro-free/commit/49ee963fe44100422dc49908f08531ef82023dfb), guard
+  [context-font-fallback.py](browser/tests/playwright/patches/context-font-fallback.py))
 - **uBlock Origin starts warm on a fresh profile, without holding requests.**
   Every launch is a fresh uBO install, which compiles all its lists while its
   webRequest listener answers nothing, so a page's own requests stalled 9–17 s.

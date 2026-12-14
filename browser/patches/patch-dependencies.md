@@ -87,6 +87,7 @@ already set up, and do not add the include or `LOCAL_INCLUDES` themselves:
 | `system-ui-font-spoofing.patch` | `font-hijacker.patch` for `MaskConfig.hpp` in `gfx/thebes/gfxPlatformFontList.cpp` and `/camoucfg` in `gfx/thebes/moz.build` |
 | `touchscreen-fingerprint-spoofing.patch` | `navigator-spoofing.patch` for `MaskConfig.hpp` in `dom/base/Navigator.cpp` |
 | `font-list-spoofing.patch` | `anti-font-fingerprinting.patch` for `gfxFontGroup::mUserContextId` |
+| `fontlist-fallback-per-context.patch` | `font-hijacker.patch` for `MaskedFontListAppliesTo`/`MaskedFontListBlocks`, `font-list-spoofing.patch` for `AutoFontListContext` and `FontListManager`, `anti-font-fingerprinting.patch` for `gfxFontGroup::mUserContextId` |
 | `voice-spoofing.patch` | `speech-voices-spoofing.patch` for `nsTHashSet.h` in `dom/media/webspeech/synth/nsSynthVoiceRegistry.h` |
 | `timezone-spoofing.patch`, `webrtc-ip-spoofing.patch` | `audio-fingerprint-manager.patch` for `RoverfoxStorageManager.h` in `dom/base/nsGlobalWindowInner.cpp` |
 | `timezone-spoofing.patch` | `cross-process-storage.patch` for `RoverfoxStorageManager::UserContextId(const nsINode*)` in `dom/base/Document.cpp` and `dom/xslt/xslt/txEXSLTFunctions.cpp` |
