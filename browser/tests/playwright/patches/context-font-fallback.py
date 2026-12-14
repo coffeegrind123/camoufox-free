@@ -16,8 +16,8 @@ the same four-digit box:
 
     control  an unlisted context draws at least two candidates from a host
              font (else the check proves nothing, and fails)
-    masked   a context listing only one Latin family draws every one of those
-             as the box
+    masked   a context listing only Liberation Sans (or Noto Sans) draws every
+             one of those as the box
     after    an unlisted context opened after the masked one still draws them
              from the host font: the masked answer was not kept for others
 
@@ -32,12 +32,15 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import resolve_binary  # noqa: E402
 
-# One character from scripts no Latin family covers.
-CANDIDATES = ["中", "あ", "한", "क", "த", "ሀ", "ก", "က", "ക"]
+# One character each from scripts the listed family lacks: DejaVu Sans covers
+# the first six on any host that has it, the rest need a CJK or Indic font.
+CANDIDATES = ["\u0531", "\u10d0", "\u0e81", "\u2801", "\u2d30", "\u07ca",
+              "\u4e2d", "\u3042", "\ud55c", "\u0915", "\u0ba4", "\u1200"]
 # Unassigned (Greek and Coptic block): no font maps it, so Firefox draws the box.
-UNASSIGNED = "͸"
-# The one family the masked context lists, first one installed.
-LATIN = ["DejaVu Sans", "Liberation Sans", "Noto Sans"]
+UNASSIGNED = "\u0378"
+# The one family the masked context lists, first one installed: Latin, Greek,
+# Cyrillic and (Liberation) Hebrew, none of the candidates' scripts.
+LATIN = ["Liberation Sans", "Noto Sans"]
 
 PROBE = """({family, chars, missing}) => {
   const ctx = document.createElement('canvas').getContext('2d');
