@@ -6,7 +6,7 @@ index 8e4fb1910e..1636d5d0ce 100644
  
  int32_t nsGlobalWindowInner::GetScreenX(CallerType aCallerType,
                                          ErrorResult& aError) {
--  // Camoufox: not read from MaskConfig. CamoucatWindow.sys.mjs moves the
+-  // Camoucat: not read from MaskConfig. CamoucatWindow.sys.mjs moves the
 -  // first window to the identity's position, so every other window (a
 -  // popup, a moved window) reports where it is, as in stock.
 -  FORWARD_TO_OUTER_OR_THROW(GetScreenXOuter, (aCallerType, aError), aError, 0);
@@ -32,7 +32,7 @@ index 8e4fb1910e..1636d5d0ce 100644
  
  int32_t nsGlobalWindowInner::GetScreenY(CallerType aCallerType,
                                          ErrorResult& aError) {
--  // Camoufox: not read from MaskConfig. CamoucatWindow.sys.mjs moves the
+-  // Camoucat: not read from MaskConfig. CamoucatWindow.sys.mjs moves the
 -  // first window to the identity's position, so every other window (a
 -  // popup, a moved window) reports where it is, as in stock.
 -  FORWARD_TO_OUTER_OR_THROW(GetScreenYOuter, (aCallerType, aError), aError, 0);
