@@ -18,7 +18,7 @@ username it was sent, so no network access is needed.
 
 Run against a specific build:
     python browser/tests/playwright/patches/proxy-auth-isolation.py --binary /path/to/camoucat-bin
-(or CAMOUFOX_EXECUTABLE_PATH, or the in-tree build; see helpers.resolve_binary.)
+(or CAMOUCAT_EXECUTABLE_PATH, or the in-tree build; see helpers.resolve_binary.)
 
 What PASS means:
     * no request through the shared proxy is refused: no 407 reaches a page

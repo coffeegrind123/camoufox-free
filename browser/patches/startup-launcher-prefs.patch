@@ -25,7 +25,7 @@ diff --git a/modules/libpref/Preferences.cpp b/modules/libpref/Preferences.cpp
  
 +// Camoufox: the launcher's per-identity prefs (CAMOU_PREFS_1..N, one JSON
 +// object split across variables), set as default values right after user.js.
-+// camoufox.cfg applies the same prefs, but autoconfig runs only after
++// camoucat.cfg applies the same prefs, but autoconfig runs only after
 +// xpc::InitializeJSContext() (nsAppRunner.cpp: "AutoConfig files can't
 +// override JS engine start-up prefs"), and StaticPrefs::MaybeInitOncePrefs
 +// freezes every `once` mirror at the first read of any. Whether one is read
@@ -34,7 +34,7 @@ diff --git a/modules/libpref/Preferences.cpp b/modules/libpref/Preferences.cpp
 +// GPUDevice.importExternalTexture for a Windows identity on Linux), while the
 +// same pref in user.js did. Applied here, it no longer depends on start-up order.
 +// A value this cannot set (bad JSON, a wrong type, an integer out of range) is
-+// skipped here, and camoufox.cfg stops the launch naming it.
++// skipped here, and camoucat.cfg stops the launch naming it.
 +static void ApplyLauncherPrefs() {
 +  nsAutoCString raw;
 +  for (int i = 1;; i++) {

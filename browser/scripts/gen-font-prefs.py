@@ -15,7 +15,7 @@ each OS's defines. Regenerate on a Firefox bump:
 
 The file ships in the driver, camoucore.camoucat, so it is written into a
 camoucore checkout (--camoucore DIR, $CAMOUCORE_DIR, or ../camoucore beside this
-repository; see _camoufox_package.py). Commit it there, in a camoucore pull
+repository; see _camoucat_package.py). Commit it there, in a camoucore pull
 request.
 """
 
@@ -25,7 +25,7 @@ import re
 import sys
 from pathlib import Path
 
-from _camoufox_package import add_camoucore_argument, camoucore_package_dir
+from _camoucat_package import add_camoucore_argument, camoucore_package_dir
 
 DEFINES = {
     "windows": {"XP_WIN", "MOZ_WIDGET_WINDOWS"},

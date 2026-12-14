@@ -184,7 +184,7 @@ def test_set_target_keeps_the_patch_tree_and_objdir(tmp_path):
     assert (tree / "obj-linux/keep").read_text() == "object\n"
     mozconfig = (tree / "mozconfig").read_text()
     assert "\nnew base\n" in mozconfig and "old base" not in mozconfig
-    assert mozconfig.startswith("CAMOUFOX_TARGET=x86_64-pc-linux-gnu\nCAMOUFOX_PGO_PROFILE=/pgo\n")
+    assert mozconfig.startswith("CAMOUCAT_TARGET=x86_64-pc-linux-gnu\nCAMOUCAT_PGO_PROFILE=/pgo\n")
 
 
 def test_regen_refuses_a_file_touched_by_a_later_patch(tmp_path, monkeypatch):
@@ -230,7 +230,7 @@ def test_sync_leaves_unchanged_files_and_patched_moz_build_alone(tmp_path):
     (fake / "upstream.sh").write_text("version=1.0\nrelease=test\n")
     for path, content in {
         "additions/example.txt": "example\n",
-        "settings/camoufox.cfg": "pref\n",
+        "settings/camoucat.cfg": "pref\n",
         "settings/capabilities.json": "{}\n",
         "settings/defaults/pref/local-settings.js": "// pref\n",
         "settings/properties.json": "[]\n",

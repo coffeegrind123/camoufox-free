@@ -6,11 +6,11 @@ index 8e4fb1910e..1636d5d0ce 100644
  
  int32_t nsGlobalWindowInner::GetScreenX(CallerType aCallerType,
                                          ErrorResult& aError) {
--  // Camoufox: not read from MaskConfig. CamoufoxWindow.sys.mjs moves the
+-  // Camoufox: not read from MaskConfig. CamoucatWindow.sys.mjs moves the
 -  // first window to the identity's position, so every other window (a
 -  // popup, a moved window) reports where it is, as in stock.
 -  FORWARD_TO_OUTER_OR_THROW(GetScreenXOuter, (aCallerType, aError), aError, 0);
-+  // Camoufox: CamoufoxWindow.sys.mjs moves each window the browser opens to
++  // Camoufox: CamoucatWindow.sys.mjs moves each window the browser opens to
 +  // the identity's position, so where the window manager honours the move this
 +  // reads the real position. Where it placed the window elsewhere, the page
 +  // still reads the identity's (SpoofedWindowPosition). A popup a page opened
@@ -32,11 +32,11 @@ index 8e4fb1910e..1636d5d0ce 100644
  
  int32_t nsGlobalWindowInner::GetScreenY(CallerType aCallerType,
                                          ErrorResult& aError) {
--  // Camoufox: not read from MaskConfig. CamoufoxWindow.sys.mjs moves the
+-  // Camoufox: not read from MaskConfig. CamoucatWindow.sys.mjs moves the
 -  // first window to the identity's position, so every other window (a
 -  // popup, a moved window) reports where it is, as in stock.
 -  FORWARD_TO_OUTER_OR_THROW(GetScreenYOuter, (aCallerType, aError), aError, 0);
-+  // Camoufox: CamoufoxWindow.sys.mjs moves each window the browser opens to
++  // Camoufox: CamoucatWindow.sys.mjs moves each window the browser opens to
 +  // the identity's position, so where the window manager honours the move this
 +  // reads the real position. Where it placed the window elsewhere, the page
 +  // still reads the identity's (SpoofedWindowPosition). A popup a page opened
@@ -92,7 +92,7 @@ index 8e4fb1910e..1636d5d0ce 100644
 +/* static */
 +bool nsGlobalWindowInner::IsPagePopup(nsPIDOMWindowInner* aInner) {
 +  // The spec's "is popup", which window.open with popup features requests:
-+  // such a window is the page's, never one CamoufoxWindow.sys.mjs placed
++  // such a window is the page's, never one CamoucatWindow.sys.mjs placed
 +  // (it skips windows with initialOpenWindowInfo). A page's window.open
 +  // without popup features opens a tab in a placed window.
 +  BrowsingContext* bc = aInner ? aInner->GetBrowsingContext() : nullptr;
@@ -154,7 +154,7 @@ index 5fb08d354b..72429f2a83 100644
                             mozilla::ErrorResult& aError);
 +  // Camoufox: the identity's window.screenX/Y minus where the window really
 +  // is, in CSS pixels: zero without a spoofed position, where the window
-+  // manager put the window where CamoufoxWindow.sys.mjs moved it, and for a
++  // manager put the window where CamoucatWindow.sys.mjs moved it, and for a
 +  // popup a page opened (IsPagePopup), which reports its real position.
 +  static mozilla::CSSIntPoint SpoofedWindowShift(nsIGlobalObject* aGlobal);
 +  // Camoufox: where a page reads the window, when that is not where it really

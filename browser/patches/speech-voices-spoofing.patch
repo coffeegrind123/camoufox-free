@@ -4,7 +4,7 @@ index 0000000000..9e918380d8
 --- /dev/null
 +++ b/dom/base/SpeechVoicesManager.cpp
 @@ -0,0 +1,160 @@
-+/* Camoufox: Per-context speech voices manager */
++/* Camoucat: Per-context speech voices manager */
 +#include "SpeechVoicesManager.h"
 +
 +#include "mozilla/Mutex.h"
@@ -170,7 +170,7 @@ index 0000000000..4e0ac4fa39
 --- /dev/null
 +++ b/dom/base/SpeechVoicesManager.h
 @@ -0,0 +1,35 @@
-+/* Camoufox: Per-context speech voices manager */
++/* Camoucat: Per-context speech voices manager */
 +#ifndef mozilla_dom_SpeechVoicesManager_h
 +#define mozilla_dom_SpeechVoicesManager_h
 +

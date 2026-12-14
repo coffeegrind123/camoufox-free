@@ -10,7 +10,7 @@ with the feature on or off, but the target's server sees that request only
 with it on. Turning the feature off therefore makes a long press observable
 from the network, so camoufox keeps the stock default.
 
-The guard launches camoufox through Playwright, headed on a private Xvfb display,
+The guard launches camoucat through Playwright, headed on a private Xvfb display,
 with Marionette also enabled so the chrome document can be inspected. It holds
 the mouse on a link for twice the long-press delay and asserts the
 #link-preview-panel is open. A second launch with the feature turned off

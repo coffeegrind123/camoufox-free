@@ -1,7 +1,7 @@
 """
 A page sees no resize events while the window settles at a fractional scale.
 
-CamoufoxWindow.sys.mjs holds the window at the identity's size for five
+CamoucatWindow.sys.mjs holds the window at the identity's size for five
 seconds after launch. It measured the misfit in CSS pixels and resized by
 them, but at a display scale of 1.25 a CSS pixel step moves the window by one
 device pixel or two: the content area went 627.2, 628.8, 627.2, ... and never

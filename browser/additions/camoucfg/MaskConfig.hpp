@@ -722,7 +722,7 @@ MSpeechdVoices(const std::string& key = "voices:speechd") {
   return grid ? ExpandSpeechdGrid(*grid) : std::nullopt;
 }
 
-// True while Camoufox owns the voice list, whatever its form: an empty or
+// True while Camoucat owns the voice list, whatever its form: an empty or
 // unusable list must mean "no voices", never "all of the host's".
 inline bool SpoofsVoices() {
   // voices:pool (a context's voices, which only a listing context sees) is

@@ -330,7 +330,7 @@ injected JavaScript, so a page cannot see it.
 
 `browser/upstream.sh` pins `version` and `release`. `browser/Makefile` sources
 and exports it, so every script sees them. Run `make` from `browser/`. The
-Firefox tree lives in `browser/camoufox-<version>-<release>/`. It is generated:
+Firefox tree lives in `browser/camoucat-<version>-<release>/`. It is generated:
 persist a change there as a patch, never as an edit to that tree.
 
 | Path | What it is |
@@ -339,7 +339,7 @@ persist a change there as a patch, never as an edit to that tree.
 | `browser/patches/` | Diffs applied to Firefox: one per behaviour at the top level, plus `playwright/`, `librewolf/` and `ghostery/`. Browser behaviour changes here. |
 | `browser/additions/camoucfg/` | The C++ config layer. `MaskConfig.hpp` reads `CAMOU_CONFIG`, which the patches consult. |
 | `browser/additions/juggler/` | Camoucat's Juggler, Playwright's Firefox protocol. The page agent runs in an isolated world. `input/` holds `MouseDispatch.js` (every synthesized mouse event), `HumanDelay.js`, and the in-browser humanize engine (`humanize=True`): the cursor trajectory generators Cursory (default) and mousecrack, and the pacer. A driver engine (`myuri()`, [`docs/humanize.md`](docs/humanize.md)) runs in the launcher instead and turns the browser's pacing off (`humanize:driver`). |
-| `browser/settings/` | `camoufox.cfg` (prefs), `properties.json` (every config key and its type; a key the browser stops reading is marked `removed`, never deleted). |
+| `browser/settings/` | `camoucat.cfg` (prefs), `properties.json` (every config key and its type; a key the browser stops reading is marked `removed`, never deleted). |
 | `browser/scripts/` | `patch.py` applies patches and writes the mozconfig; `sync_additions.py`, `patchstack.py`, `remote_settings.py`, `package.py`, `install-deps.sh`, font tooling. |
 | `browser/assets/` | Mozconfigs, README images. |
 | `browser/bundle/` | The per-OS `fontconfig/` files and `FONTS-README.txt`. The fonts are a release asset (`make fonts-extract`), pinned by `browser/scripts/data/font-bundle.json`. |
@@ -423,7 +423,7 @@ deletion are disabled. Run the suite that covers your change while you work:
 | `ci/` itself | `python3 -m pytest ci/tests -q` |
 
 - **`browser/tests/playwright/` is not a fork of Playwright's tests.** It holds
-  only `patches/` and `camoufox/`. A deliberate difference from upstream goes
+  only `patches/` and `camoucat/`. A deliberate difference from upstream goes
   in `ci/skiplist.yml`, with its reason.
 - **Tests against an unpackaged build** need `make -C browser stage-fonts` first.
   Without it the browser has no content fonts.

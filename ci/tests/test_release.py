@@ -474,11 +474,11 @@ def test_this_forks_wrapper_is_never_publishable_and_never_asks_a_registry(tmp_p
 def _wheel(tmp_path, version, body=b"print('hi')\n"):
     import zipfile
 
-    path = tmp_path / f"camoufox-{version}-py3-none-any.whl"
+    path = tmp_path / f"camoucat-{version}-py3-none-any.whl"
     with zipfile.ZipFile(path, "w") as z:
         z.writestr("camoucat/__init__.py", body)
-        z.writestr(f"camoufox-{version}.dist-info/METADATA", f"Name: camoucat\nVersion: {version}\n")
-        z.writestr(f"camoufox-{version}.dist-info/RECORD", f"camoucat/__init__.py,sha256={version}\n")
+        z.writestr(f"camoucat-{version}.dist-info/METADATA", f"Name: camoucat\nVersion: {version}\n")
+        z.writestr(f"camoucat-{version}.dist-info/RECORD", f"camoucat/__init__.py,sha256={version}\n")
     return path
 
 
@@ -486,7 +486,7 @@ def _tarball(tmp_path, version, body=b"export {};\n"):
     import io
     import tarfile
 
-    path = tmp_path / f"camoucat-camoufox-{version}.tgz"
+    path = tmp_path / f"camoucat-camoucat-{version}.tgz"
     with tarfile.open(path, "w:gz") as t:
         for name, data in {"package/package.json": f'{{"version": "{version}"}}'.encode(),
                            "package/dist/index.js": body}.items():

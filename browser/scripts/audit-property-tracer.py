@@ -427,7 +427,7 @@ def _parse_args(argv: Iterable[str] | None = None) -> argparse.Namespace:
         "source",
         nargs="?",
         type=Path,
-        default=browser_root / f"camoufox-{version}-{release}",
+        default=browser_root / f"camoucat-{version}-{release}",
         help="prepared Firefox source tree (default: the pin in upstream.sh)",
     )
     parser.add_argument(

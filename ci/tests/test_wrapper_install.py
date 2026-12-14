@@ -71,7 +71,7 @@ def npm_dir(tmp_path_factory) -> Path:
 def installed(stamped, venv, npm_dir, tmp_path_factory):
     """camoucore from CAMOUCORE_DIR (both registries' packages), then the wrapper."""
     script = Path(CAMOUCORE) / "scripts" / "install-driver.sh"
-    _run(["bash", script, "camoufox",
+    _run(["bash", script, "camoucat",
           venv, npm_dir, "geoip"])
     _run([venv / "bin" / "pip", "install", "-q", "--no-deps", "--force-reinstall", stamped])
     packs = tmp_path_factory.mktemp("packs")
@@ -82,7 +82,7 @@ def installed(stamped, venv, npm_dir, tmp_path_factory):
 
 
 def _check(venv, *args, cwd):
-    # Run outside the checkout: its camoufox/ would shadow the installed one.
+    # Run outside the checkout: its camoucat/ would shadow the installed one.
     env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
     # The wrapper pins camoucore by commit, so a checkout install is checked
     # by its commit, as the driver action checks a ci/driver-ref install.
@@ -95,7 +95,7 @@ def test_the_python_wrapper_is_camoucores_launcher(installed, tmp_path):
     venv, _ = installed
     print(_check(venv, cwd=tmp_path).stdout)
     probe = _run([venv / "bin" / "python", "-c",
-                  "import json, camoufox.sync_api as a, camoucore.camoucat.sync_api as b\n"
+                  "import json, camoucat.sync_api as a, camoucore.camoucat.sync_api as b\n"
                   "from camoucore.camoucat import browser_pin\n"
                   "print(json.dumps([a is b, str(browser_pin.pin_file()), browser_pin.load_pin().tag]))"],
                  cwd=tmp_path).stdout
@@ -103,11 +103,11 @@ def test_the_python_wrapper_is_camoucores_launcher(installed, tmp_path):
     assert same
     assert Path(pin_file).parent.name == release.PIN_PACKAGE and str(venv) in pin_file
     assert tag == TAG
-    for cmd in ([venv / "bin" / "camoufox", "--help"], [venv / "bin" / "python", "-m", "camoufox", "--help"]):
+    for cmd in ([venv / "bin" / "camoucat", "--help"], [venv / "bin" / "python", "-m", "camoucat", "--help"]):
         assert "fetch" in _run(cmd, cwd=tmp_path).stdout
 
 
 def test_the_npm_wrapper_is_camoucores_launcher(installed, tmp_path):
     venv, npm_dir = installed
     print(_check(venv, "--no-python", "--npm-dir", npm_dir, cwd=tmp_path).stdout)
-    assert "fetch" in _run(["npx", "--no-install", "camoufox", "--help"], cwd=npm_dir).stdout
+    assert "fetch" in _run(["npx", "--no-install", "camoucat", "--help"], cwd=npm_dir).stdout

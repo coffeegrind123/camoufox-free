@@ -33,7 +33,7 @@ all. Without it the first undelivered coordinate wedges the browser and the
 sweep dies there, reporting one point instead of the whole failing set.
 
 Run against a specific build:
-    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoucat-bin python3 browser/tests/playwright/patches/mouse-boundary-sweep.py
+    CAMOUCAT_EXECUTABLE_PATH=/path/to/camoucat-bin python3 browser/tests/playwright/patches/mouse-boundary-sweep.py
 
 What PASS means: every ring coordinate, on every spoofed OS, humanized and not,
 and under a Windows identity at fractional display scales on every visit, was

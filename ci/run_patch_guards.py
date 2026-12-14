@@ -42,6 +42,7 @@ GROUPS: Dict[str, Tuple[str, ...]] = {
         "baseline-protections",
         "bundled-font-groups",
         "context-app-version",
+        "context-font-local-routes",
         "context-http-user-agent",
         "context-lists-across-processes",
         "context-locale-follows",
@@ -80,6 +81,7 @@ GROUPS: Dict[str, Tuple[str, ...]] = {
         "webgl-spoofed-limit-cost",
         "webgl-transform-feedback-capacity",
         "webgl-viewport-point-limits",
+        "webauthn-client-capabilities",
         "webrtc-context-ip",
         "webrtc-port-range",
         "webrtc-proxy-local-network",
@@ -109,6 +111,7 @@ GROUPS: Dict[str, Tuple[str, ...]] = {
         "main-world-init-script",
         "mouse-boundary-sweep",
         "near-edge-mouse-deadlock",
+        "new-page-context-close",
         "noop-mousemove-deadlock",
         "occluded-window-active",
         "pointer-lock-offscreen",
@@ -129,6 +132,7 @@ GROUPS: Dict[str, Tuple[str, ...]] = {
     "parity": (
         "bare-launch-host-fonts",
         "canvas-glyphs-as-windows",
+        "browser-ui-branding",
         "certificate-revocations",
         "contentaccessible-parity",
         "context-proxy-browser-traffic",
@@ -185,7 +189,6 @@ GROUPS: Dict[str, Tuple[str, ...]] = {
         "video-frame-canvas-readback",
         "virtual-display-window-visible",
         "webgl-headless-parity",
-        "webauthn-claimed-os",
         "windows-crt-math",
         "windows-exe-manifest",
         "windows-keyboard",
@@ -196,8 +199,10 @@ GROUPS: Dict[str, Tuple[str, ...]] = {
 def guard_env(binary: Path) -> Dict[str, str]:
     """The environment every guard runs in."""
     return {
-        # The guards drive the browser through the installed camoufox driver,
+        # The guards drive the browser through the installed camoucat driver,
         # which resolves the binary from this variable rather than a packaged install.
+        # Guards and drivers from before the rename read the old name.
+        "CAMOUCAT_EXECUTABLE_PATH": str(binary),
         "CAMOUFOX_EXECUTABLE_PATH": str(binary),
         # A guard writes to a pipe, which Python block-buffers; a guard killed at
         # the timeout lost every line still buffered, so a hang's log never said

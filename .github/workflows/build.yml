@@ -69,7 +69,7 @@ jobs:
       # multibuild.py sets the same value again before building.
       BUILD_TARGET: ${{ matrix.target }},${{ matrix.arch }}
       # scripts/package.py stages this exact release under addons/UBO/.
-      CAMOUFOX_UBO: ${{ needs.ubo.outputs.pin }}
+      CAMOUCAT_UBO: ${{ needs.ubo.outputs.pin }}
     strategy:
       matrix:
         # This fork only ships the Linux x86_64 build its Docker image runs;
@@ -223,7 +223,7 @@ jobs:
           # test artifact is dist/bin with gaps filled in, so a file the
           # packager drops passed every suite; cg.20 shipped without
           # capabilities.json that way.
-          for required in camoucat-bin properties.json capabilities.json camoufox.cfg fonts/groups.json fonts/LMW fontconfig/linux addons/UBO/manifest.json mesa/lib/libEGL.so.1; do
+          for required in camoucat-bin properties.json capabilities.json camoucat.cfg fonts/groups.json fonts/LMW fontconfig/linux addons/UBO/manifest.json mesa/lib/libEGL.so.1; do
             [ -e "/opt/cf-release/$required" ] || { echo "::error::release zip is missing $required"; exit 1; }
           done
           sudo "$python" -m venv /opt/cf-guard/venv
@@ -250,7 +250,7 @@ jobs:
 
           as_guard /opt/cf-guard/fetch-ubo.py seed /opt/cf-release/camoucat-bin --out "$home"
           # cfguard's home is 0700; root reads the seed, the zip keeps its owner.
-          sudo "$python" browser/scripts/fetch-ubo.py inject "$zip" "$home/camoufox-seed"
+          sudo "$python" browser/scripts/fetch-ubo.py inject "$zip" "$home/camoucat-seed"
           sudo rm -rf /opt/cf-release
           sudo mkdir -p /opt/cf-release
           sudo unzip -q "$zip" -d /opt/cf-release

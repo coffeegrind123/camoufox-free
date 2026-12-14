@@ -29,7 +29,7 @@ recording paused (Cursory replays recorded hands, hesitations included), and
 never less than a frame, which only the generator's own clock gives.
 
 Run against a specific build:
-    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoucat-bin python browser/tests/playwright/patches/humanize-mouse-trajectory.py
+    CAMOUCAT_EXECUTABLE_PATH=/path/to/camoucat-bin python browser/tests/playwright/patches/humanize-mouse-trajectory.py
 (without the env var it uses the camoufox-managed browser download.)
 Against an unpackaged objdir build, run `make -C browser stage-fonts` first: these launch
 through AsyncCamoucat, which sets FONTCONFIG_FILE, and a build with no bundled

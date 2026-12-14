@@ -12,7 +12,7 @@ is larger than the whole window's chrome. Stock places the content area inside
 the window, and an event's screenX - clientX equals mozInnerScreenX. An event the
 page constructs keeps the screen point it was given.
 
-Launch moves the first window to the identity's position (CamoufoxWindow.sys.mjs
+Launch moves the first window to the identity's position (CamoucatWindow.sys.mjs
 holds it there for 5 s), so on its own the real and spoofed positions agree and
 nothing here would be exercised. Once the hold has ended the guard moves the
 real window elsewhere through Xlib, as a window manager or the user would, and
@@ -41,7 +41,7 @@ SPOOFED = {"window.screenX": 300, "window.screenY": 200,
 # Where the guard puts the real window once the startup hold is over: away from
 # SPOOFED, inside the 1400x900 display.
 REAL = (40, 30)
-# CamoufoxWindow.sys.mjs moves the first window back to the identity's
+# CamoucatWindow.sys.mjs moves the first window back to the identity's
 # position for 5 s after it opens.
 POSITION_HOLD_S = 6
 
