@@ -35,13 +35,12 @@ list that claims the system face once does.
 import asyncio
 import json
 import sys
-from importlib.resources import files
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import launch_kwargs, launcher_files  # noqa: E402
 
-CAMOUFOX = launcher_files()
+CAMOUCAT = launcher_files()
 
 ORIGIN = "https://camoucat.test/"
 # The ratio counts the names fallback pays for the system face under. Measured
