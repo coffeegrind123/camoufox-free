@@ -186,6 +186,7 @@ GROUPS: Dict[str, Tuple[str, ...]] = {
         "system-font-size-windows",
         "tls-client-hello-parity",
         "tracking-protection-lists",
+        "viewport-fractional-scale",
         "viewport-no-rdm",
         "video-frame-canvas-readback",
         "virtual-display-window-visible",
