@@ -5,19 +5,19 @@ description: >-
   `camoucore` package; this fork's driver is coffeegrind123/camoucore
   (upstream's CamouBrowser/camoucore with this fork's launcher changes and no
   telemetry). This repository ships the browser and the `camoucat` release
-  wrapper (pyproject.toml, camoucat/ and camoucat_pin/ at its root; npm/),
+  wrapper (packages/camoucat: pypi/ and npm/),
   which is that launcher under its own name. The wrapper is always installed
   from this checkout, so `import camoucat` and the `camoucat` CLI are what
   users get. If ci/driver-ref holds a camoucore git ref, camoucore is first
   installed from that ref of coffeegrind123/camoucore with its
   scripts/install-driver.sh and the wrapper goes on top without its
-  dependencies. This fork's ci/driver-ref always names the commit the root
-  pyproject.toml pins (that fork publishes no registry packages), so CI always
+  dependencies. This fork's ci/driver-ref always names the commit
+  packages/camoucat/pypi/pyproject.toml pins (that fork publishes no registry packages), so CI always
   takes that path; the default path (the wrapper with the camoucore it pins)
   is what a ref-less checkout gets. ci/check_wrapper.py then checks the install
   against camoucore's wrapper contract, and that the camoucore installed is the
   commit the wrapper pins. See ci/README.md, "The driver".
-  With `wrapper: camoufox` the package in camoufox/, Camoucat's old name, is
+  With `wrapper: camoufox` the package in packages/camoufox, Camoucat's old name, is
   installed on top of it (silent, at the wrapper's own version).
 
   The Python driver goes into a virtualenv made with --system-site-packages
@@ -56,10 +56,10 @@ runs:
         VENV: ${{ inputs.venv }}
         WRAPPER: ${{ inputs.wrapper }}
       run: |
-        src="$GITHUB_WORKSPACE" also=""
+        src="$GITHUB_WORKSPACE/packages/camoucat" also=""
         if [ "$WRAPPER" != camoucat ]; then
           # The old name installs camoucat, which here is this checkout's.
-          src="$GITHUB_WORKSPACE/$WRAPPER" also="$GITHUB_WORKSPACE"
+          also="$src" src="$GITHUB_WORKSPACE/packages/$WRAPPER"
         fi
         ref=""
         if [ -f "$GITHUB_WORKSPACE/ci/driver-ref" ]; then
@@ -100,9 +100,9 @@ runs:
         ALSO: ${{ steps.ref.outputs.also }}
         WRAPPER: ${{ inputs.wrapper }}
       run: |
-        spec="$SRC"
-        if [ -n "$EXTRAS" ]; then spec="${SRC}[${EXTRAS}]"; fi
-        "$VENV/bin/python" -m pip install --upgrade "$spec" ${ALSO:+"$ALSO"}
+        spec="$SRC/pypi"
+        if [ -n "$EXTRAS" ]; then spec="${spec}[${EXTRAS}]"; fi
+        "$VENV/bin/python" -m pip install --upgrade "$spec" ${ALSO:+"$ALSO/pypi"}
         if [ -n "$NPM_DIR" ]; then
           mkdir -p "$NPM_DIR"
           pack=$(mktemp -d)
@@ -136,7 +136,7 @@ runs:
         "$GITHUB_WORKSPACE/.ci-work/camoucore/scripts/install-driver.sh" "$WRAPPER" "$VENV" "$NPM_DIR" "$EXTRAS"
         # --no-deps: the camoucore just installed stands in for the release
         # the wrapper pins.
-        "$VENV/bin/python" -m pip install --no-deps "$SRC" ${ALSO:+"$ALSO"}
+        "$VENV/bin/python" -m pip install --no-deps "$SRC/pypi" ${ALSO:+"$ALSO/pypi"}
         if [ -n "$NPM_DIR" ]; then
           pack=$(mktemp -d)
           for dir in "$SRC" $ALSO; do
@@ -164,6 +164,10 @@ runs:
           args+=(--camoucore-commit "$(git -C "$GITHUB_WORKSPACE/.ci-work/camoucore" rev-parse HEAD)")
         fi
         if [ -n "$NPM_DIR" ]; then args+=(--npm-dir "$NPM_DIR"); fi
-        # Out of the checkout, whose camoucat/ would shadow the installed one.
         cd "$RUNNER_TEMP"
         "$VENV/bin/python" "$GITHUB_WORKSPACE/ci/check_wrapper.py" "${args[@]}"
+        # The contract imports the npm package. CommonJS projects require() it,
+        # which Node refuses for a module that awaits at its top level.
+        if [ -n "$NPM_DIR" ]; then
+          cd "$NPM_DIR" && node -e 'require(process.argv[1])' "$WRAPPER"
+        fi

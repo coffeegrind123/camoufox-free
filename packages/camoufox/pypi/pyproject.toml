@@ -1,9 +1,9 @@
 # `camoufox`, Camoucat's name before the rename: camoucore.camoufox (silent in
 # this fork's camoucore) over this repository's `camoucat` wrapper. This fork
 # publishes neither (ci/README.md, "The camoufox packages"): install the wrapper
-# from a commit first, then this from the same commit's camoufox/.
+# from a commit first, then this from the same commit's packages/camoufox/pypi.
 #
-# It depends on `camoucat` at exactly the wrapper's version (pyproject.toml),
+# It depends on `camoucat` at exactly the wrapper's version (packages/camoucat/pypi),
 # a version PyPI does not have, so only this fork's wrapper satisfies it: with
 # that wrapper missing, pip fails instead of fetching upstream's registry
 # camoucat (and the camoucore it pins). ci/tests/test_release.py keeps
