@@ -58,11 +58,14 @@ be listed there.
 | `timezone-spoofing.patch` | `timezone` |
 | `touchscreen-fingerprint-spoofing.patch` | `navigator.maxTouchPoints` |
 | `virtual-display-claimed-screen.patch` | `screen.width`, `screen.height`, `screen.avail*` (the X screen reports the claimed screen when it is smaller) |
+| `pointer-lock-unadjusted.patch` | `navigator.platform` (the document's context's, through `NavigatorManager::GetSpoofedOS()`) |
 | `voice-spoofing.patch` | `voices`, `voices:speechd`, `voices:blockIfNotDefined`, `voices:pool` |
 | `webauthn-client-capabilities.patch` | the presenting context's OS via `NavigatorManager::GetSpoofedOS()` (no config key) |
+| `webauthn-uvpaa-macos.patch` | `navigator.platform` (the window's context's, through `NavigatorManager::GetSpoofedOS()`) |
 | `webgl-spoofing.patch` | `webGl:*`, `webGl2:*` (per context: `setWebGLConfig` replaces the tables with the context GPU's) |
 | `webgpu-limits-spoofing.patch` | `webGpu:limits` |
 | `webrtc-ip-spoofing.patch` | `webrtc:ipv4`, `webrtc:ipv6`, `navigator.platform` |
+| `window-frame-headless.patch` | `navigator.platform` (through `GetSpoofedOS()`), `window.devicePixelRatio` |
 | `window-screen-origin.patch` | `window.screenX`, `window.screenY` (`window.screenX/Y`, `mozInnerScreenX/Y` and mouse and touch event `screenX/Y` read the identity's position where the window manager left the window elsewhere; zero shift for a popup a page opened, which reports where it is; CamoucatWindow.sys.mjs moves the real window there first) |
 | `window-sizing-claimed-os.patch` | `window.frameLeft`, `window.frameTop`, `window.frameRight`, `window.frameBottom` (a page's `outerWidth/outerHeight` and screen points measure the content area inside that frame; none in fullscreen) |
 | `windows-keyboard.patch` | `input:windowsKeyboard` (launch-wide: the shortcut tables and GTK's key handling are process-level) |
@@ -94,6 +97,8 @@ already set up, and do not add the include or `LOCAL_INCLUDES` themselves:
 | `font-system-fonts-css2.patch`, `system-ui-font-spoofing.patch`, `webauthn-client-capabilities.patch`, `webrtc-ip-spoofing.patch`, `zz-stock-cost-parity.patch` | `navigator-spoofing.patch` for `NavigatorManager::GetSpoofedOS()` |
 | `per-context-http-user-agent.patch` | `navigator-spoofing.patch` for `NavigatorManager::GetUserAgent()` (exported as `mozilla/dom/NavigatorManager.h`); `cross-process-storage.patch` for reading the context's value in the parent and worker processes |
 | `virtual-display-claimed-screen.patch` | `windows-keyboard.patch` for `/camoucfg` in `widget/gtk/moz.build` |
+| `window-frame-headless.patch` | `headless-claimed-screen.patch` for `/camoucfg` in `widget/headless/moz.build` |
+| `webauthn-uvpaa-macos.patch` | `webauthn-client-capabilities.patch` for `/camoucfg` in `dom/webauthn/moz.build` |
 | `windows-keyboard.patch` | `touchscreen-fingerprint-spoofing.patch` for `/camoucfg` in `dom/events/moz.build` |
 | `window-screen-origin.patch` | `fingerprint-injection.patch` for `MaskConfig.hpp` in `dom/base/nsGlobalWindowInner.cpp` |
 | `window-sizing-claimed-os.patch` | `window-screen-origin.patch` for `nsGlobalWindowInner::SpoofedScreenShift()` and `SpoofedWindowShift()`; `fingerprint-injection.patch` for `MaskConfig.hpp` in `dom/base/nsGlobalWindowInner.cpp` |

@@ -23,10 +23,8 @@ What PASS means:
 
 import asyncio
 import http.server
-import json
 import sys
 import threading
-import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -53,28 +51,23 @@ OWN_READY = """
 """
 
 
-# The font arrives after FONT_DELAY_S and is not a font, so its load ends in
-# loadingerror: an end of loading either way, without shipping a font file.
-FONT_DELAY_S = 1.0
+# The font is held until the driver has asked for ready. It is not a font, so its
+# load ends in an error: an end of loading either way, without shipping a file.
 SLOW_FONT_PAGE = b"""<style>@font-face { font-family: Slow; src: url(/slow.ttf); }
-p { font-family: Slow; }</style><p>text</p>
-<script>
-  // Every FontFaceSet event with its time, so a failure says how the load ended.
-  const log = [];
-  for (const type of ['loading', 'loadingdone', 'loadingerror']) {
-    document.fonts.addEventListener(type, (e) => {
-      log.push([type, Math.round(performance.now()), e.fontfaces.map((f) => f.status)]);
-      document.body.dataset.log = JSON.stringify(log);
-      if (type === 'loadingerror') document.body.dataset.done = String(performance.now());
-    });
-  }
-</script>"""
+p { font-family: Slow; }</style><p>text</p>"""
+
+# The font's own status, not the page's loadingerror: Firefox resolves ready
+# before it dispatches that event, and drops the event when a stylesheet is
+# added in between.
+FONT_STATUS_AT_READY = "document.fonts.ready.then(() => [...document.fonts][0].status)"
 
 
 class SlowFont(http.server.BaseHTTPRequestHandler):
+    release = threading.Event()
+
     def do_GET(self):
         if self.path == "/slow.ttf":
-            time.sleep(FONT_DELAY_S)
+            self.release.wait()
             body, kind = b"not a font", "font/ttf"
         else:
             body, kind = SLOW_FONT_PAGE, "text/html"
@@ -88,48 +81,32 @@ class SlowFont(http.server.BaseHTTPRequestHandler):
         pass
 
 
-async def driver_ready_while_loading(browser) -> tuple:
+async def font_status_at_ready(browser):
+    """The slow font's status when the driver's ready settles, or None if it does not."""
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), SlowFont)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         page = await browser.new_page()
         await page.goto(f"http://127.0.0.1:{server.server_address[1]}/", wait_until="commit")
         await page.wait_for_function("document.fonts.status === 'loading'")
-        try:
-            # What the page has seen at the moment the driver's ready settles,
-            # read inside its callback: an order, not a comparison of two
-            # performance.now() readings, which Firefox clamps to 1 ms with
-            # jitter (CI once read (1124, 1125) for one task).
-            settled = await asyncio.wait_for(page.evaluate("""document.fonts.ready.then(() => ({
-              at: performance.now(), done: document.body.dataset.done || null,
-              events: document.body.dataset.log || '[]'}))"""), FONT_DELAY_S + 10)
-        except asyncio.TimeoutError:
-            return None, None
-        if "loadingdone" not in settled["events"]:
-            # Diagnostics: did the load's end come late, or never?
-            try:
-                await page.wait_for_function("document.body.dataset.done !== undefined", timeout=5000)
-            except Exception:
-                pass
-            late = await page.evaluate("""() => ({done: document.body.dataset.done || null,
-              events: document.body.dataset.log || '[]', status: document.fonts.status,
-              faces: [...document.fonts].map((f) => [f.family, f.status])})""")
-            print(f"  diagnostics: ready settled {settled}; afterwards {late}")
-        # Stock Firefox 159 (Linux and Windows, measured 2026-12-05) settles
-        # ready after loadingdone and before loadingerror (FontFaceSet::
-        # MaybeResolve resolves ready, dispatches loadingdone, whose listener's
-        # microtask checkpoint runs ready's callbacks, then loadingerror). So the
-        # load has finished once loadingdone has fired; loadingerror comes after.
-        seen = [event[0] for event in json.loads(settled["events"])]
-        return settled["at"], seen
+        status = asyncio.create_task(page.evaluate(FONT_STATUS_AT_READY))
+        await page.evaluate("0")  # answered after the page has taken the request above
+        SlowFont.release.set()
+        return await asyncio.wait_for(status, 30)
+    except asyncio.TimeoutError:
+        return None
     finally:
+        SlowFont.release.set()
         server.shutdown()
 
 
 async def main() -> int:
+    from camoucat import DefaultAddons
     from camoucat.async_api import AsyncCamoucat
 
+    # uBlock Origin holds requests while it starts, the font's included.
     async with AsyncCamoucat(headless=True, os="linux", i_know_what_im_doing=True,
+                             exclude_addons=[DefaultAddons.UBO],
                              executable_path=str(resolve_binary())) as browser:
         page = await browser.new_page()
         await page.set_content("<p style='font-family: serif'>text</p>")
@@ -140,15 +117,14 @@ async def main() -> int:
         await page.wait_for_function("document.body.dataset.own !== undefined")
         own = await page.evaluate("document.body.dataset.own")
         after_own = await page.evaluate("document.body.dataset.hits")
-        ready_at, done_at = await driver_ready_while_loading(browser)
+        font_status = await font_status_at_ready(browser)
 
     checks = [
         ("a screenshot fires no then getter", after_screenshot == "[]", after_screenshot),
         ("the page's own ready resolves to the set", own == "true", own),
         ("the trap fires for the page's own ready", "[object FontFaceSet]" in after_own, after_own),
-        ("the driver's ready settles while a web font loads", ready_at is not None, ready_at),
-        ("and not before the font's load has finished (loadingdone fired, as stock)",
-         ready_at is not None and done_at is not None and "loadingdone" in done_at, (ready_at, done_at)),
+        ("the driver's ready settles while a web font loads", font_status is not None, font_status),
+        ("and not before the font's load has finished", font_status == "error", font_status),
     ]
     passed = True
     for label, ok, got in checks:

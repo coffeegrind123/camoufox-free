@@ -209,7 +209,7 @@ def test_bundled_ubo_keeps_its_packaged_lists_without_a_policy(tmp_path):
     assert "prefetchingDisabled: true" not in background
     # The regional branch can no longer select a list; the default-on branch is untouched.
     assert "        if ( this.listMatchesEnvironment(list) ) {\n" not in storage
-    assert "        if ( false && this.listMatchesEnvironment(list) ) {\n" in storage
+    assert "        if ( packaged && this.listMatchesEnvironment(list) ) {\n" in storage
     assert "        if ( list.off !== true ) {\n            selectedListKeys.push(key);" in storage
     assert not (BROWSER_ROOT / "settings" / "distribution" / "policies.json").exists()
 
@@ -299,6 +299,22 @@ def test_a_ubo_whose_default_moved_is_refused(tmp_path, rel, line):
     for name, text in SOURCES.items():
         (js / name).write_text(text.replace(line, "") if name == rel else text, encoding="utf-8")
     with pytest.raises(SystemExit, match="uBO changed"):
+        fetch_ubo.freeze_lists(str(tmp_path))
+
+
+def test_a_first_run_selects_only_packaged_lists(tmp_path):
+    """uBO selects the regional list of its locale, which it would download at every
+    launch before it filters: a German, French or Spanish identity's frames waited 30 s."""
+    source = (staged(tmp_path) / "js" / "storage.js").read_text(encoding="utf-8")
+    assert "if ( packaged && this.listMatchesEnvironment(list) ) {" in source
+
+
+def test_a_ubo_whose_regional_selection_moved_is_refused(tmp_path):
+    js = tmp_path / "js"
+    js.mkdir()
+    (js / "background.js").write_text(SOURCES["background.js"])
+    (js / "storage.js").write_text("// moved\n")
+    with pytest.raises(SystemExit, match="LIST_EDITS"):
         fetch_ubo.freeze_lists(str(tmp_path))
 
 
