@@ -88,6 +88,7 @@ GROUPS: Dict[str, Tuple[str, ...]] = {
         "webrtc-proxy-local-network",
         "webrtc-proxy-no-udp-around",
         "webrtc-socks5-udp",
+        "window-fits-screen",
         "window-screen-origin",
         "window-sizing-claimed-os",
         "worker-config-reads",
