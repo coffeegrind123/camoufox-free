@@ -70,7 +70,7 @@ MACOS = (0, 85, 0, 0)
 # otherwise enlarge it past the drawn window.
 SCREEN = (1366, 768)
 
-# CamoufoxWindow.sys.mjs holds the startup size for 5 s from the window opening.
+# CamoucatWindow.sys.mjs holds the startup size for 5 s from the window opening.
 HOLD_MS = 5500
 
 TOP_URL = "https://top.camoufox.test/"
@@ -138,7 +138,7 @@ def probe(resize: bool = False, **kwargs) -> dict:
         page.context.route("https://*.camoufox.test/**", serve)
         page.goto(TOP_URL)
         page.frame_locator("iframe").locator("body").wait_for(state="attached")
-        # CamoufoxWindow.sys.mjs resizes the window for 5 s after it opens; a
+        # CamoucatWindow.sys.mjs resizes the window for 5 s after it opens; a
         # page and its iframe measured across one of those resizes differ.
         page.wait_for_timeout(HOLD_MS)
         result = {"first": measure(page)}

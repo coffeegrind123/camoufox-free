@@ -9,7 +9,7 @@ race against the parent's pre-created dom.properties bundle on Windows
 (fr-FR validation messages English in 3 of 4 launches), and mirror-once prefs
 were ignored. The launchers therefore also pass the prefs as CAMOU_PREFS_1..N,
 which libpref applies right after user.js (startup-launcher-prefs.patch) and
-browser/settings/camoufox.cfg applies again, stopping the launch on a bad one.
+browser/settings/camoucat.cfg applies again, stopping the launch on a bad one.
 
 The guard passes a page-visible pref ONLY through CAMOU_PREFS_1 (not through
 firefox_user_prefs, so juggler never sets it): dom.gamepad.enabled=false removes
@@ -123,7 +123,7 @@ def main() -> int:
     if control != "function":
         failures.append(f"control launch: getGamepads is {control} (expected function) -- check is vacuous")
     if applied != "undefined":
-        failures.append("a pref passed via CAMOU_PREFS was not applied at startup (camoufox.cfg block missing?)")
+        failures.append("a pref passed via CAMOU_PREFS was not applied at startup (camoucat.cfg block missing?)")
 
     webgpu = {"dom.webgpu.enabled": True}
     once_control = external_texture(binary, {**webgpu, "dom.webgpu.external-texture.enabled": False})

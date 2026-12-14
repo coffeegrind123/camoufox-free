@@ -47,7 +47,7 @@ def upstream_version() -> tuple[str, str]:
 
 def source_dir() -> Path:
     version, release = upstream_version()
-    return REPO / f"camoufox-{version}-{release}"
+    return REPO / f"camoucat-{version}-{release}"
 
 
 def ordered_patches() -> List[Path]:

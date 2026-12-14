@@ -45,7 +45,7 @@ are listed in [`browser/patches/patch-dependencies.md`](../browser/patches/patch
 
 ## The Source Tree and Its Make Targets
 
-The Firefox tree is `browser/camoufox-<version>-<release>/` (from
+The Firefox tree is `browser/camoucat-<version>-<release>/` (from
 `browser/upstream.sh`). It is a git repository whose `unpatched` tag is plain
 Firefox plus `browser/additions/` and `browser/settings/`. Run every target, and
 every command in this guide that does not say otherwise, from `browser/`:
@@ -120,7 +120,7 @@ make patch ./patches/patch-name.patch     # fails, leaving .rej files
 Find the reject files:
 
 ```bash
-cd camoufox-<version>-<release>
+cd camoucat-<version>-<release>
 find . -name '*.rej' -type f
 ```
 
@@ -163,7 +163,7 @@ find . -name '*.rej' -o -name '*.orig' | xargs rm -f
 From `browser/`:
 
 ```bash
-(cd camoufox-<version>-<release> && git add -N path/to/new/file.cpp)   # new files only
+(cd camoucat-<version>-<release> && git add -N path/to/new/file.cpp)   # new files only
 make diff > patches/patch-name.patch
 ```
 
@@ -274,7 +274,7 @@ mouseOrPointerEvent.convertToPointer = aOptions.mConvertToPointer;
 
 ```bash
 # Search across the codebase
-grep -r "FunctionName" camoufox-<version>/ --include="*.cpp"
+grep -r "FunctionName" browser/camoucat-<version>-<release>/ --include="*.cpp"
 ```
 
 ### Type 4: New Parameter Added to Function Calls
@@ -366,7 +366,7 @@ since the last sync, then port it like any other patch:
 ```bash
 make dir
 make workspace ./patches/playwright/0-playwright.patch
-# port the upstream changes into camoufox-<version>-<release>/
+# port the upstream changes into camoucat-<version>-<release>/
 make diff > patches/playwright/0-playwright.patch
 ```
 

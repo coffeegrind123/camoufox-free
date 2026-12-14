@@ -7,8 +7,8 @@ downstream build graph, stay stable. Baseline mode also creates the files that
 
 Run from browser/:
 
-    python3 scripts/sync_additions.py camoufox-<version>-<release>
-    python3 scripts/sync_additions.py camoufox-<version>-<release> --baseline
+    python3 scripts/sync_additions.py camoucat-<version>-<release>
+    python3 scripts/sync_additions.py camoucat-<version>-<release> --baseline
 """
 
 import argparse
@@ -20,7 +20,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 SETTINGS = {
-    "settings/camoufox.cfg": "lw/camoufox.cfg",
+    "settings/camoucat.cfg": "lw/camoucat.cfg",
     "settings/capabilities.json": "lw/capabilities.json",
     "settings/defaults/pref/local-settings.js": "lw/local-settings.js",
     "settings/properties.json": "lw/properties.json",

@@ -80,13 +80,14 @@ PIP=".venv/bin/pip"
 # The launcher is camoucore.camoucat; this fork's comes from
 # coffeegrind123/camoucore, which publishes no packages. By default this
 # repository's `camoucat` wrapper is installed, which pins that camoucore by
-# commit (PyPI's camoucat and camoucore are upstream's). CAMOUFOX_DRIVER picks
+# commit (PyPI's camoucat and camoucore are upstream's). CAMOUCAT_DRIVER (or
+# the old CAMOUFOX_DRIVER) picks
 # another one: a version ("camoucat==0.6.0", upstream's) or a camoucore
 # checkout ("<camoucore>/python"), which gets this repository's
 # wrapper on top (without deps, so the checkout stays).
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
 WRAPPER="$REPO_ROOT/packages/camoucat/pypi"
-DRIVER="${CAMOUFOX_DRIVER:-$WRAPPER}"
+DRIVER="${CAMOUCAT_DRIVER:-${CAMOUFOX_DRIVER:-$WRAPPER}}"
 echo "==> Installing the camoucat driver ($DRIVER)..."
 $PIP uninstall -y camoucat camoufox camoucore cloverlabs-camoufox >/dev/null 2>&1 || true
 $PIP install -q --force-reinstall "$DRIVER"
@@ -100,9 +101,9 @@ fi
 LOCAL_BIN=""
 if [[ "$BINARY_MODE" != "fetched" ]]; then
     if [[ "$(uname -s)" == "Darwin" ]]; then
-        LOCAL_GLOB=(../../camoufox-*/obj-*-apple-darwin/dist/Camoucat.app/Contents/MacOS/camoucat)
+        LOCAL_GLOB=(../../camoucat-*/obj-*-apple-darwin/dist/Camoucat.app/Contents/MacOS/camoucat)
     else
-        LOCAL_GLOB=(../../camoufox-*/obj-*-linux-*/dist/bin/camoucat-bin)
+        LOCAL_GLOB=(../../camoucat-*/obj-*-linux-*/dist/bin/camoucat-bin)
     fi
     # shellcheck disable=SC2012
     LOCAL_BIN=$(ls -1t "${LOCAL_GLOB[@]}" 2>/dev/null | head -1 || true)

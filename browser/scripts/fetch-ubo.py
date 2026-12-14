@@ -37,12 +37,12 @@ reaches the browser only as a reviewed commit. uBO's code runs in every page
 and can change what a page observes: 1.76.0 moved RegExp in the global order
 of every tab after the first (main-world-eval-globals.py), where stock and
 1.75.4 keep it in place. A release hands the same pin to its tests and to every
-build through CAMOUFOX_UBO; without it, `stage` uses data/ubo.json.
+build through CAMOUCAT_UBO (or the old CAMOUFOX_UBO); without it, `stage` uses data/ubo.json.
 
     scripts/fetch-ubo.py resolve      # print the committed pin (JSON); `pin` step output
     scripts/fetch-ubo.py newest       # print AMO's newest release as a pin, to review a bump
     scripts/fetch-ubo.py stage DIR    # extract the pinned release into DIR/addons/UBO/
-    scripts/fetch-ubo.py seed BINARY  # generate the selfie with that build (Linux; needs the camoufox package)
+    scripts/fetch-ubo.py seed BINARY  # generate the selfie with that build (Linux; needs the camoucat driver)
     scripts/fetch-ubo.py inject ZIP SEED  # add a generated seed to a packaged release
 """
 import argparse, hashlib, io, json, os, shutil, sys, tempfile, time, urllib.request, zipfile
@@ -65,7 +65,7 @@ FROZEN_DEFAULTS = (
     # js/start.js applies prefetchingDisabled as networkPredictionEnabled:
     # true switches Firefox's prefetch, DNS prefetch and speculative
     # connections off a few seconds after launch; false clears the setting,
-    # so the prefs stay at stock (camoufox.cfg).
+    # so the prefs stay at stock (camoucat.cfg).
     (
         os.path.join("js", "background.js"),
         "    prefetchingDisabled: true,\n",
@@ -81,7 +81,7 @@ FROZEN_DEFAULTS = (
 # The selfie a profile's first run reads: index.json and one file per storage
 # key, so the extension reads only the keys uBO asks for, as text, never one
 # 50 MB JSON document.
-SEED_DIR = "camoufox-seed"
+SEED_DIR = "camoucat-seed"
 
 # js/cachestorage.js: a last layer under uBO's own two (its IndexedDB cache and
 # storage.local). It answers only on a first run (start.js sets the flag where
@@ -90,11 +90,11 @@ SEED_DIR = "camoufox-seed"
 # would have saved its own selfie, so a kept profile's next launch reads it from
 # storage like any warm install.
 SEED_LAYER = """\
-    // camoufox: the selfie bundled with this build (camoufox-seed/), for a
+    // camoufox: the selfie bundled with this build (camoucat-seed/), for a
     // profile's first run, so uBO starts like a warm install rather than
     // compiling every list while its webRequest listener holds each request.
     const seed = (( ) => {
-        const base = '/camoufox-seed/';
+        const base = '/camoucat-seed/';
         const served = new Map();
         let index;
         const readIndex = ( ) => {
@@ -285,11 +285,12 @@ def newest():
 
 
 def pin_from_env():
-    """CAMOUFOX_UBO, the pin a release resolved once; None when unset."""
-    raw = os.environ.get("CAMOUFOX_UBO", "").strip()
+    """CAMOUCAT_UBO (or the old CAMOUFOX_UBO), the pin a release resolved once; None when unset."""
+    name = "CAMOUCAT_UBO" if os.environ.get("CAMOUCAT_UBO", "").strip() else "CAMOUFOX_UBO"
+    raw = os.environ.get(name, "").strip()
     if not raw:
         return None
-    return check_pin(json.loads(raw), "CAMOUFOX_UBO")
+    return check_pin(json.loads(raw), name)
 
 
 def freeze_lists(addon_dir):

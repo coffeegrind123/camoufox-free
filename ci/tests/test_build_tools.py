@@ -18,6 +18,29 @@ import _mixin  # noqa: E402
 import patchstack  # noqa: E402
 
 
+def test_context_naming_the_browser_comes_from_an_earlier_patch():
+    """Firefox's own source never names this browser, so a context or removed
+    line that does quotes a line an earlier patch adds. After a rename of the
+    comments those patches add, a later patch still quoting the old words fails
+    to apply, and only the build's 'Prepare the source tree' step said so."""
+    names = ("Camou", "CAMOU", "camou")
+    added: set[str] = set()
+    stale = []
+    for patch in patchstack.ordered_patches():
+        lines = patch.read_text(encoding="utf-8", errors="replace").split("\n")
+        in_hunk = False
+        for number, line in enumerate(lines, 1):
+            if line.startswith("diff --git"):
+                in_hunk = False
+            elif line.startswith("@@"):
+                in_hunk = True
+            elif (in_hunk and line[:1] in " -" and not line.startswith("---")
+                  and any(name in line for name in names) and line[1:] not in added):
+                stale.append(f"{patch.name}:{number}: {line[1:].strip()}")
+        added.update(line[1:] for line in lines if line.startswith("+") and not line.startswith("+++"))
+    assert not stale, "context no earlier patch adds:\n  " + "\n  ".join(stale)
+
+
 def test_the_current_patch_stack_is_parsed_in_application_order():
     expected = sorted(
         (BROWSER / "patches").rglob("*.patch"),
@@ -162,7 +185,7 @@ def test_dir_reset_preserves_object_directories(tmp_path):
 
 def test_set_target_keeps_the_patch_tree_and_objdir(tmp_path):
     browser = tmp_path / "browser"
-    tree = browser / "camoufox-1.0-test"
+    tree = browser / "camoucat-1.0-test"
     (browser / "assets").mkdir(parents=True)
     tree.mkdir()
     (tree / "configure.py").write_text("")
@@ -177,14 +200,14 @@ def test_set_target_keeps_the_patch_tree_and_objdir(tmp_path):
         f"sys.path.insert(0, {str(SCRIPTS)!r}); "
         "sys.argv = ['patch.py', '1.0', 'test', '--mozconfig-only']; "
         "import patch; "
-        "patch.Patcher('x86_64-pc-linux-gnu', 'linux', '1.95.0', '/pgo').camoufox_patches()"
+        "patch.Patcher('x86_64-pc-linux-gnu', 'linux', '1.95.0', '/pgo').camoucat_patches()"
     )
     subprocess.run([sys.executable, "-c", script], cwd=browser, check=True)
     assert (tree / "patch-sentinel").read_text() == "applied\n"
     assert (tree / "obj-linux/keep").read_text() == "object\n"
     mozconfig = (tree / "mozconfig").read_text()
     assert "\nnew base\n" in mozconfig and "old base" not in mozconfig
-    assert mozconfig.startswith("CAMOUFOX_TARGET=x86_64-pc-linux-gnu\nCAMOUFOX_PGO_PROFILE=/pgo\n")
+    assert mozconfig.startswith("CAMOUCAT_TARGET=x86_64-pc-linux-gnu\nCAMOUCAT_PGO_PROFILE=/pgo\n")
 
 
 def test_regen_refuses_a_file_touched_by_a_later_patch(tmp_path, monkeypatch):
@@ -230,7 +253,7 @@ def test_sync_leaves_unchanged_files_and_patched_moz_build_alone(tmp_path):
     (fake / "upstream.sh").write_text("version=1.0\nrelease=test\n")
     for path, content in {
         "additions/example.txt": "example\n",
-        "settings/camoufox.cfg": "pref\n",
+        "settings/camoucat.cfg": "pref\n",
         "settings/capabilities.json": "{}\n",
         "settings/defaults/pref/local-settings.js": "// pref\n",
         "settings/properties.json": "[]\n",

@@ -139,10 +139,10 @@ index 41ef9f96c9..31fbcca8b7 100644
      return NS_ERROR_NOT_AVAILABLE;
    }
  
-+  // Fail closed whenever Camoufox manages the voice list (SpoofsVoices), even
++  // Fail closed whenever Camoucat manages the voice list (SpoofsVoices), even
 +  // an empty or malformed one: otherwise the host's speech-dispatcher registers every
 +  // native voice under a fingerprint claiming macOS or Windows
-+  // (daijro/camoufox#731).
++  // (daijro/camoucat#731).
 +  if (MaskConfig::SpoofsVoices()) {
 +    return NS_OK;
 +  }
@@ -154,7 +154,7 @@ index 41ef9f96c9..31fbcca8b7 100644
  
  NS_IMETHODIMP
  nsSynthVoiceRegistry::NotifyVoicesError(const nsAString& aError) {
-+  // While Camoufox manages the voice list, a host speech backend failing to
++  // While Camoucat manages the voice list, a host speech backend failing to
 +  // start (no speech-dispatcher on a Linux host) says nothing about the
 +  // spoofed voices. Forwarding it would make every page error its queued
 +  // utterances, which a Windows or macOS identity never does.

@@ -18,7 +18,7 @@ page's side and their median is checked, so one move delayed by something
 else (a GC, the host) does not decide the result.
 
 Run against a specific build:
-    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoucat-bin python browser/tests/playwright/patches/humanize-pacing.py
+    CAMOUCAT_EXECUTABLE_PATH=/path/to/camoucat-bin python browser/tests/playwright/patches/humanize-pacing.py
 
 What PASS means:
     * the median humanized move on a busy page lasts at most 8% longer than

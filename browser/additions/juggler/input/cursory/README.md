@@ -48,7 +48,7 @@ Both API substitutions are marked `CAMOUFOX:` in the files themselves.
 3. Re-apply the two `CAMOUFOX:` substitutions and the `.js` import suffixes.
 4. `gunzip -c src/trajectories.json.gz > trajectories.json`.
 5. Re-run the parity check below, then, from the repository root,
-   `CAMOUFOX_EXECUTABLE_PATH=<camoucat-bin> python3 browser/tests/playwright/patches/humanize-mouse-trajectory.py`.
+   `CAMOUCAT_EXECUTABLE_PATH=<camoucat-bin> python3 browser/tests/playwright/patches/humanize-mouse-trajectory.py`.
 
 ## Parity
 

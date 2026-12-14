@@ -35,7 +35,7 @@ not, that half is skipped and says so.
 
 Run against a specific build:
     python browser/tests/playwright/patches/webgl-headless-parity.py --binary /path/to/camoucat-bin
-(or CAMOUFOX_EXECUTABLE_PATH, or the in-tree build; see helpers.resolve_binary.)
+(or CAMOUCAT_EXECUTABLE_PATH, or the in-tree build; see helpers.resolve_binary.)
 
 What PASS means:
     * headless hands the page a real context, for WebGL 1 and for WebGL 2 when

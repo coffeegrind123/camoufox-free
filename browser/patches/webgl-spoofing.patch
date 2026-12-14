@@ -307,7 +307,7 @@ index 097d202297..ae381a3684 100644
  
    const auto& options = notLost->info.options;
  
-+  // Camoufox: context attributes are what the page requested (resolved by the
++  // Camoucat: context attributes are what the page requested (resolved by the
 +  // real context), never a spoofed table -- a page compares them with what it
 +  // asked for, and stock Firefox always agrees with itself.
    result.mAlpha.Construct(options.alpha);
@@ -317,7 +317,7 @@ index 097d202297..ae381a3684 100644
    const auto& state = State();
  
    // -
-+  // Camoufox: only the device's fixed LIMITS come from the spoofed table, and
++  // Camoucat: only the device's fixed LIMITS come from the spoofed table, and
 +  // only where stock Firefox answers the pname at all: WebGL 2 limits on a
 +  // WebGL 2 context, extension limits once the page has enabled the extension.
 +  // Everything else is answered by the real context: live state (bindings,
@@ -497,7 +497,7 @@ index 097d202297..ae381a3684 100644
 +      retval.set(StringValue(cx, std::get<std::string>(value), rv));
 +      return;
 +    }
-+    // Camoufox: a null table entry is "not captured for this device", so the
++    // Camoucat: a null table entry is "not captured for this device", so the
 +    // real context answers (an extension constant the page can query after
 +    // getExtension() succeeded must never come back null).
 +  }
@@ -545,7 +545,7 @@ index 097d202297..ae381a3684 100644
    // -
  
    if (!debug) {
-+    // Camoufox: the identity's GPU, when it has one. It stands in for the real
++    // Camoucat: the identity's GPU, when it has one. It stands in for the real
 +    // context's strings only, after stock's fingerprinting-protection checks,
 +    // so RENDERER and the UNMASKED_* strings always name the same GPU.
 +    const auto GetSpoofedRenderer = [&]() -> Maybe<std::string> {
@@ -700,7 +700,7 @@ index 6996d25296..913a0927be 100644
 +  // Camoufox: CamouWebGLTables() looked and this context has no tables.
 +  mutable bool mCamouWebGLTablesAbsent = false;
 +
-+  // Camoufox: the spoofed config read once per context, so a call costs what
++  // Camoucat: the spoofed config read once per context, so a call costs what
 +  // stock's does (a page times getExtension() against its neighbours).
 +  // Nothing() in mSpoofedExtensions: no spoofed list, the real one applies.
 +  mutable bool mSpoofedExtensionsRead = false;

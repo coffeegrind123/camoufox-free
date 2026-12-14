@@ -31,7 +31,7 @@ boundary column and lands on it exactly. Points *beyond* the edge are skipped
 safely by the `continue`; points *on* it are dispatched and hang.
 
 Run against a specific build:
-    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoucat-bin python3 browser/tests/playwright/patches/humanize-edge-deadlock.py
+    CAMOUCAT_EXECUTABLE_PATH=/path/to/camoucat-bin python3 browser/tests/playwright/patches/humanize-edge-deadlock.py
 
 What PASS means:
     * repeated humanized moves toward the right and bottom edges all complete

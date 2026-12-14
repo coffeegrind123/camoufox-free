@@ -61,20 +61,6 @@ appropriate.
 
 ### Offered upstream, still open
 
-- **uBlock Origin starts warm on a fresh profile.** Every launch is a fresh
-  uBO install, which compiles all its lists for 10–25 s while its webRequest
-  listener answers nothing, so a page's own requests stalled 9–17 s whatever
-  `suspendUntilListsAreLoaded` says (upstream keeps that hold on too). The
-  release now carries the selfie its own browser compiled, and a first run
-  loads it as a long-used install does: ready in 2–4 s, no request held over
-  2 s. It is saved into the profile, so a kept profile's next launch starts warm
-  too. `suspendUntilListsAreLoaded` is also false in the bundled uBO's own
-  defaults (there is no `policies.json`). The selfie is offered upstream as
-  [#1159](https://github.com/daijro/camoufox/pull/1159), on upstream's own uBO defaults;
-  the `suspendUntilListsAreLoaded` change stays here.
-  ([dacdda3](https://github.com/coffeegrind123/camoucat-pro-free/commit/dacdda34ead3e11cfc94a10c25a06e4ebf127859), guard
-  [ubo-seeded-start.py](browser/tests/playwright/patches/ubo-seeded-start.py),
-  [fetch-ubo.py](browser/scripts/fetch-ubo.py), [41a9903](https://github.com/coffeegrind123/camoucat-pro-free/commit/41a9903048c011b9fc9aa38aa9786d72d922a94d), [2a48d607](https://github.com/coffeegrind123/camoucat-pro-free/commit/2a48d6072738d8ac47d428e34bbac130ae0735e2))
 - **Network header fixes.** Accept-Language and per-scheme Accept-Encoding
   stay coherent; DNT and context locale are stable across navigation, and
   `navigator.doNotTrack` gives only stock's values, `"1"` or `"unspecified"`
@@ -91,9 +77,21 @@ appropriate.
 
 ### Other browser fixes
 
+- **uBlock Origin starts warm on a fresh profile, without holding requests.**
+  Every launch is a fresh uBO install, which compiles all its lists while its
+  webRequest listener answers nothing, so a page's own requests stalled 9–17 s.
+  The bundled uBO starts from a selfie its own browser compiled, which upstream
+  merged from this fork as
+  [#1159](https://github.com/daijro/camoucat/pull/1159); upstream seeds it in
+  `release.yml`, this fork in `build.yml` (same `fetch-ubo.py inject`). What stays
+  here: `suspendUntilListsAreLoaded` is false in the bundled uBO's own defaults
+  (there is no `policies.json`; upstream keeps the hold on).
+  ([dacdda3](https://github.com/coffeegrind123/camoucat-pro-free/commit/dacdda34ead3e11cfc94a10c25a06e4ebf127859), guard
+  [ubo-seeded-start.py](browser/tests/playwright/patches/ubo-seeded-start.py),
+  [fetch-ubo.py](browser/scripts/fetch-ubo.py), [41a9903](https://github.com/coffeegrind123/camoucat-pro-free/commit/41a9903048c011b9fc9aa38aa9786d72d922a94d), [2a48d607](https://github.com/coffeegrind123/camoucat-pro-free/commit/2a48d6072738d8ac47d428e34bbac130ae0735e2))
 - **Launcher prefs apply before Firefox freezes its read-once prefs.** The
   launcher's per-identity prefs (`CAMOU_PREFS_*`) were applied by
-  `camoufox.cfg`, but autoconfig runs after the JS engine starts, and a
+  `camoucat.cfg` (then `camoufox.cfg`), but autoconfig runs after the JS engine starts, and a
   `mirror: once` pref read by then keeps its default: on an unpackaged build a
   Windows identity on Linux lacked `GPUDevice.importExternalTexture`. libpref
   now applies them right after `user.js`; `startup-prefs.py` checks a once pref
@@ -125,13 +123,6 @@ appropriate.
   closed. The first proxied context now carries them for the browser's life.
   Ported from upstream's open
   [#1140](https://github.com/daijro/camoufox/pull/1140), browser part. ([1ad1d06](https://github.com/coffeegrind123/camoucat-pro-free/commit/1ad1d063f89d91dd1872e2999c68a761a094dcbe))
-- **`document.lastModified` and XSLT dates use the claimed time zone.** Both
-  formatted the wall clock in the host's zone while `Date` and `Intl` read the
-  claimed one. Ported from introvert's
-  [50a3d6b](https://github.com/introvert/camoufox/commit/50a3d6ba6b26c4be5c61e50734532607b5b5a5ab)
-  (upstream [#1135](https://github.com/daijro/camoufox/pull/1135), open).
-  ([8c4acdb](https://github.com/coffeegrind123/camoucat-pro-free/commit/8c4acdb51d6e1cf6dd431057df1e650e3ee3ab8b), guard
-  [timezone-local-time.py](browser/tests/playwright/patches/timezone-local-time.py))
 - **uBlock Origin leaves Firefox's speculative loading at stock.** Its default
   turned off prefetch, DNS prefetch and preconnect a few seconds after launch,
   so `rel=prefetch` and `rel=preconnect` stopped reaching the network. Ported
@@ -148,13 +139,6 @@ appropriate.
   [769adc3](https://github.com/lang315/camoufox/commit/769adc35689f014f140cb0ebede310883483595c).
   ([b8bd655](https://github.com/coffeegrind123/camoucat-pro-free/commit/b8bd655f3952f2484f7cc1ba9fdf8a4493505a65), guard
   [windows-crt-math.py](browser/tests/playwright/patches/windows-crt-math.py))
-- **A request redirected off HTTP no longer keeps its page alive.** A request
-  redirected to a `moz-extension:` resource (uBO's surrogates, SmartBlock shims)
-  stayed tracked for the browser's life. Ported from introvert's
-  [32b6ac9](https://github.com/introvert/camoufox/commit/32b6ac9e4eccb24c5943ed0a24ff4f848f5164d5)
-  (upstream [#1147](https://github.com/daijro/camoufox/pull/1147), open).
-  ([dac026b](https://github.com/coffeegrind123/camoucat-pro-free/commit/dac026ba3fbfa73bc0417bc0dbdc9fd1233695a7), guard
-  [closed-page-released.py](browser/tests/playwright/patches/closed-page-released.py))
 - **Computing as another CPU takes about the host's time.** With
   `general.cpu_identity` naming the other x86 vendor or ARM64, canvas, Web
   Audio and Opus give that CPU's bits, which a page could tell apart by timing
@@ -193,7 +177,7 @@ appropriate.
 - **A proxy set through prefs resolves names at the proxy.** Upstream's #997
   removed `network.proxy.socks_remote_dns`, so a SOCKS proxy given in
   `firefox_user_prefs` (or a system proxy) would resolve DNS on the host.
-  ([camoufox.cfg](browser/settings/camoufox.cfg), [2a48d607](https://github.com/coffeegrind123/camoucat-pro-free/commit/2a48d6072738d8ac47d428e34bbac130ae0735e2))
+  ([camoucat.cfg](browser/settings/camoucat.cfg), [2a48d607](https://github.com/coffeegrind123/camoucat-pro-free/commit/2a48d6072738d8ac47d428e34bbac130ae0735e2))
 - **A GPU-less Linux host still claims a drawn GPU.** Upstream's #1006 makes a
   Linux identity on a host that renders in software report `llvmpipe`. Not
   taken until the public detectors are compared on both.
@@ -321,12 +305,6 @@ appropriate.
   real pixels while `getImageData` gave the placeholder (daijro/camoufox#1133).
   ([780373c72](https://github.com/coffeegrind123/camoucat-pro-free/commit/780373c72f811cdbb15590faaa05769386d4149d), guard
   [video-frame-canvas-readback.py](browser/tests/playwright/patches/video-frame-canvas-readback.py))
-- **WebAuthn client capabilities follow the claimed OS.**
-  `PublicKeyCredential.getClientCapabilities()` answered from the build's
-  platform: 4 values wrong under a Windows identity, 6 under macOS
-  (daijro/camoufox#1124).
-  ([5cdd8c661](https://github.com/coffeegrind123/camoucat-pro-free/commit/5cdd8c6614550ab71650201b2c5b16a7461b7604), guard
-  [webauthn-claimed-os.py](browser/tests/playwright/patches/webauthn-claimed-os.py))
 - **A page cannot use more of WebGL than the identity claims.** Every WebGL
   call was validated against the host's GL, so an identity claiming lower limits
   than the host could allocate, link and draw past them. The claimed limits now

@@ -1,13 +1,13 @@
 <#
 .SYNOPSIS
-    Windows equivalent of run_tests.sh for Camoufox service tests.
+    Windows equivalent of run_tests.sh for Camoucat service tests.
 
 .DESCRIPTION
     Orchestrates two test phases against locally compiled and/or fetched
-    Camoufox binaries on Windows, mirroring the behaviour of run_tests.sh.
+    Camoucat binaries on Windows, mirroring the behaviour of run_tests.sh.
 
 .PARAMETER BrowserVersion
-    Camoufox version specifier (default: official/stable)
+    Camoucat version specifier (default: official/stable)
     e.g. official/stable/152.0.4-beta.31
 
 .PARAMETER ProfileCount
@@ -57,7 +57,7 @@ $env:PYTHONIOENCODING     = "utf-8"
 $ScriptDir      = Split-Path -Parent $MyInvocation.MyCommand.Definition
 $BuildTesterDir = [IO.Path]::Combine($ScriptDir, "..", "build-tester")
 $RepoRoot       = [IO.Path]::GetFullPath([IO.Path]::Combine($ScriptDir, "..", "..", ".."))
-$Driver         = if ($env:CAMOUFOX_DRIVER) { $env:CAMOUFOX_DRIVER } else { $RepoRoot }
+$Driver         = if ($env:CAMOUCAT_DRIVER) { $env:CAMOUCAT_DRIVER } elseif ($env:CAMOUFOX_DRIVER) { $env:CAMOUFOX_DRIVER } else { $RepoRoot }
 $VenvDir        = Join-Path $ScriptDir ".venv"
 $PythonExe      = [IO.Path]::Combine($VenvDir, "Scripts", "python.exe")
 $PipExe         = [IO.Path]::Combine($VenvDir, "Scripts", "pip.exe")
@@ -91,7 +91,8 @@ if (-not (Test-Path $VenvDir)) {
 # --- Install the driver ---
 # This fork's driver is coffeegrind123/camoucore, which publishes no packages:
 # by default this repository's wrapper is installed, which pins it by commit
-# (PyPI's camoucat and camoucore are upstream's). CAMOUFOX_DRIVER picks another
+# (PyPI's camoucat and camoucore are upstream's). CAMOUCAT_DRIVER (or the old
+# CAMOUFOX_DRIVER) picks another
 # one: a version ("camoucat==0.6.0", upstream's) or a camoucore checkout
 # ("<camoucore>\python").
 Write-Host "==> Installing the camoucat driver ($Driver)..."
@@ -99,10 +100,10 @@ try { & $PipExe uninstall -y camoucat camoufox cloverlabs-camoufox 2>&1 | Out-Nu
 & $PipExe install -q --force-reinstall $Driver
 
 # --- Locate locally compiled Windows binary ---
-# Build output: ../../camoufox-*/obj-*-windows-msvc/dist/bin/camoucat.exe
+# Build output: ../../camoucat-*/obj-*-windows-msvc/dist/bin/camoucat.exe
 $LocalBin = $null
 if ($Binary -ne "fetched") {
-    $GlobPattern = [IO.Path]::Combine($ScriptDir, "..", "..", "camoufox-*", "obj-*-windows-msvc", "dist", "bin", "camoucat.exe")
+    $GlobPattern = [IO.Path]::Combine($ScriptDir, "..", "..", "camoucat-*", "obj-*-windows-msvc", "dist", "bin", "camoucat.exe")
     $Candidates  = Get-ChildItem $GlobPattern -ErrorAction SilentlyContinue |
                    Sort-Object LastWriteTime -Descending
     if ($Candidates) {

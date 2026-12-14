@@ -71,7 +71,7 @@ def test_default_source_path_follows_the_upstream_pin():
     args = audit._parse_args([])
 
     assert args.expect_version == f"{version}-{release}"
-    assert args.source == ROOT / "browser" / f"camoufox-{version}-{release}"
+    assert args.source == ROOT / "browser" / f"camoucat-{version}-{release}"
 
 
 def test_audit_accepts_current_storage_definitions_without_writing(tmp_path):
