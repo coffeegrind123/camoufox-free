@@ -42,6 +42,7 @@ GROUPS: Dict[str, Tuple[str, ...]] = {
         "baseline-protections",
         "bundled-font-groups",
         "context-app-version",
+        "context-font-fallback",
         "context-font-local-routes",
         "context-http-user-agent",
         "context-lists-across-processes",

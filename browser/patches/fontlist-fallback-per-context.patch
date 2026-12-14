@@ -1,0 +1,164 @@
+Camoucat: per-character fallback answers to the context's own font list.
+
+A per-context list (window.setFontList) was applied where a family is looked
+up by name (FindAndAddFamiliesLocked, under the AutoFontListContext that
+EnsureFontList sets) and on local(). Fallback for a character no listed family
+has ran outside that context: the pref fonts are cached for the process and
+walked unfiltered, and the system fallback held its pick only to the launch's
+allowlist, so a context listing one Latin family drew CJK text from the
+host's own fonts. Now the masked-list helpers read the context's list as well
+as the launch's, the system fallback runs in the group's context, the pref
+fonts are filtered per group, and the process-wide fallback caches (U+FFFD's
+family, codepoints with no font) are neither read nor written for a context
+with its own list.
+
+diff --git a/gfx/thebes/gfxPlatformFontList.cpp b/gfx/thebes/gfxPlatformFontList.cpp
+index 26880ca..dd7167d 100644
+--- a/gfx/thebes/gfxPlatformFontList.cpp
++++ b/gfx/thebes/gfxPlatformFontList.cpp
+@@ -899,10 +899,19 @@ void gfxPlatformFontList::GenerateFontListKey(nsACString& aKeyName) {
+   ToLowerCase(aKeyName);
+ }
+ 
++// Camoucat: the context whose list the lookup on this thread answers to
++// (AutoFontListContext), or 0 when it has none of its own.
++static uint32_t ContextWithFontList() {
++  const uint32_t ctx = mozilla::dom::FontListManager::GetCurrentContext();
++  return ctx != 0 && mozilla::dom::FontListManager::HasFontList(ctx) ? ctx : 0;
++}
++
+ /* static */
+ bool gfxPlatformFontList::MaskedFontListAppliesTo(
+     FontVisibilityProvider* aFontVisibilityProvider) {
+-  if (!MaskConfig::HasFontAllowlist()) {
++  // Camoucat: a context's own list masks as the launch's does, so per-character
++  // fallback stays inside it too (daijro/camoucat#759).
++  if (!MaskConfig::HasFontAllowlist() && !ContextWithFontList()) {
+     return false;
+   }
+   // Chrome documents are not inspectable by the page and they need the host's
+@@ -917,9 +926,17 @@ bool gfxPlatformFontList::MaskedFontListAppliesTo(
+ bool gfxPlatformFontList::MaskedFontListBlocks(
+     FontVisibilityProvider* aFontVisibilityProvider,
+     const nsACString& aLowercaseFamily) {
+-  return MaskedFontListAppliesTo(aFontVisibilityProvider) &&
+-         !MaskConfig::IsFontAllowed(std::string_view(
+-             aLowercaseFamily.BeginReading(), aLowercaseFamily.Length()));
++  if (!MaskedFontListAppliesTo(aFontVisibilityProvider)) {
++    return false;
++  }
++  if (MaskConfig::HasFontAllowlist() &&
++      !MaskConfig::IsFontAllowed(std::string_view(
++          aLowercaseFamily.BeginReading(), aLowercaseFamily.Length()))) {
++    return true;
++  }
++  const uint32_t ctx = ContextWithFontList();
++  return ctx &&
++         !mozilla::dom::FontListManager::IsFontAllowed(ctx, aLowercaseFamily);
+ }
+ 
+ // Used if a stylo thread wants to trigger InitOtherFamilyNames in the main
+@@ -1264,11 +1281,19 @@ already_AddRefed<gfxFont> gfxPlatformFontList::SystemFindFontForChar(
+   MOZ_ASSERT(!mCodepointsWithNoFonts[level].test(aCh),
+              "don't call for codepoints already known to be unsupported");
+ 
++  // Camoucat: under a context's own font list the answer is that context's.
++  // The process-wide caches below answer every context, so they are neither
++  // read nor written for it: a family the list refuses must not come back
++  // from U+FFFD's cache, and a codepoint the list leaves without a font may
++  // still have one in another context.
++  const bool contextFontList =
++      ContextWithFontList() && MaskedFontListAppliesTo(aFontVisibilityProvider);
++
+   // Try to short-circuit font fallback for U+FFFD, used to represent
+   // encoding errors: just use cached family from last time U+FFFD was seen.
+   // This helps speed up pages with lots of encoding errors, binary-as-text,
+   // etc.
+-  if (aCh == 0xFFFD) {
++  if (aCh == 0xFFFD && !contextFontList) {
+     gfxFontEntry* fontEntry = nullptr;
+     auto& fallbackFamily = mReplacementCharFallbackFamily[level];
+     if (fallbackFamily.mShared) {
+@@ -1343,12 +1368,14 @@ already_AddRefed<gfxFont> gfxPlatformFontList::SystemFindFontForChar(
+ 
+   // no match? add to set of non-matching codepoints
+   if (!font) {
+-    mCodepointsWithNoFonts[level].set(aCh);
++    if (!contextFontList) {
++      mCodepointsWithNoFonts[level].set(aCh);
++    }
+   } else {
+     *aVisibility = fallbackFamily.mShared
+                        ? fallbackFamily.mShared->Visibility()
+                        : fallbackFamily.mUnshared->Visibility();
+-    if (aCh == 0xFFFD) {
++    if (aCh == 0xFFFD && !contextFontList) {
+       mReplacementCharFallbackFamily[level] = fallbackFamily;
+     }
+   }
+@@ -1424,6 +1451,13 @@ already_AddRefed<gfxFont> gfxPlatformFontList::CommonFontFallback(
+       if (!fallback || !IsVisibleToCSS(*fallback, level)) {
+         continue;
+       }
++      // Camoucat: the shared path's lookup applies the font list; this one
++      // reads the table directly.
++      nsAutoCString fallbackKey;
++      GenerateFontListKey(fallback->Name(), fallbackKey);
++      if (MaskedFontListBlocks(aFontVisibilityProvider, fallbackKey)) {
++        continue;
++      }
+       fallback->FindFontForChar(&data);
+       if (data.mBestMatch) {
+         RefPtr<gfxFont> font = check(data.mBestMatch, FontFamily(fallback));
+diff --git a/gfx/thebes/gfxTextRun.cpp b/gfx/thebes/gfxTextRun.cpp
+index ed4b968..85134fd 100644
+--- a/gfx/thebes/gfxTextRun.cpp
++++ b/gfx/thebes/gfxTextRun.cpp
+@@ -4036,6 +4036,13 @@ already_AddRefed<gfxFont> gfxFontGroup::WhichPrefFontSupportsChar(
+ 
+   pfl->GetLangPrefs(prefLangs, numLangs, charLang, mPageLang);
+ 
++  bool prefFontsMasked;
++  {
++    mozilla::dom::AutoFontListContext autoFontListCtx(mUserContextId);
++    prefFontsMasked =
++        gfxPlatformFontList::MaskedFontListAppliesTo(mFontVisibilityProvider);
++  }
++
+   for (i = 0; i < numLangs; i++) {
+     eFontPrefLang currentLang = prefLangs[i];
+     StyleGenericFontFamily generic =
+@@ -4056,6 +4063,23 @@ already_AddRefed<gfxFont> gfxFontGroup::WhichPrefFontSupportsChar(
+         continue;
+       }
+ 
++      // Camoucat: the pref fonts are cached for the whole process, unfiltered
++      // by any context's font list, so this group's list is applied here.
++      if (prefFontsMasked) {
++        nsAutoCString familyKey;
++        if (family.mShared) {
++          familyKey = family.mShared->Key().AsString(pfl->SharedFontList());
++        } else {
++          familyKey = family.mUnshared->Name();
++          ToLowerCase(familyKey);
++        }
++        mozilla::dom::AutoFontListContext autoFontListCtx(mUserContextId);
++        if (gfxPlatformFontList::MaskedFontListBlocks(mFontVisibilityProvider,
++                                                      familyKey)) {
++          continue;
++        }
++      }
++
+       // if a pref font is used, it's likely to be used again in the same text
+       // run. the style doesn't change so the face lookup can be cached rather
+       // than calling FindOrMakeFont repeatedly.  speeds up FindFontForChar
+@@ -4121,6 +4145,9 @@ already_AddRefed<gfxFont> gfxFontGroup::WhichSystemFontSupportsChar(
+     uint32_t aCh, uint32_t aNextCh, Script aRunScript,
+     FontPresentation aPresentation) {
+   FontVisibility visibility;
++  // Camoucat: the system's fallback answers to this group's context's font
++  // list, as its families do (EnsureFontList).
++  mozilla::dom::AutoFontListContext autoFontListCtx(mUserContextId);
+   return gfxPlatformFontList::PlatformFontList()->SystemFindFontForChar(
+       mFontVisibilityProvider, aCh, aNextCh, aRunScript, aPresentation, &mStyle,
+       &visibility);
