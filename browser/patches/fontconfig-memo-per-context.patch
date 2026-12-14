@@ -2,7 +2,7 @@ diff --git a/dom/base/FontListManager.cpp b/dom/base/FontListManager.cpp
 --- a/dom/base/FontListManager.cpp
 +++ b/dom/base/FontListManager.cpp
 @@ -1,6 +1,7 @@
- /* Camoufox: Per-context font list manager */
+ /* Camoucat: Per-context font list manager */
  #include "FontListManager.h"
  
 +#include "mozilla/Atomics.h"

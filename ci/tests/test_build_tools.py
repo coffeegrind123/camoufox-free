@@ -18,6 +18,29 @@ import _mixin  # noqa: E402
 import patchstack  # noqa: E402
 
 
+def test_context_naming_the_browser_comes_from_an_earlier_patch():
+    """Firefox's own source never names this browser, so a context or removed
+    line that does quotes a line an earlier patch adds. After a rename of the
+    comments those patches add, a later patch still quoting the old words fails
+    to apply, and only the build's 'Prepare the source tree' step said so."""
+    names = ("Camou", "CAMOU", "camou")
+    added: set[str] = set()
+    stale = []
+    for patch in patchstack.ordered_patches():
+        lines = patch.read_text(encoding="utf-8", errors="replace").split("\n")
+        in_hunk = False
+        for number, line in enumerate(lines, 1):
+            if line.startswith("diff --git"):
+                in_hunk = False
+            elif line.startswith("@@"):
+                in_hunk = True
+            elif (in_hunk and line[:1] in " -" and not line.startswith("---")
+                  and any(name in line for name in names) and line[1:] not in added):
+                stale.append(f"{patch.name}:{number}: {line[1:].strip()}")
+        added.update(line[1:] for line in lines if line.startswith("+") and not line.startswith("+++"))
+    assert not stale, "context no earlier patch adds:\n  " + "\n  ".join(stale)
+
+
 def test_the_current_patch_stack_is_parsed_in_application_order():
     expected = sorted(
         (BROWSER / "patches").rglob("*.patch"),
