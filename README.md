@@ -77,6 +77,13 @@ appropriate.
 
 ### Other browser fixes
 
+- **`set_viewport_size` returns at fractional display scales.** Juggler waited
+  for the page's unrounded `innerWidth` to equal the request, which at 1.25,
+  1.5 or 1.75 it never does exactly, so the call hung while the page already
+  showed the size. Ported from lang315's
+  [9e08bd66c](https://github.com/lang315/camoufox/commit/9e08bd66c3683095675f1d753f3fc7a5afe76e37) (their #693).
+  ([e0b3ee4b5](https://github.com/coffeegrind123/camoucat-pro-free/commit/e0b3ee4b590c2a7be81e86a4834af67d5c86faca), guard
+  [viewport-fractional-scale.py](browser/tests/playwright/patches/viewport-fractional-scale.py))
 - **Characters outside a context's font list fall back inside it.** Under
   `setFontList`, a character none of the listed families has (CJK, Devanagari,
   Tamil, ...) was drawn from any host font, so a page measuring it saw families
