@@ -1997,6 +1997,10 @@ def test_every_job_that_imports_the_driver_installs_it_one_way():
         if path.parent.name == "driver":
             continue
         text = path.read_text(encoding="utf-8")
+        if path.name == "build.yml":
+            # The release guard installs the release's own wrapper, and the
+            # camoucore it pins, the way a user does: that install is what it tests.
+            text = text.replace("/opt/cf-guard/venv/bin/pip install -q ./packages/camoucat/pypi", "")
         assert not re.search(r"pip install[^\n]*\bcamoucat\b(?!-)|npm (i|install)[^\n]*\bcamoucat\b(?!-)|-e \.*/?python\b",
                              text), f"{path.name} installs the driver itself"
     jobs = yaml.safe_load((CI_ROOT.parent / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8"))["jobs"]

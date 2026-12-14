@@ -162,7 +162,7 @@ def test_dir_reset_preserves_object_directories(tmp_path):
 
 def test_set_target_keeps_the_patch_tree_and_objdir(tmp_path):
     browser = tmp_path / "browser"
-    tree = browser / "camoufox-1.0-test"
+    tree = browser / "camoucat-1.0-test"
     (browser / "assets").mkdir(parents=True)
     tree.mkdir()
     (tree / "configure.py").write_text("")
@@ -177,7 +177,7 @@ def test_set_target_keeps_the_patch_tree_and_objdir(tmp_path):
         f"sys.path.insert(0, {str(SCRIPTS)!r}); "
         "sys.argv = ['patch.py', '1.0', 'test', '--mozconfig-only']; "
         "import patch; "
-        "patch.Patcher('x86_64-pc-linux-gnu', 'linux', '1.95.0', '/pgo').camoufox_patches()"
+        "patch.Patcher('x86_64-pc-linux-gnu', 'linux', '1.95.0', '/pgo').camoucat_patches()"
     )
     subprocess.run([sys.executable, "-c", script], cwd=browser, check=True)
     assert (tree / "patch-sentinel").read_text() == "applied\n"
