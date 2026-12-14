@@ -135,7 +135,7 @@ export function initialize(browsingContext, docShell) {
       return data.failedToOverrideTimezone;
     },
 
-    async awaitViewportDimensions({width, height}) {
+    async awaitViewportDimensions({width, height, tolerance}) {
       // Camoufox: when window.innerWidth/innerHeight are pinned by the config,
       // CamoucatWindow.sys.mjs holds the main window's content area at that
       // size, so a requested viewport of another size may never be reached and
@@ -148,7 +148,11 @@ export function initialize(browsingContext, docShell) {
         const listeners = [];
         const check = () => {
           helper.removeListeners(listeners);
-          if (docShell.domWindow.innerWidth === width && docShell.domWindow.innerHeight === height) {
+          // Juggler reads innerWidth unrounded (601 px at 1.25 is 600.8), so width
+          // and height are what the content area holds, within half a device
+          // pixel (lang315/camoufox#693).
+          const {innerWidth, innerHeight} = docShell.domWindow;
+          if (Math.abs(innerWidth - width) < tolerance && Math.abs(innerHeight - height) < tolerance) {
             resolve();
             return;
           }
