@@ -15,7 +15,7 @@ next sync, or keep ours and record it in README.md ("What this fork adds").
 
     python3 -m ci.upstream_pr_drift --author <login> [--since YYYY-MM-DD]
 
-Needs remotes `up` (daijro/camoufox) and `origin` (this fork), and `gh`.
+Needs remotes `up` (daijro/camoucat) and `origin` (this fork), and `gh`.
 """
 
 import argparse
@@ -25,7 +25,7 @@ import subprocess
 from typing import Iterable, List, Set
 
 from ci._util import REPO_ROOT
-UPSTREAM = "daijro/camoufox"
+UPSTREAM = "daijro/camoucat"
 BINARY = re.compile(r"\.(db|png|jpg|onnx|bin|zip|woff2?|ttf|otf|ttc)$")
 # Lines that are not content: comments, docstring fences, and the headers a
 # regenerated .patch carries.
