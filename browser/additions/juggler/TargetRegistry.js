@@ -912,7 +912,7 @@ export class PageTarget {
       this._window.dispatchEvent(new this._window.CustomEvent('CamoucatViewportSized'));
       this._window.resizeTo(width + chromeWidth, height + chromeHeight);
 
-      await this._channel.connect('').send('awaitViewportDimensions', { width: width / this._zoom, height: height / this._zoom });
+      await this._awaitContentSize(viewportSize);
     } else {
       this._linkedBrowser.style.removeProperty('width');
       this._linkedBrowser.style.removeProperty('height');
@@ -921,12 +921,20 @@ export class PageTarget {
       this._linkedBrowser.closest('.browserStack').style.removeProperty('contain');
       this._linkedBrowser.closest('.browserStack').style.removeProperty('scrollbar-width');
 
-      const actualSize = this._linkedBrowser.getBoundingClientRect();
-      await this._channel.connect('').send('awaitViewportDimensions', {
-        width: actualSize.width / this._zoom,
-        height: actualSize.height / this._zoom,
-      });
+      await this._awaitContentSize(this._linkedBrowser.getBoundingClientRect());
     }
+  }
+
+  // Waits for the CSS size the content area will hold: Gecko rounds the <browser>
+  // size to whole device pixels, and page zoom changes their size in app units,
+  // 60 per CSS px (nsDeviceContext::ApplyFullZoomToAPD). An exact comparison of
+  // the unrounded innerWidth never matched at 1.25 and the call never returned.
+  // Ported from lang315/camoufox 9e08bd66c (#693).
+  _awaitContentSize({width, height}) {
+    const units = Math.round(60 / this._window.windowUtils.toTopLevelWidgetRect(0, 0, 1, 1).width);
+    const zoomed = Math.max(1, Math.round(Math.fround(units / Math.fround(this._zoom))));
+    const held = size => Math.round(Math.round(size * 60) / units) * zoomed / 60;
+    return this._channel.connect('').send('awaitViewportDimensions', { width: held(width), height: held(height), tolerance: zoomed / 120 });
   }
 
   setEmulatedMedia(mediumOverride) {
