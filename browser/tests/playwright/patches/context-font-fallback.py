@@ -84,7 +84,11 @@ async def main() -> int:
             plain = await browser.new_context()
             page = await plain.new_page()
             await page.goto("about:blank")
-            family = next((f for f in LATIN if await page.evaluate(INSTALLED, f)), None)
+            family = None
+            for candidate in LATIN:
+                if await page.evaluate(INSTALLED, candidate):
+                    family = candidate
+                    break
             await page.close()
             if family is None:
                 print(f"FAIL: none of {LATIN} is installed; nothing to list")
