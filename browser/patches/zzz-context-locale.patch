@@ -189,17 +189,16 @@ diff --git a/dom/workers/remoteworkers/RemoteWorkerChild.cpp b/dom/workers/remot
 index 43f0c24a2d..e0de1e4fc9 100644
 --- a/dom/workers/remoteworkers/RemoteWorkerChild.cpp
 +++ b/dom/workers/remoteworkers/RemoteWorkerChild.cpp
-@@ -21,6 +21,9 @@
+@@ -21,6 +21,8 @@
  #include "mozilla/dom/FetchEventOpProxyChild.h"
  #include "mozilla/dom/IndexedDatabaseManager.h"
  #include "mozilla/dom/MessagePort.h"
 +#include "mozilla/dom/Navigator.h"
 +#include "mozilla/dom/NavigatorManager.h"
-+#include "mozilla/dom/TimezoneManager.h"
  #include "mozilla/dom/OffThreadCSPContext.h"
  #include "mozilla/dom/PolicyContainer.h"
  #include "mozilla/dom/RemoteWorkerTypes.h"
-@@ -356,7 +359,25 @@
+@@ -356,6 +358,12 @@ nsresult RemoteWorkerChild::ExecWorkerOnMainThread(
    info.mIsOn3PCBExceptionList = aData.isOn3PCBExceptionList();
    info.mLanguageOverrideLocale = aData.languageOverrideLocale();
    info.mLanguageOverride = aData.languageOverride().Clone();
@@ -210,21 +209,8 @@ index 43f0c24a2d..e0de1e4fc9 100644
 +                                  &info.mLanguageOverrideLocale);
 +  }
    info.mTimezoneOverride = aData.timezoneOverride();
-+  // Camoucat: the context's timezone, as its locale above. A service or shared
-+  // worker can start in a process no window of its context has used, whose
-+  // per-context store the worker thread never sees, so it answered in the
-+  // launch's zone. Resolved here on the main thread; Firefox applies it to
-+  // the worker's realm (WorkerPrivate, InitGlobalObjectOptions).
-+  if (info.mTimezoneOverride.IsEmpty()) {
-+    nsAutoString timezone;
-+    if (TimezoneManager::GetTimezone(info.mOriginAttributes.mUserContextId,
-+                                     timezone)) {
-+      info.mTimezoneOverride = timezone;
-+    }
-+  }
    info.mSecureContext = aData.isSecureContext()
                              ? WorkerLoadInfo::eSecureContext
-                             : WorkerLoadInfo::eInsecureContext;
 diff --git a/dom/ipc/ContentParent.cpp b/dom/ipc/ContentParent.cpp
 index 9ae2b615b4..445a2b1565 100644
 --- a/dom/ipc/ContentParent.cpp
