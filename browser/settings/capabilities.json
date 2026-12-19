@@ -1,5 +1,6 @@
 {
   "armEmulation": "fast",
   "webglEmulatedLimits": ["MAX_SAMPLES"],
-  "softwareGl": {"lib": "mesa/lib", "dri": "mesa/lib/dri"}
+  "softwareGl": {"lib": "mesa/lib", "dri": "mesa/lib/dri"},
+  "headlessRenderNode": true
 }

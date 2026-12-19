@@ -568,8 +568,6 @@ def test_the_camoufox_package_depends_on_this_forks_camoucat_alone():
     wrapper's version, which PyPI and npm do not carry, so only this fork's
     wrapper satisfies it: with it missing pip stops instead of fetching
     upstream's camoucat. Its __init__.py and licences are the wrapper's."""
-    import tomllib
-
     old = release.REPO_ROOT / "packages" / "camoufox"
     project = tomllib.loads((old / "pypi/pyproject.toml").read_text(encoding="utf-8"))["project"]
     pkg = json.loads((old / "npm/package.json").read_text(encoding="utf-8"))

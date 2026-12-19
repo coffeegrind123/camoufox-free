@@ -12,9 +12,9 @@ three defaults in uBO's own source:
 - autoUpdate is false. Every launch is a fresh profile, and uBO's own default
   downloads every list from its CDNs within a minute of each launch, which a
   long-lived install does not.
-- A first run selects only the lists uBO enables by default, which are the ones
-  its package carries. uBO would also select regional lists for the browser's
-  locale and download them before pages load.
+- A first run selects only lists its package carries (LIST_EDITS). uBO would
+  also select regional lists for the browser's locale, none of which it
+  packages, and download them before pages load.
 - suspendUntilListsAreLoaded is false: requests are not held while uBO compiles
   its lists on a fresh profile (1-45 s), which a page could time.
 - prefetchingDisabled is false: uBO's default switches Firefox's prefetch, DNS
@@ -49,8 +49,8 @@ import argparse, hashlib, io, json, os, shutil, sys, tempfile, time, urllib.requ
 
 # Each (file, uBO's own line, our line): userSettingsDefault.autoUpdate and
 # .prefetchingDisabled and hiddenSettingsDefault.suspendUntilListsAreLoaded in
-# js/background.js, and the regional branch of autoSelectRegionalFilterLists in
-# js/storage.js.
+# js/background.js. The regional branch of autoSelectRegionalFilterLists in
+# js/storage.js is LIST_EDITS'.
 FROZEN_DEFAULTS = (
     (
         os.path.join("js", "background.js"),
@@ -71,10 +71,17 @@ FROZEN_DEFAULTS = (
         "    prefetchingDisabled: true,\n",
         "    prefetchingDisabled: false,\n",
     ),
+)
+
+# js/storage.js autoSelectRegionalFilterLists: a first run selects the lists of
+# its locale, every one of which has only remote URLs in uBO's assets.json.
+LIST_EDITS = (
     (
         os.path.join("js", "storage.js"),
-        "        if ( this.listMatchesEnvironment(list) ) {\n",
-        "        if ( false && this.listMatchesEnvironment(list) ) {\n",
+        "        if ( this.listMatchesEnvironment(list) ) {\n            selectedListKeys.push(key);\n",
+        "        // camoucat: only a packaged list, which a launch need not download\n"
+        "        const packaged = [ list.contentURL ].flat().some(url => /^https?:/.test(url) === false);\n"
+        "        if ( packaged && this.listMatchesEnvironment(list) ) {\n            selectedListKeys.push(key);\n",
     ),
 )
 
@@ -298,6 +305,7 @@ def freeze_lists(addon_dir):
     packaged lists. Fails if uBO's source no longer has a line this edits,
     rather than shipping a uBO that downloads lists or holds requests."""
     edit_source(addon_dir, FROZEN_DEFAULTS, "FROZEN_DEFAULTS")
+    edit_source(addon_dir, LIST_EDITS, "LIST_EDITS")
 
 
 def seed_layer(addon_dir):
