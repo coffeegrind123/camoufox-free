@@ -129,6 +129,15 @@ function recordProxied(owner) {
   Services.prefs.getDefaultBranch('network.dns.').setBoolPref('disablePrefetch', true);
 }
 
+// Camoucat: a context's timezone, for every process of the context.
+// docShell.overrideTimezone reaches only the processes holding its pages. With
+// site isolation a service worker can run in a process none of its pages used,
+// and it answered in the launch's zone. TimezoneManager::GetTimezone reads
+// this key in any process; an empty value is no override.
+function recordTimezone(owner, timezoneId) {
+  Services.prefs.getDefaultBranch('roverfox.s.').setCharPref(`timezone_${owner}`, timezoneId || '');
+}
+
 // Whether a channel was made for a page (a document, a frame, a worker), as
 // opposed to the browser's own traffic, which has no browsing context and the
 // system principal.
@@ -1634,6 +1643,8 @@ class BrowserContext {
         });
       }
     }
+    if (this.crossProcessCookie.settings.timezoneId)
+      recordTimezone(this.userContextId, undefined);
     this._registry._browserContextIdToBrowserContext.delete(this.browserContextId);
     this._registry._userContextIdToBrowserContext.delete(this.userContextId);
     this._resolveDestroyed();
@@ -1726,6 +1737,9 @@ class BrowserContext {
   }
 
   async applySetting(name, value) {
+    // Before the pages apply it, so a worker they start already finds it.
+    if (name === 'timezoneId')
+      recordTimezone(this.userContextId, value);
     this.crossProcessCookie.settings[name] = value;
     this._updateCrossProcessCookie();
     await Promise.all(Array.from(this.pages).map(page => page.applyContextSetting(name, value)));

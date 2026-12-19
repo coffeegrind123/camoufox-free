@@ -548,3 +548,29 @@ index f0c06ebdb0..9ca9f980d8 100644
  #endif
  
    // There are two ways to enter a realm:
+diff --git a/docshell/base/nsDocShell.cpp b/docshell/base/nsDocShell.cpp
+index bf67205004..fc2eca8ad6 100644
+--- a/docshell/base/nsDocShell.cpp
++++ b/docshell/base/nsDocShell.cpp
+@@ -85,6 +85,7 @@
+ #include "mozilla/dom/PopupBlocker.h"
+ #include "mozilla/dom/ScreenOrientation.h"
+ #include "mozilla/dom/ScriptSettings.h"
++#include "mozilla/dom/TimezoneManager.h"
+ #include "mozilla/dom/ServiceWorkerInterceptController.h"
+ #include "mozilla/dom/ServiceWorkerUtils.h"
+ #include "mozilla/dom/SessionHistoryEntry.h"
+@@ -3125,6 +3126,13 @@ nsDocShell::OverrideTimezone(const nsAString& aTimezoneOverride,
+   NS_ENSURE_ARG(aSuccess);
+   NS_LossyConvertUTF16toASCII timeZoneId(aTimezoneOverride);
+   *aSuccess = nsJSUtils::SetTimeZoneOverride(timeZoneId.get());
++  // Camoucat: the context's zone is also in its per-context store (Juggler's
++  // recordTimezone), where documents and workers read it. Without this note
++  // they took a per-realm override of the zone this process already reports,
++  // and each one releases all JIT code in the runtime.
++  if (*aSuccess) {
++    mozilla::dom::TimezoneManager::NoteProcessTimezone(timeZoneId);
++  }
+ 
+   // Set TZ which affects localtime_s().
+   auto setTimeZoneEnv = [](const char* value) {
