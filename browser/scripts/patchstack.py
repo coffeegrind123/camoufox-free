@@ -181,6 +181,12 @@ def prepare_baseline(tree: Path) -> None:
         sys.exit(result.stdout + result.stderr)
 
 
+def read_patch(patch: Path) -> str:
+    """A patch's text as patch(1) must see it. read_text() would turn CRLF into
+    LF, and a hunk for a CRLF file (ipc/app/module.ver) then fails to apply."""
+    return patch.read_bytes().decode("utf-8", errors="surrogateescape")
+
+
 def apply(patch_text: str, root: Path) -> subprocess.CompletedProcess:
     return subprocess.run(
         [
@@ -193,7 +199,10 @@ def apply(patch_text: str, root: Path) -> subprocess.CompletedProcess:
             str(root),
         ],
         input=patch_text,
-        text=True,
+        # As the patch was read: a patch carrying non-UTF-8 bytes (the
+        # Windows version resources) goes to patch(1) byte for byte.
+        encoding="utf-8",
+        errors="surrogateescape",
         capture_output=True,
     )
 
@@ -239,7 +248,7 @@ def verify(compare: bool) -> int:
         for patch in patches:
             name = patch.relative_to(REPO)
             if not _apply_or_fail(
-                str(name), patch.read_text(encoding="utf-8", errors="surrogateescape"), root
+                str(name), read_patch(patch), root
             ):
                 patch_failures += 1
                 break
